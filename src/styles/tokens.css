@@ -1,0 +1,18 @@
+:root {
+  --text-light: var(--ink);
+  --text-dark: var(--white);
+  --s1: 0.5rem;
+  --s2: 1rem;
+  --s3: 1.5rem;
+  --s4: 2rem;
+  --s6: 3rem;
+  --s8: 4rem;
+  --pill: 999px;
+  --card: 32px;
+  --fast: 170ms;
+  --bar-h: 80px;
+  --gutter: clamp(24px, 5.5vw, 104px);
+  --body: clamp(18px, 1.45vw, 23px);
+  --hero: clamp(48px, 8.7vw, 120px);
+  --title: clamp(40px, 5.4vw, 88px);
+}
