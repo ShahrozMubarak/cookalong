@@ -1,0 +1,15 @@
+# Backend Requests Log
+
+Confirmed against `/Users/macbookpro/Music/projects/cookingsite/recipevoice-api/openapi.json` (`OpenAPI 3.1.0`, `160` paths, `191` operations).
+
+## Already Present in `recipevoice-api`
+- `GET /v1/flags` — public feature flags endpoint (`publicFlagsResponseSchema`).
+- `POST /v1/recipes/my-state` — batch `{ liked, saved, downloaded }` lookup for recipe ID lists.
+- `GET /v1/feed/continue-cooking` — returns active open cooking sessions with recipe summaries.
+- `GET /v1/taxonomy/{cuisines,tags,diets,units,ingredients}` — taxonomy & ingredient autocomplete endpoints.
+- `GET /v1/search/suggest`, `GET /v1/explore/categories`, `GET /v1/recipes/:idOrSlug/related`, `GET /v1/creators/:id/recipes`, `POST /v1/events`.
+
+## Pending / Future Backend Requests (Mocked Locally Until Added)
+1. **Block User (`POST /v1/users/{id}/block` & `DELETE /v1/users/{id}/block`)** — Needed by Profile `[⋯] -> Block` (Section 8.6 / 16).
+2. **On-Demand ISR Revalidation Webhook** — Notify Next.js (`/api/revalidate`) when a recipe is published/updated/unpublished so `revalidateTag('recipe:<slug>')` purges immediately without waiting for TTL.
+3. **Resumable Cooking Session List (`GET /v1/cooking-sessions?status=open&include=recipe`)** — While `GET /v1/feed/continue-cooking` covers feeds, `/r/[slug]` Start-Cooking conflict check would benefit from a filtered `recipe_id` query or returning `recipe_id` + `current_step` in one lightweight call.

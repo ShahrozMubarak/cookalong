@@ -1,3 +1,12 @@
 node_modules/
+.next/
 dist/
-.sites-runtime/
+out/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+.DS_Store
