@@ -105,6 +105,7 @@ test.describe("Checkpoint A (Stages 1-5) — Desktop & Mobile", () => {
 
     await page.goto("/studio");
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fstudio/);
+    await expect(page.getByLabel("Email")).toBeVisible();
 
     await page.goto("/login");
     await page.getByLabel("Email").fill("viewer@cookalong.test");
