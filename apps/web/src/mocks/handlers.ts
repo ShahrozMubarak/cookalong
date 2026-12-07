@@ -47,12 +47,119 @@ let mockSessions: MockSessionItem[] = [
   },
 ];
 const savedRecipeIds = new Set<string>();
+const likedRecipeIds = new Set<string>();
+const followedUserIds = new Set<string>();
+let mockAvoidAllergens: string[] = ["peanut"];
+let mockForceMutationError = false;
+let mockOpenCookingSessions: Array<{
+  session_id: string;
+  recipe_id: string;
+  current_step: number;
+  servings: number;
+}> = [];
+let mockCookbooks: Array<{
+  id: string;
+  owner_id: string;
+  title: string;
+  slug: string;
+  description: string;
+  visibility: "private" | "public";
+  is_default_saved: boolean;
+  recipes_count: number;
+  recipeIds: string[];
+  created_at: string;
+  updated_at: string;
+}> = [
+  {
+    id: "50000000-0000-4000-8000-000000000001",
+    owner_id: MOCK_USERS.viewer.id,
+    title: "Weeknight Favorites",
+    slug: "weeknight-favorites",
+    description: "Quick audio recipes for busy evenings.",
+    visibility: "private",
+    is_default_saved: false,
+    recipes_count: 1,
+    recipeIds: [],
+    created_at: "2026-12-01T10:00:00.000Z",
+    updated_at: "2026-12-06T10:00:00.000Z",
+  },
+];
+let mockShoppingLists: Array<{
+  id: string;
+  user_id: string;
+  title: string;
+  items: Array<{
+    id: string;
+    list_id: string;
+    canonical_id: string | null;
+    name: string;
+    quantity: number | null;
+    unit_code: string | null;
+    checked: boolean;
+    source_recipe_id: string | null;
+  }>;
+  created_at: string;
+  updated_at: string;
+}> = [
+  {
+    id: "60000000-0000-4000-8000-000000000001",
+    user_id: MOCK_USERS.viewer.id,
+    title: "Weekly Groceries",
+    items: [],
+    created_at: "2026-12-05T10:00:00.000Z",
+    updated_at: "2026-12-06T10:00:00.000Z",
+  },
+];
+
+export function setMockAvoidAllergens(allergens: string[]) {
+  mockAvoidAllergens = allergens;
+}
+
+export function setMockForceMutationError(fail: boolean) {
+  mockForceMutationError = fail;
+}
+
+export function setMockOpenCookingSessions(
+  sessions: Array<{ session_id: string; recipe_id: string; current_step: number; servings: number }>,
+) {
+  mockOpenCookingSessions = sessions;
+}
 
 export function resetMockState() {
   activeMockScenario = "normal";
   mockCurrentUser = null;
   failedAttemptsByEmail.clear();
   savedRecipeIds.clear();
+  likedRecipeIds.clear();
+  followedUserIds.clear();
+  mockAvoidAllergens = ["peanut"];
+  mockForceMutationError = false;
+  mockOpenCookingSessions = [];
+  mockCookbooks = [
+    {
+      id: "50000000-0000-4000-8000-000000000001",
+      owner_id: MOCK_USERS.viewer.id,
+      title: "Weeknight Favorites",
+      slug: "weeknight-favorites",
+      description: "Quick audio recipes for busy evenings.",
+      visibility: "private",
+      is_default_saved: false,
+      recipes_count: 1,
+      recipeIds: [],
+      created_at: "2026-12-01T10:00:00.000Z",
+      updated_at: "2026-12-06T10:00:00.000Z",
+    },
+  ];
+  mockShoppingLists = [
+    {
+      id: "60000000-0000-4000-8000-000000000001",
+      user_id: MOCK_USERS.viewer.id,
+      title: "Weekly Groceries",
+      items: [],
+      created_at: "2026-12-05T10:00:00.000Z",
+      updated_at: "2026-12-06T10:00:00.000Z",
+    },
+  ];
   mockSessions = [
     {
       id: "30000000-0000-4000-8000-000000000001",
@@ -232,7 +339,16 @@ export const handlers = [
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
-    return HttpResponse.json(user);
+    return HttpResponse.json({
+      ...user,
+      prefs: {
+        units: "metric",
+        diets: [],
+        avoid_allergens: mockAvoidAllergens,
+        spice_level: "medium",
+        language: "en",
+      },
+    });
   }),
 
   http.get("*/v1/me/sessions", ({ request }) => {
@@ -284,14 +400,483 @@ export const handlers = [
     return HttpResponse.json(found);
   }),
 
+  http.get("*/v1/recipes/:idOrSlug/scaled", ({ params, request }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    if (!found || found.status === "removed") {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    const url = new URL(request.url);
+    const targetServings = Math.max(1, Number(url.searchParams.get("servings") ?? found.servings_default));
+    const unitSystem = (url.searchParams.get("unit_system") ?? "original") as
+      | "original"
+      | "metric"
+      | "us"
+      | "desi";
+    const strict = url.searchParams.get("strict") === "true";
+    const factor = targetServings / Math.max(1, found.servings_default);
+
+    const DESI_GRAMS: Record<string, number> = {
+      katori: 150,
+      handful: 35,
+      pinch: 1,
+      tbsp: 15,
+      tsp: 5,
+    };
+
+    const ingredients = found.ingredients.map((ing) => {
+      const isSpice = /salt|saffron|pepper|spice|masala|chili/i.test(ing.raw_text);
+      const exponent = !strict && isSpice ? 0.75 : 1;
+      const effectiveFactor = Math.pow(factor, exponent);
+      const baseQty = ing.quantity;
+      const scaledQty = baseQty !== null ? Number((baseQty * effectiveFactor).toFixed(2)) : null;
+      const exactLinear = baseQty !== null ? Number((baseQty * factor).toFixed(2)) : null;
+
+      let outQty = scaledQty;
+      let outUnit = ing.unit_code;
+      let desiTranslation: {
+        value_g: number;
+        approx: true;
+        tolerance_pct: number;
+        display_text: string;
+        source: "creator" | "platform";
+        grams_per_unit: number;
+      } | null = null;
+
+      if (scaledQty !== null && unitSystem === "metric") {
+        if (ing.unit_code && DESI_GRAMS[ing.unit_code]) {
+          const grams = Math.round(scaledQty * DESI_GRAMS[ing.unit_code]!);
+          outQty = grams;
+          outUnit = "g";
+          desiTranslation = {
+            value_g: grams,
+            approx: true,
+            tolerance_pct: 15,
+            display_text: `~${grams} g`,
+            source: "creator",
+            grams_per_unit: DESI_GRAMS[ing.unit_code]!,
+          };
+        }
+      } else if (scaledQty !== null && unitSystem === "us") {
+        if (ing.unit_code === "g") {
+          outQty = Number((scaledQty / 28.35).toFixed(1));
+          outUnit = "oz";
+        }
+      } else if (scaledQty !== null && unitSystem === "desi") {
+        if (ing.unit_code && DESI_GRAMS[ing.unit_code]) {
+          const grams = Math.round(scaledQty * DESI_GRAMS[ing.unit_code]!);
+          desiTranslation = {
+            value_g: grams,
+            approx: true,
+            tolerance_pct: 15,
+            display_text: `~${grams} g`,
+            source: "creator",
+            grams_per_unit: DESI_GRAMS[ing.unit_code]!,
+          };
+        } else if (ing.unit_code === "g") {
+          const katori = Number((scaledQty / 150).toFixed(1));
+          desiTranslation = {
+            value_g: Math.round(scaledQty),
+            approx: true,
+            tolerance_pct: 15,
+            display_text: `~${katori} katori`,
+            source: "platform",
+            grams_per_unit: 150,
+          };
+        }
+      }
+
+      const nameOnly = ing.raw_text.replace(/^[\d.]+\s*\S+\s+/, "");
+      const displayText =
+        outQty !== null ? `${outQty}${outUnit ? ` ${outUnit}` : ""} ${nameOnly}`.trim() : ing.raw_text;
+
+      return {
+        id: ing.id,
+        group_name: ing.group_name,
+        position: ing.position,
+        raw_text: ing.raw_text,
+        category: isSpice ? "spice" : "main",
+        base_quantity: baseQty,
+        base_unit_code: ing.unit_code,
+        scaled_quantity: outQty,
+        exact_linear: exactLinear,
+        exponent,
+        unit_code: outUnit,
+        display_text: displayText,
+        rounded_about: exponent !== 1 || unitSystem !== "original",
+        optional: ing.optional,
+        note: ing.note,
+        desi_translation: desiTranslation,
+      };
+    });
+
+    return HttpResponse.json({
+      recipe_id: found.id,
+      title: found.title,
+      base_servings: found.servings_default,
+      target_servings: targetServings,
+      factor,
+      strict,
+      unit_system: unitSystem,
+      flags: factor > 2 ? ["large_batch_pan_size"] : [],
+      warnings: factor > 3 ? ["Cooking times may increase for larger batches."] : [],
+      ingredients,
+      steps: found.steps.map((s) => ({ id: s.id, position: s.position, title: s.title, text: s.text })),
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/versions", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const maxV = found?.version_no ?? 1;
+    const versions = Array.from({ length: maxV }, (_, idx) => {
+      const v = maxV - idx;
+      return {
+        id: `80000000-0000-4000-8000-${String(v).padStart(12, "0")}`,
+        recipe_id: found?.id ?? key,
+        version_no: v,
+        changelog:
+          v === 1
+            ? "Initial voice-guided recipe published."
+            : `Updated simmer timer and clarified spice bloom cue in v${v}.`,
+        created_by: MOCK_USERS.creator.id,
+        created_at: `2026-12-0${Math.min(7, v + 1)}T10:00:00.000Z`,
+      };
+    });
+    return HttpResponse.json({ versions });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/comments", ({ params, request }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
+    const stepFilter = new URL(request.url).searchParams.get("step_id");
+    const firstStepId = found.steps[0]?.id ?? null;
+    const allComments = [
+      {
+        id: "71000000-0000-4000-8000-000000000001",
+        recipe_id: found.id,
+        step_id: firstStepId,
+        parent_id: null,
+        kind: "question" as const,
+        body: "Should the pan be smoking hot before adding aromatics?",
+        status: "visible" as const,
+        pinned: true,
+        pinned_at: "2026-12-06T12:00:00.000Z",
+        helpful_count: 14,
+        reply_count: 1,
+        viewer_voted_helpful: false,
+        score: 22,
+        is_creator_answer: false,
+        has_creator_answer: true,
+        has_pinned_answer: true,
+        author: {
+          id: MOCK_USERS.viewer.id,
+          handle: MOCK_USERS.viewer.handle,
+          display_name: MOCK_USERS.viewer.display_name,
+          role: "viewer" as const,
+          trust_level: 1,
+        },
+        created_at: "2026-12-06T11:00:00.000Z",
+        updated_at: "2026-12-06T12:00:00.000Z",
+        replies: [
+          {
+            id: "71000000-0000-4000-8000-000000000002",
+            body: "Medium-high heat works best — warm enough for a crisp sizzle without scorching.",
+            author: { display_name: MOCK_USERS.creator.display_name, handle: MOCK_USERS.creator.handle },
+          },
+        ],
+      },
+    ];
+    const filtered = stepFilter ? allComments.filter((c) => c.step_id === stepFilter) : allComments;
+    return HttpResponse.json({
+      data: filtered,
+      next_cursor: null,
+      meta: { total_threads: filtered.length, total_questions: filtered.length, unanswered_questions: 0 },
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/cooked", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
+    return HttpResponse.json({
+      data: [
+        {
+          id: "72000000-0000-4000-8000-000000000001",
+          recipe_id: found.id,
+          version_id: found.current_version_id,
+          rating: 5,
+          note: "Turned out super flavorful — listened right through hands-free.",
+          tweaks: ["Added extra ginger"],
+          photo_media_id: null,
+          verified_cook: true,
+          author: {
+            id: MOCK_USERS.viewer.id,
+            handle: MOCK_USERS.viewer.handle,
+            display_name: MOCK_USERS.viewer.display_name,
+          },
+          created_at: "2026-12-06T18:00:00.000Z",
+        },
+      ],
+      next_cursor: null,
+      rating_summary: { count: 12, avg: 4.8 },
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/related", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const others = publicPublished().filter((r) => r.id !== key && r.slug !== key).slice(0, 4);
+    return HttpResponse.json({
+      recipe_id: key,
+      data: others.map((r) => ({ recipe: toRecipeSummary(r), score: 0.9, reasons: ["Same cuisine"] })),
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/pairs-well-with", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const pair = MOCK_RECIPES.find((r) => r.slug === "kesar-mango-lassi") ?? publicPublished()[1]!;
+    return HttpResponse.json({
+      recipe_id: key,
+      data: [
+        {
+          recipe: toRecipeSummary(pair),
+          score: 0.92,
+          reasons: ["Co-cooked together"],
+          co_cooked_count: 18,
+          co_saved_count: 24,
+          co_dawat_count: 5,
+        },
+      ],
+    });
+  }),
+
+  http.post("*/v1/recipes/my-state", async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as { recipe_ids?: string[] };
+    const states: Record<string, { liked: boolean; saved: boolean; downloaded: boolean }> = {};
+    for (const id of body.recipe_ids ?? []) {
+      states[id] = {
+        liked: likedRecipeIds.has(id),
+        saved: savedRecipeIds.has(id),
+        downloaded: false,
+      };
+    }
+    return HttpResponse.json({ states });
+  }),
+
   http.post("*/v1/recipes/:idOrSlug/save", ({ params, request }) => {
     const user = getAuthenticatedUser(request);
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
+    if (mockForceMutationError) {
+      return problemJson(503, "SERVICE_UNAVAILABLE", "Save failed", "Try again shortly.");
+    }
     const id = String(params.idOrSlug ?? "");
     savedRecipeIds.add(id);
     return HttpResponse.json({ recipe_id: id, saved: true, saves_count: savedRecipeIds.size });
+  }),
+
+  http.delete("*/v1/recipes/:idOrSlug/save", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    if (mockForceMutationError) {
+      return problemJson(503, "SERVICE_UNAVAILABLE", "Unsave failed", "Try again shortly.");
+    }
+    const id = String(params.idOrSlug ?? "");
+    savedRecipeIds.delete(id);
+    return HttpResponse.json({ recipe_id: id, saved: false, saves_count: savedRecipeIds.size });
+  }),
+
+  http.post("*/v1/recipes/:idOrSlug/like", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    if (mockForceMutationError) {
+      return problemJson(503, "SERVICE_UNAVAILABLE", "Like failed", "Try again shortly.");
+    }
+    const id = String(params.idOrSlug ?? "");
+    likedRecipeIds.add(id);
+    return HttpResponse.json({ recipe_id: id, liked: true, likes_count: likedRecipeIds.size });
+  }),
+
+  http.delete("*/v1/recipes/:idOrSlug/like", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.idOrSlug ?? "");
+    likedRecipeIds.delete(id);
+    return HttpResponse.json({ recipe_id: id, liked: false, likes_count: likedRecipeIds.size });
+  }),
+
+  http.post("*/v1/users/:id/follow", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    followedUserIds.add(id);
+    return HttpResponse.json({ following: true, followers_count: followedUserIds.size });
+  }),
+
+  http.delete("*/v1/users/:id/follow", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    followedUserIds.delete(id);
+    return HttpResponse.json({ following: false, followers_count: followedUserIds.size });
+  }),
+
+  http.get("*/v1/me/cookbooks", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    return HttpResponse.json({ data: mockCookbooks });
+  }),
+
+  http.post("*/v1/cookbooks", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json()) as { title: string; visibility?: "private" | "public" };
+    const created = {
+      id: `50000000-0000-4000-8000-${String(mockCookbooks.length + 1).padStart(12, "0")}`,
+      owner_id: user.id,
+      title: body.title,
+      slug: body.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      description: "",
+      visibility: body.visibility ?? "private",
+      is_default_saved: false,
+      recipes_count: 0,
+      recipeIds: [],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    mockCookbooks.push(created);
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.post("*/v1/cookbooks/:cookbookId/recipes", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json()) as { recipe_id: string };
+    const cookbookId = String(params.cookbookId ?? "");
+    const target = mockCookbooks.find((c) => c.id === cookbookId);
+    if (target && !target.recipeIds.includes(body.recipe_id)) {
+      target.recipeIds.push(body.recipe_id);
+      target.recipes_count = target.recipeIds.length;
+    }
+    return HttpResponse.json(
+      {
+        cookbook_id: cookbookId,
+        recipe_id: body.recipe_id,
+        note: "",
+        position: target?.recipes_count ?? 1,
+        saves_count: target?.recipes_count ?? 1,
+        added_at: new Date().toISOString(),
+      },
+      { status: 201 },
+    );
+  }),
+
+  http.get("*/v1/shopping-lists", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    return HttpResponse.json({ data: mockShoppingLists });
+  }),
+
+  http.post("*/v1/shopping-lists/:id/add-recipe", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const list = mockShoppingLists.find((l) => l.id === id) ?? mockShoppingLists[0]!;
+    return HttpResponse.json(list);
+  }),
+
+  http.get("*/v1/feed/continue-cooking", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const data = mockOpenCookingSessions
+      .map((s) => {
+        const recipe = MOCK_RECIPES.find((r) => r.id === s.recipe_id);
+        if (!recipe) return null;
+        return {
+          session_id: s.session_id,
+          recipe: toRecipeSummary(recipe),
+          current_step: s.current_step,
+          total_steps: recipe.steps.length,
+          servings: s.servings,
+          device_id: "web-browser",
+          updated_at: new Date().toISOString(),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    return HttpResponse.json({ data });
+  }),
+
+  http.get("*/v1/cooking-sessions", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const data = mockOpenCookingSessions.map((s) => ({
+      id: s.session_id,
+      user_id: user.id,
+      recipe_id: s.recipe_id,
+      version_id: "80000000-0000-4000-8000-000000000001",
+      version_no: 1,
+      status: "open" as const,
+      servings: s.servings,
+      current_step: s.current_step,
+      device_id: "web-browser",
+      state: { timers: [], checked_ingredients: [], notes: "" },
+      recipe_snapshot: null,
+      started_at: new Date().toISOString(),
+      completed_at: null,
+      abandoned_at: null,
+    }));
+    return HttpResponse.json({ data });
+  }),
+
+  http.post("*/v1/reports", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json()) as { target_kind: "recipe"; target_id: string; reason: string };
+    return HttpResponse.json(
+      {
+        id: "79000000-0000-4000-8000-000000000001",
+        target_kind: body.target_kind,
+        target_id: body.target_id,
+        reporter_id: user.id,
+        source: "user_report" as const,
+        reason: body.reason,
+        categories: [],
+        confidence_score: 0.5,
+        verdict: "pending" as const,
+        resolution_note: "",
+        resolved_by: null,
+        resolved_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { status: 201 },
+    );
   }),
 
   http.post("*/v1/recipes/:idOrSlug/ai/build", ({ request }) => {

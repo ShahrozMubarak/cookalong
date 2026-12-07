@@ -7,9 +7,17 @@ import { sessionKeys } from "./query-keys";
 
 export type SessionStatus = "loading" | "guest" | "authed";
 
+export type SessionUser = MockUserProfile & {
+  prefs?: {
+    units?: "metric" | "us" | "desi";
+    diets?: string[];
+    avoid_allergens?: string[];
+  };
+};
+
 export interface SessionState {
   status: SessionStatus;
-  user: MockUserProfile | null;
+  user: SessionUser | null;
   role: MockUserProfile["role"] | "guest";
   creator: { onboarded: boolean } | null;
   credits: number | null;
