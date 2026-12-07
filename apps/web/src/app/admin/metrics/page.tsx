@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { BRAND_NAME, copy } from "@cookalong/config";
 import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { AdminMetricsClient } from "@/features/ops/AdminMetricsClient";
 
 export const metadata: Metadata = {
-  title: `Admin Metrics · ${BRAND_NAME}`,
+  title: `${copy.admin.metricsTitle} · ${BRAND_NAME}`,
   robots: { index: false, follow: false },
 };
 
 export default function AdminMetricsPage() {
   return (
     <AuthGuard allowedRoles={["admin"]}>
-      <RoutePlaceholder title="Admin Metrics" route="/admin/metrics" access="admin" />
+      <AdminMetricsClient />
     </AuthGuard>
   );
 }

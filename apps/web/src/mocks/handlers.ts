@@ -1009,6 +1009,163 @@ function toVaultSummary(vault: MockVaultRecord, role: MockVaultRole) {
   };
 }
 
+interface MockModerationReportRecord {
+  id: string;
+  target_kind: "recipe" | "comment" | "cooked_post" | "media" | "user";
+  target_id: string;
+  reporter_id: string | null;
+  source: "auto" | "user_report" | "copy_detection";
+  reason: string;
+  categories: string[];
+  confidence_score: number;
+  verdict: "pending" | "approved" | "held" | "removed" | "dismissed";
+  resolution_note: string;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface MockCopyMatchRecord {
+  id: string;
+  recipe_id: string;
+  matched_recipe_id: string;
+  match_kind: "embedding" | "audio_fingerprint" | "image_phash" | "composite";
+  similarity_score: number;
+  details: Record<string, unknown>;
+  status: "pending" | "approved" | "held" | "removed" | "dismissed";
+  created_at: string;
+}
+
+interface MockUserStrikeRecord {
+  id: string;
+  user_id: string;
+  report_id: string | null;
+  issued_by: string;
+  severity: number;
+  points: number;
+  reason: string;
+  expires_at: string | null;
+  created_at: string;
+}
+
+interface MockAdminFlagRecord {
+  key: string;
+  enabled: boolean;
+  rollout_pct: number;
+  payload: Record<string, unknown>;
+  updated_at: string;
+}
+
+function createInitialModerationReports(): MockModerationReportRecord[] {
+  return [
+    {
+      id: "mod00000-0000-4000-8000-000000000001",
+      target_kind: "recipe",
+      target_id: MOCK_RECIPES[0]!.id,
+      reporter_id: null,
+      source: "copy_detection",
+      reason: "High composite similarity detected against existing recipe",
+      categories: ["duplicate_content", "audio_fingerprint"],
+      confidence_score: 0.91,
+      verdict: "pending",
+      resolution_note: "",
+      resolved_by: null,
+      resolved_at: null,
+      created_at: "2026-12-07T09:15:00.000Z",
+      updated_at: "2026-12-07T09:15:00.000Z",
+    },
+    {
+      id: "mod00000-0000-4000-8000-000000000002",
+      target_kind: "comment",
+      target_id: "cmt00000-0000-4000-8000-000000000001",
+      reporter_id: MOCK_USERS.viewer.id,
+      source: "user_report",
+      reason: "Suspicious off-site promo link in step comment",
+      categories: ["spam"],
+      confidence_score: 0.78,
+      verdict: "held",
+      resolution_note: "",
+      resolved_by: null,
+      resolved_at: null,
+      created_at: "2026-12-07T11:30:00.000Z",
+      updated_at: "2026-12-07T11:30:00.000Z",
+    },
+    {
+      id: "mod00000-0000-4000-8000-000000000003",
+      target_kind: "cooked_post",
+      target_id: "cp000000-0000-4000-8000-000000000001",
+      reporter_id: null,
+      source: "auto",
+      reason: "Unverified allergen claim flagged for human confirmation",
+      categories: ["safety"],
+      confidence_score: 0.54,
+      verdict: "approved",
+      resolution_note: "Reviewed safe.",
+      resolved_by: MOCK_USERS.moderator.id,
+      resolved_at: "2026-12-06T18:00:00.000Z",
+      created_at: "2026-12-06T17:45:00.000Z",
+      updated_at: "2026-12-06T18:00:00.000Z",
+    },
+  ];
+}
+
+function createInitialCopyMatches(): MockCopyMatchRecord[] {
+  return [
+    {
+      id: "cm000000-0000-4000-8000-000000000001",
+      recipe_id: MOCK_RECIPES[0]!.id,
+      matched_recipe_id: MOCK_RECIPES[2]!.id,
+      match_kind: "composite",
+      similarity_score: 0.91,
+      details: {
+        submitted_excerpt: "Bloom cumin, cardamom, and Kashmiri chili in smoking ghee for 45 seconds.",
+        matched_excerpt: "Bloom whole cumin, cardamom, and chili in hot ghee for 45 seconds before adding ginger.",
+        audio_overlap_sec: 18,
+        image_phash_distance: 4,
+      },
+      status: "pending",
+      created_at: "2026-12-07T09:15:00.000Z",
+    },
+  ];
+}
+
+function createInitialAdminFlags(): MockAdminFlagRecord[] {
+  const now = "2026-12-07T10:00:00.000Z";
+  const entries: MockAdminFlagRecord[] = Object.entries(DEFAULT_FEATURE_FLAGS).map(([key, enabled]) => ({
+    key,
+    enabled: Boolean(enabled),
+    rollout_pct: enabled ? 100 : 0,
+    payload: key === "ai.images" ? { max_images_per_step: 2, kill_switch: true } : { kill_switch: true },
+    updated_at: now,
+  }));
+  entries.push({
+    key: "uploads.enabled",
+    enabled: true,
+    rollout_pct: 100,
+    payload: { max_mb: 50, kill_switch: true },
+    updated_at: now,
+  });
+  return entries;
+}
+
+let mockModerationReports: MockModerationReportRecord[] = createInitialModerationReports();
+let mockCopyMatches: MockCopyMatchRecord[] = createInitialCopyMatches();
+let mockUserStrikes: MockUserStrikeRecord[] = [
+  {
+    id: "str00000-0000-4000-8000-000000000001",
+    user_id: MOCK_USERS.creator.id,
+    report_id: null,
+    issued_by: MOCK_USERS.moderator.id,
+    severity: 1,
+    points: 1,
+    reason: "Prior attribution reminder",
+    expires_at: "2027-03-01T00:00:00.000Z",
+    created_at: "2026-11-20T12:00:00.000Z",
+  },
+];
+let mockAdminFlags: MockAdminFlagRecord[] = createInitialAdminFlags();
+
 export function setMockAvoidAllergens(allergens: string[]) {
   mockAvoidAllergens = allergens;
 }
@@ -1114,6 +1271,22 @@ export function resetMockState() {
   mockVaults = createInitialVaults();
   mockVaultInvites = createInitialVaultInvites();
   mockVaultExports = new Map();
+  mockModerationReports = createInitialModerationReports();
+  mockCopyMatches = createInitialCopyMatches();
+  mockUserStrikes = [
+    {
+      id: "str00000-0000-4000-8000-000000000001",
+      user_id: MOCK_USERS.creator.id,
+      report_id: null,
+      issued_by: MOCK_USERS.moderator.id,
+      severity: 1,
+      points: 1,
+      reason: "Prior attribution reminder",
+      expires_at: "2027-03-01T00:00:00.000Z",
+      created_at: "2026-11-20T12:00:00.000Z",
+    },
+  ];
+  mockAdminFlags = createInitialAdminFlags();
   mockSessions = [
     {
       id: "30000000-0000-4000-8000-000000000001",
@@ -1191,7 +1364,13 @@ const publicPublished = () =>
   mockRecipesStore.filter((r) => r.status === "published" && r.visibility === "public");
 
 export const handlers = [
-  http.get("*/v1/flags", () => HttpResponse.json({ flags: DEFAULT_FEATURE_FLAGS })),
+  http.get("*/v1/flags", () => {
+    const flags: Record<string, boolean> = {};
+    for (const f of mockAdminFlags) {
+      flags[f.key] = f.enabled;
+    }
+    return HttpResponse.json({ flags });
+  }),
 
   http.get("*/v1/ping", () =>
     HttpResponse.json({ ok: true, ai_mode: "mock", flags: DEFAULT_FEATURE_FLAGS }),
@@ -5800,6 +5979,201 @@ export const handlers = [
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${record.vault_name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-book.pdf"`,
       },
+    });
+  }),
+
+  http.get("*/v1/moderation/queue", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "moderator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Moderator access required", "Moderator role required.");
+    }
+    const url = new URL(request.url);
+    const verdict = url.searchParams.get("verdict");
+    const targetKind = url.searchParams.get("target_kind");
+    const source = url.searchParams.get("source");
+    const data = mockModerationReports.filter((item) => {
+      if (verdict && item.verdict !== verdict) return false;
+      if (targetKind && item.target_kind !== targetKind) return false;
+      if (source && item.source !== source) return false;
+      return true;
+    });
+    return HttpResponse.json({ data, next_cursor: null });
+  }),
+
+  http.post("*/v1/moderation/reports/:reportId/resolve", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "moderator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Moderator access required", "Moderator role required.");
+    }
+    const reportId = String(params.reportId ?? "");
+    const report = mockModerationReports.find((r) => r.id === reportId);
+    if (!report) {
+      return problemJson(404, "NOT_FOUND", "Report not found", "Moderation report not found.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      action?: "approve" | "dismiss" | "remove" | "warn_and_remove";
+      note?: string;
+      strike?: { user_id: string; points?: number; severity?: number; reason: string };
+    };
+    const actionMap: Record<string, MockModerationReportRecord["verdict"]> = {
+      approve: "approved",
+      dismiss: "dismissed",
+      remove: "removed",
+      warn_and_remove: "removed",
+    };
+    const now = new Date().toISOString();
+    report.verdict = actionMap[body.action ?? "approve"] ?? "approved";
+    report.resolution_note = body.note ?? report.resolution_note;
+    report.resolved_by = user.id;
+    report.resolved_at = now;
+    report.updated_at = now;
+
+    let strikeIssued: MockUserStrikeRecord | null = null;
+    let userSuspended = false;
+    if (body.strike) {
+      strikeIssued = {
+        id: `str00000-0000-4000-8000-${String(mockUserStrikes.length + 10).padStart(12, "0")}`,
+        user_id: body.strike.user_id,
+        report_id: report.id,
+        issued_by: user.id,
+        severity: body.strike.severity ?? 1,
+        points: body.strike.points ?? 1,
+        reason: body.strike.reason,
+        expires_at: "2027-06-01T00:00:00.000Z",
+        created_at: now,
+      };
+      mockUserStrikes.push(strikeIssued);
+      const totalPts = mockUserStrikes
+        .filter((s) => s.user_id === body.strike!.user_id)
+        .reduce((acc, s) => acc + s.points, 0);
+      userSuspended = totalPts >= 5;
+    }
+
+    return HttpResponse.json({
+      report,
+      strike_issued: strikeIssued,
+      user_suspended: userSuspended,
+    });
+  }),
+
+  http.get("*/v1/moderation/copy-matches", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "moderator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Moderator access required", "Moderator role required.");
+    }
+    const url = new URL(request.url);
+    const recipeId = url.searchParams.get("recipe_id");
+    const data = recipeId
+      ? mockCopyMatches.filter((m) => m.recipe_id === recipeId || m.matched_recipe_id === recipeId)
+      : mockCopyMatches;
+    return HttpResponse.json({ data });
+  }),
+
+  http.get("*/v1/moderation/users/:id/strikes", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "moderator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Moderator access required", "Moderator role required.");
+    }
+    const targetUserId = String(params.id ?? "");
+    const strikes = mockUserStrikes.filter((s) => s.user_id === targetUserId);
+    const activePoints = strikes.reduce((acc, s) => acc + s.points, 0);
+    return HttpResponse.json({
+      user_id: targetUserId,
+      active_points: activePoints,
+      suspend_threshold: 5,
+      data: strikes,
+    });
+  }),
+
+  http.get("*/v1/admin/flags", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || user.role !== "admin") {
+      return problemJson(403, "FORBIDDEN", "Admin access required", "Admin role required.");
+    }
+    return HttpResponse.json({ flags: mockAdminFlags });
+  }),
+
+  http.put("*/v1/admin/flags/:key", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || user.role !== "admin") {
+      return problemJson(403, "FORBIDDEN", "Admin access required", "Admin role required.");
+    }
+    const key = String(params.key ?? "");
+    const body = (await request.json().catch(() => ({}))) as {
+      enabled: boolean;
+      rollout_pct?: number;
+      payload?: Record<string, unknown>;
+    };
+    const now = new Date().toISOString();
+    const existing = mockAdminFlags.find((f) => f.key === key);
+    if (existing) {
+      existing.enabled = Boolean(body.enabled);
+      if (typeof body.rollout_pct === "number") {
+        existing.rollout_pct = Math.max(0, Math.min(100, body.rollout_pct));
+      }
+      if (body.payload && typeof body.payload === "object") {
+        existing.payload = body.payload;
+      }
+      existing.updated_at = now;
+      return HttpResponse.json(existing);
+    }
+    const created: MockAdminFlagRecord = {
+      key,
+      enabled: Boolean(body.enabled),
+      rollout_pct: typeof body.rollout_pct === "number" ? body.rollout_pct : 100,
+      payload: body.payload ?? {},
+      updated_at: now,
+    };
+    mockAdminFlags.push(created);
+    return HttpResponse.json(created);
+  }),
+
+  http.get("*/v1/admin/costs", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || user.role !== "admin") {
+      return problemJson(403, "FORBIDDEN", "Admin access required", "Admin role required.");
+    }
+    return HttpResponse.json({
+      daily_budget_usd: 50,
+      total_spent_usd: 14.82,
+      by_day: [
+        { day: "2026-12-05", cost_usd: 4.1, credits_spent: 42, events: 18 },
+        { day: "2026-12-06", cost_usd: 5.9, credits_spent: 61, events: 24 },
+        { day: "2026-12-07", cost_usd: 4.82, credits_spent: 50, events: 21 },
+      ],
+      by_creator: [
+        { user_id: MOCK_USERS.creator.id, cost_usd: 11.4, credits_spent: 118 },
+        { user_id: MOCK_USERS.admin.id, cost_usd: 3.42, credits_spent: 35 },
+      ],
+      by_job_kind: [
+        { kind: "recipe_images", jobs: 14, cost_usd: 8.2, credits_charged: 84 },
+        { kind: "transcribe_structure", jobs: 21, cost_usd: 4.9, credits_charged: 51 },
+        { kind: "sfx_match", jobs: 12, cost_usd: 1.72, credits_charged: 18 },
+      ],
+    });
+  }),
+
+  http.get("*/v1/admin/metrics", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || user.role !== "admin") {
+      return problemJson(403, "FORBIDDEN", "Admin access required", "Admin role required.");
+    }
+    return HttpResponse.json({
+      status: "healthy" as const,
+      ai_mode: "mock" as const,
+      probes: { db: true, redis: true, storage: true },
+      users: { active_users: 428 },
+      moderation: {
+        pending_reports: mockModerationReports.filter((r) => r.verdict === "pending").length,
+        held_reports: mockModerationReports.filter((r) => r.verdict === "held").length,
+      },
+      ai: {
+        daily_budget_usd: 50,
+        daily_spent_usd: 4.82,
+        remaining_budget_usd: 45.18,
+        jobs_by_status: { queued: 1, processing: 1, succeeded: 38, failed: 2 },
+      },
+      flags: mockAdminFlags,
     });
   }),
 ];
