@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { StudioNewRecipeClient } from "@/features/studio/StudioNewRecipeClient";
 
 export const metadata: Metadata = {
   title: "New Recipe · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  robots: { index: false, follow: false },
 };
 
 export default function Page() {
-  return <RoutePlaceholder title="New Recipe" route="/studio/recipes/new" access="creator" />;
+  return (
+    <AuthGuard allowedRoles={["creator", "admin"]}>
+      <StudioNewRecipeClient />
+    </AuthGuard>
+  );
 }

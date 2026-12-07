@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
 import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { StudioOverviewClient } from "@/features/studio/StudioOverviewClient";
 
 export const metadata: Metadata = {
   title: `Creator Studio Overview · ${BRAND_NAME}`,
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function StudioPage() {
   return (
     <AuthGuard allowedRoles={["creator", "admin"]}>
-      <RoutePlaceholder title="Creator Studio Overview" route="/studio" access="creator" />
+      <StudioOverviewClient />
     </AuthGuard>
   );
 }

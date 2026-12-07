@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from "msw";
 import { DEFAULT_FEATURE_FLAGS } from "@cookalong/config";
-import { MOCK_RECIPES, toRecipeSummary } from "./fixtures/recipes";
+import { MOCK_RECIPES, type MockRecipeDetail, toRecipeSummary } from "./fixtures/recipes";
 import { MOCK_USERS, type MockUserProfile } from "./fixtures/users";
 
 let activeMockScenario: "normal" | "slow" | "offline" | "errors" | "quota" = "normal";
@@ -330,6 +330,49 @@ function createInitialShoppingLists(): MockShoppingList[] {
   ];
 }
 
+function createInitialRecipesStore(): MockRecipeDetail[] {
+  const cloned = structuredClone(MOCK_RECIPES);
+  const firstDraft = cloned[1]
+    ? {
+        ...structuredClone(cloned[1]),
+        id: "20000000-0000-4000-8000-000000000098",
+        short_id: "drft0098",
+        slug: "smoked-butter-dal-draft",
+        title: "Smoked Butter Dal (Draft)",
+        summary: "Draft walkthrough waiting for final step review.",
+        status: "draft" as const,
+        visibility: "private" as const,
+        published_at: null,
+      }
+    : null;
+  return firstDraft ? [...cloned, firstDraft] : cloned;
+}
+
+let mockRecipesStore: MockRecipeDetail[] = createInitialRecipesStore();
+let mockCreatorProfile = {
+  user_id: MOCK_USERS.creator.id,
+  channel_name: "Chef Zainab Kitchen",
+  banner_media_id: null as string | null,
+  bio: "Audio-first South Asian and quick weeknight kitchen stories.",
+  verified: true,
+  tier: "free" as "free" | "pro",
+  ai_credits_balance: 85,
+  auto_approve_ai_images: false,
+  followers_count: 1240,
+};
+let mockCalibrations: Array<{
+  unit_code: "handful" | "fistful" | "pinch" | "dash" | "chai_spoon" | "katori" | "glass" | "mug";
+  ingredient_category: string | null;
+  grams: number;
+  photo_media_id: string | null;
+  is_default: boolean;
+}> = [
+  { unit_code: "katori", ingredient_category: null, grams: 150, photo_media_id: null, is_default: false },
+  { unit_code: "handful", ingredient_category: null, grams: 35, photo_media_id: null, is_default: false },
+  { unit_code: "pinch", ingredient_category: null, grams: 1, photo_media_id: null, is_default: false },
+  { unit_code: "chai_spoon", ingredient_category: null, grams: 4, photo_media_id: null, is_default: false },
+];
+
 let mockCookbooks: MockCookbookRecord[] = createInitialCookbooks();
 let mockShoppingLists: MockShoppingList[] = createInitialShoppingLists();
 
@@ -407,6 +450,24 @@ export function resetMockState() {
   mockOfflineCorruptOnce = false;
   mockLatestVersionOverrides.clear();
   mockOfflineDownloads = [];
+  mockRecipesStore = createInitialRecipesStore();
+  mockCreatorProfile = {
+    user_id: MOCK_USERS.creator.id,
+    channel_name: "Chef Zainab Kitchen",
+    banner_media_id: null,
+    bio: "Audio-first South Asian and quick weeknight kitchen stories.",
+    verified: true,
+    tier: "free",
+    ai_credits_balance: 85,
+    auto_approve_ai_images: false,
+    followers_count: 1240,
+  };
+  mockCalibrations = [
+    { unit_code: "katori", ingredient_category: null, grams: 150, photo_media_id: null, is_default: false },
+    { unit_code: "handful", ingredient_category: null, grams: 35, photo_media_id: null, is_default: false },
+    { unit_code: "pinch", ingredient_category: null, grams: 1, photo_media_id: null, is_default: false },
+    { unit_code: "chai_spoon", ingredient_category: null, grams: 4, photo_media_id: null, is_default: false },
+  ];
   mockCookbooks = createInitialCookbooks();
   mockSavedSearches = [];
   mockPantryStaples = ["salt", "water", "oil", "sugar", "pepper"];
@@ -485,7 +546,7 @@ function problemJson(status: number, code: string, title: string, detail: string
 }
 
 const publicPublished = () =>
-  MOCK_RECIPES.filter((r) => r.status === "published" && r.visibility === "public");
+  mockRecipesStore.filter((r) => r.status === "published" && r.visibility === "public");
 
 export const handlers = [
   http.get("*/v1/flags", () => HttpResponse.json({ flags: DEFAULT_FEATURE_FLAGS })),
@@ -825,11 +886,303 @@ export const handlers = [
     }
 
     const key = String(params.idOrSlug ?? "");
-    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key);
-    if (!found || found.status === "removed" || found.visibility === "private") {
+    const user = getAuthenticatedUser(request);
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const isOwner = Boolean(user && found && (user.id === found.creator.id || user.role === "admin"));
+    if (!found || found.status === "removed" || (!isOwner && (found.visibility === "private" || found.status !== "published"))) {
       return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
     }
     return HttpResponse.json(found);
+  }),
+
+  http.post("*/v1/creators/onboard", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      channel_name?: string;
+      bio?: string;
+      banner_media_id?: string | null;
+    };
+    const nextUser: MockUserProfile = { ...user, role: "creator" };
+    for (const [k, v] of mockUsersByEmail.entries()) {
+      if (v.id === user.id) {
+        mockUsersByEmail.set(k, { ...v, role: "creator" });
+      }
+    }
+    setMockCurrentUser(nextUser);
+    mockCreatorProfile = {
+      user_id: nextUser.id,
+      channel_name: body.channel_name?.trim() || `${nextUser.display_name} Kitchen`,
+      banner_media_id: body.banner_media_id ?? null,
+      bio: body.bio?.trim() || mockCreatorProfile.bio,
+      verified: nextUser.email_verified,
+      tier: "free",
+      ai_credits_balance: 50,
+      auto_approve_ai_images: false,
+      followers_count: 1,
+    };
+    return HttpResponse.json(mockCreatorProfile, { status: 201 });
+  }),
+
+  http.get("*/v1/creators/me", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Complete onboarding first.");
+    }
+    return HttpResponse.json(mockCreatorProfile);
+  }),
+
+  http.patch("*/v1/creators/me", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Complete onboarding first.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      channel_name?: string;
+      bio?: string;
+      banner_media_id?: string | null;
+      auto_approve_ai_images?: boolean;
+    };
+    mockCreatorProfile = {
+      ...mockCreatorProfile,
+      ...(body.channel_name !== undefined ? { channel_name: body.channel_name } : {}),
+      ...(body.bio !== undefined ? { bio: body.bio } : {}),
+      ...(body.banner_media_id !== undefined ? { banner_media_id: body.banner_media_id } : {}),
+      ...(body.auto_approve_ai_images !== undefined
+        ? { auto_approve_ai_images: body.auto_approve_ai_images }
+        : {}),
+    };
+    return HttpResponse.json(mockCreatorProfile);
+  }),
+
+  http.get("*/v1/creators/me/calibrations", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Complete onboarding first.");
+    }
+    return HttpResponse.json({ data: mockCalibrations });
+  }),
+
+  http.put("*/v1/creators/me/calibrations", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Complete onboarding first.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      calibrations?: Array<{ unit_code: typeof mockCalibrations[number]["unit_code"]; grams: number }>;
+    };
+    if (Array.isArray(body.calibrations)) {
+      mockCalibrations = body.calibrations.map((c) => ({
+        unit_code: c.unit_code,
+        ingredient_category: null,
+        grams: Math.max(1, Number(c.grams) || 1),
+        photo_media_id: null,
+        is_default: false,
+      }));
+    }
+    return HttpResponse.json({ data: mockCalibrations });
+  }),
+
+  http.get("*/v1/studio/dashboard", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const days = Number(new URL(request.url).searchParams.get("days") ?? "28") || 28;
+    const mult = days <= 7 ? 0.3 : days >= 90 ? 2.8 : 1;
+    const creatorList = mockRecipesStore.filter((r) => r.status !== "removed");
+    return HttpResponse.json({
+      creator_id: user.id,
+      channel_name: mockCreatorProfile.channel_name,
+      days,
+      followers_count: mockCreatorProfile.followers_count,
+      unanswered_questions: 3,
+      totals: {
+        recipes_total: creatorList.length,
+        recipes_published: creatorList.filter((r) => r.status === "published").length,
+        recipes_draft: creatorList.filter((r) => r.status === "draft").length,
+        views: Math.round(4200 * mult),
+        unique_viewers: Math.round(3100 * mult),
+        audio_plays: Math.round(2840 * mult),
+        listen_seconds: Math.round(118800 * mult),
+        cooks_started: Math.round(1450 * mult),
+        cooks_completed: Math.round(1120 * mult),
+        cook_through_rate: 77,
+        likes: Math.round(620 * mult),
+        saves: Math.round(480 * mult),
+        downloads: Math.round(190 * mult),
+        followers_gained: Math.round(84 * mult),
+        avg_rating: 4.8,
+      },
+      top_recipes: creatorList.slice(0, 5).map((r, idx) => ({
+        recipe_id: r.id,
+        slug: r.slug,
+        title: r.title,
+        status: r.status,
+        version_no: r.version_no ?? 1,
+        views: Math.round((1600 - idx * 240) * mult),
+        cooks_started: Math.round((540 - idx * 80) * mult),
+        cooks_completed: Math.round((420 - idx * 60) * mult),
+        cook_through_rate: 78 - idx * 3,
+        likes: Math.round((210 - idx * 30) * mult),
+        saves: Math.round((180 - idx * 25) * mult),
+        ratings_avg: 4.8,
+        ratings_count: 14,
+      })),
+      insights: [
+        {
+          id: "ins-1",
+          recipe_id: creatorList[0]?.id ?? MOCK_RECIPES[0]!.id,
+          recipe_title: creatorList[0]?.title ?? MOCK_RECIPES[0]!.title,
+          step_position: 2,
+          message: "18% of cooks replay Step 2 — consider clarifying the heat cue or shortening the clip.",
+        },
+        {
+          id: "ins-2",
+          recipe_id: creatorList[0]?.id ?? MOCK_RECIPES[0]!.id,
+          recipe_title: creatorList[0]?.title ?? MOCK_RECIPES[0]!.title,
+          step_position: 3,
+          message: "2 unanswered viewer questions on Step 3.",
+        },
+      ],
+    });
+  }),
+
+  http.get("*/v1/studio/recipes", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const url = new URL(request.url);
+    const status = url.searchParams.get("status") ?? "";
+    const q = (url.searchParams.get("q") ?? "").toLowerCase().trim();
+    const list = mockRecipesStore
+      .filter((r) => r.status !== "removed")
+      .filter((r) => !status || r.status === status)
+      .filter((r) => !q || r.title.toLowerCase().includes(q) || r.slug.toLowerCase().includes(q))
+      .map((r, idx) => ({
+        id: r.id,
+        slug: r.slug,
+        title: r.title,
+        status: r.status,
+        visibility: r.visibility,
+        version_no: r.version_no ?? 1,
+        views: 1500 - idx * 120,
+        cook_through_rate: Math.max(45, 82 - idx * 4),
+        updated_at: r.updated_at,
+      }));
+    return HttpResponse.json({ data: list });
+  }),
+
+  http.post("*/v1/recipes", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      title?: string;
+      summary?: string;
+      visibility?: MockRecipeDetail["visibility"];
+    };
+    const title = body.title?.trim() || "Untitled Voice Recipe";
+    const id = `20000000-0000-4000-8000-${String(mockRecipesStore.length + 101).padStart(12, "0")}`;
+    const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "recipe"}-${mockRecipesStore.length + 1}`;
+    const created: MockRecipeDetail = {
+      ...structuredClone(MOCK_RECIPES[0]!),
+      id,
+      short_id: `n${mockRecipesStore.length + 1}`,
+      slug,
+      title,
+      summary: body.summary?.trim() || "",
+      status: "draft",
+      visibility: body.visibility ?? "private",
+      published_at: null,
+      version_no: 1,
+      has_unpublished_changes: false,
+      creator: {
+        id: user.id,
+        handle: user.handle,
+        display_name: user.display_name,
+      },
+      ingredients: [],
+      steps: [
+        {
+          ...structuredClone(MOCK_RECIPES[0]!.steps[0]!),
+          id: `${id}-step-1`,
+          position: 1,
+          title: "Prep ingredients",
+          text: "",
+          audio_media_id: null,
+          audio_media: null,
+          timer_seconds: null,
+          timer_label: "",
+          tip: "",
+          media: [],
+          cues: [],
+        },
+      ],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    mockRecipesStore.unshift(created);
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.post("*/v1/recipes/:idOrSlug/duplicate", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const key = String(params.idOrSlug ?? "");
+    const source = mockRecipesStore.find((r) => r.id === key || r.slug === key);
+    if (!source) {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    const copyRecipe: MockRecipeDetail = {
+      ...structuredClone(source),
+      id: `20000000-0000-4000-8000-${String(mockRecipesStore.length + 201).padStart(12, "0")}`,
+      short_id: `d${mockRecipesStore.length + 1}`,
+      slug: `${source.slug}-copy-${mockRecipesStore.length + 1}`,
+      title: `${source.title} (Copy)`,
+      status: "draft",
+      visibility: "private",
+      published_at: null,
+      version_no: 1,
+      updated_at: new Date().toISOString(),
+    };
+    mockRecipesStore.unshift(copyRecipe);
+    return HttpResponse.json(copyRecipe, { status: 201 });
+  }),
+
+  http.post("*/v1/recipes/:idOrSlug/unpublish", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key);
+    if (!found) {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    found.status = "draft";
+    found.updated_at = new Date().toISOString();
+    return HttpResponse.json(found);
+  }),
+
+  http.delete("*/v1/recipes/:idOrSlug", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key);
+    if (!found) {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    found.status = "removed";
+    return HttpResponse.json({ deleted: true, id: found.id });
   }),
 
   http.get("*/v1/recipes/:idOrSlug/scaled", ({ params, request }) => {
