@@ -1,0 +1,143 @@
+"use client";
+
+import { useEffect } from "react";
+import { analyticsClient } from "@/lib/analytics";
+import { useCookingStore } from "@/stores/cookingStore";
+import { useOfflineStore } from "@/stores/offlineStore";
+import { useRecorderStore } from "@/stores/recorderStore";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
+
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+let waitingRegistration: ServiceWorkerRegistration | null = null;
+
+export function isIosDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+export async function promptInstallApp(): Promise<"accepted" | "dismissed" | "unavailable"> {
+  if (!deferredInstallPrompt) return "unavailable";
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  await promptEvent.prompt();
+  const choice = await promptEvent.userChoice;
+  useOfflineStore.getState().setInstallPromptAvailable(false);
+  return choice.outcome;
+}
+
+export function applyWaitingServiceWorkerUpdate(): boolean {
+  const cookingActive = useCookingStore.getState().sessionId !== null;
+  const recordingActive = useRecorderStore.getState().status === "recording";
+  if (cookingActive || recordingActive) return false;
+
+  if (waitingRegistration?.waiting) {
+    waitingRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+    return true;
+  }
+
+  useOfflineStore.getState().setSwUpdateWaiting(false);
+  if (typeof window !== "undefined") {
+    window.location.reload();
+  }
+  return true;
+}
+
+export function PwaRuntime({ apiMode }: { apiMode: "mock" | "live" }) {
+  useEffect(() => {
+    const stopAnalytics = analyticsClient.start();
+    const store = useOfflineStore.getState();
+    store.setOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+
+    const handleOnline = () => useOfflineStore.getState().setOnline(true);
+    const handleOffline = () => useOfflineStore.getState().setOnline(false);
+
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event as BeforeInstallPromptEvent;
+      useOfflineStore.getState().setInstallPromptAvailable(true);
+    };
+
+    const handleAppInstalled = () => {
+      deferredInstallPrompt = null;
+      useOfflineStore.getState().setInstallPromptAvailable(false);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+
+    if (typeof navigator !== "undefined" && navigator.storage?.estimate) {
+      navigator.storage
+        .estimate()
+        .then((estimate) => {
+          useOfflineStore
+            .getState()
+            .setStorageEstimate(estimate.usage ?? 0, estimate.quota ?? 0);
+        })
+        .catch(() => undefined);
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const forceSw =
+      params.get("pwa") === "1" ||
+      window.localStorage.getItem("cookalong.enable_sw_in_mock") === "1";
+    const shouldRegisterSw =
+      (apiMode !== "mock" || forceSw) &&
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator;
+
+    let refreshing = false;
+    const handleControllerChange = () => {
+      if (refreshing) return;
+      const cookingActive = useCookingStore.getState().sessionId !== null;
+      const recordingActive = useRecorderStore.getState().status === "recording";
+      if (cookingActive || recordingActive) return;
+      refreshing = true;
+      window.location.reload();
+    };
+
+    if (shouldRegisterSw) {
+      navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((registration) => {
+          waitingRegistration = registration;
+          if (registration.waiting) {
+            useOfflineStore.getState().setSwUpdateWaiting(true);
+          }
+          registration.addEventListener("updatefound", () => {
+            const installing = registration.installing;
+            if (!installing) return;
+            installing.addEventListener("statechange", () => {
+              if (
+                installing.state === "installed" &&
+                navigator.serviceWorker.controller
+              ) {
+                waitingRegistration = registration;
+                useOfflineStore.getState().setSwUpdateWaiting(true);
+              }
+            });
+          });
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      stopAnalytics();
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      }
+    };
+  }, [apiMode]);
+
+  return null;
+}

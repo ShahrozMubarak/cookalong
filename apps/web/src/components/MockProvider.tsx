@@ -19,6 +19,10 @@ export function MockProvider({
     }
 
     const params = new URLSearchParams(window.location.search);
+    if (params.get("pwa") === "1" || window.localStorage.getItem("cookalong.enable_sw_in_mock") === "1") {
+      setReady(true);
+      return;
+    }
     const mockParam = params.get("mock");
     if (
       mockParam === "slow" ||

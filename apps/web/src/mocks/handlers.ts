@@ -309,16 +309,70 @@ export const handlers = [
     );
   }),
 
-  http.post("*/v1/events", () =>
-    HttpResponse.json({ accepted: 1, filtered_bots: 0, daily_rows_updated: 1 }, { status: 202 }),
-  ),
+  http.post("*/v1/events", async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as { events?: unknown[] };
+    const count = Array.isArray(body.events) ? body.events.length : 0;
+    return HttpResponse.json(
+      { accepted: count, filtered_bots: 0, daily_rows_updated: count },
+      { status: 202 },
+    );
+  }),
+
+  http.get("*/v1/notifications", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    return HttpResponse.json({
+      data: [
+        {
+          id: "70000000-0000-4000-8000-000000000001",
+          kind: "answer",
+          title: "Chef replied to your step question",
+          body: "Simmer uncovered for the last 5 minutes.",
+          link: "/r/chicken-biryani",
+          actor_id: MOCK_USERS.creator.id,
+          recipe_id: MOCK_RECIPES[0]?.id ?? null,
+          data: {},
+          read_at: null,
+          created_at: new Date().toISOString(),
+        },
+      ],
+      next_cursor: null,
+      unread_count: 2,
+    });
+  }),
+
+  http.get("*/v1/me/ai/credits", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    return HttpResponse.json({
+      balance: user.role === "creator" || user.role === "admin" ? 85 : 15,
+      tier: "free",
+      reset_at: null,
+      daily_spend_usd: 0.12,
+      daily_budget_usd: 5,
+      ledger: [],
+    });
+  }),
 
   http.get("*/v1/search/suggest", ({ request }) => {
-    const q = new URL(request.url).searchParams.get("q")?.toLowerCase() ?? "";
-    const suggestions = publicPublished()
-      .filter((r) => !q || r.title.toLowerCase().includes(q))
-      .slice(0, 6)
-      .map((r) => ({ type: "recipe", text: r.title, slug: r.slug, id: r.id }));
+    const q = new URL(request.url).searchParams.get("q")?.toLowerCase().trim() ?? "";
+    const limit = Number(new URL(request.url).searchParams.get("limit") ?? 6);
+    const matches = publicPublished().filter(
+      (r) =>
+        !q ||
+        r.title.toLowerCase().includes(q) ||
+        (r.cuisine?.name ?? "").toLowerCase().includes(q) ||
+        r.tags.some((t) =>
+          (typeof t === "string" ? t : t?.name ?? "").toLowerCase().includes(q),
+        ),
+    );
+    const suggestions = matches
+      .slice(0, Math.max(1, limit))
+      .map((r) => ({ type: "recipe" as const, text: r.title, slug: r.slug, id: r.id }));
     return HttpResponse.json({ suggestions });
   }),
 ];

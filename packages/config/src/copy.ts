@@ -67,4 +67,66 @@ export const copy = {
     signOutDevice: "Sign out",
     signOutEverywhere: "Sign out everywhere",
   },
+  shell: {
+    skipToMain: "Skip to content",
+    offlineBannerLink: "View downloads",
+    updateAvailable: "A new version is ready.",
+    reloadToUpdate: "Reload to update",
+    installApp: "Install app",
+    iosInstallTitle: "Install app on iOS",
+    iosInstallSteps: [
+      "Tap the Share button in Safari.",
+      "Choose Add to Home Screen.",
+      "Tap Add to keep saved recipes available offline.",
+    ],
+    creditsLabel: "AI credits",
+    miniPlayerLabel: "Mini player",
+    playAudio: "Play",
+    pauseAudio: "Pause",
+    nextStep: "Next step",
+    openCookingMode: "Open cooking mode",
+    closePlayer: "Close",
+    searchLabel: "Search recipes",
+    clearSearch: "Clear",
+    accountMenuLabel: "Account menu",
+    mobileNavLabel: "Mobile navigation",
+    studioNavLabel: "Studio navigation",
+    settingsNavLabel: "Settings navigation",
+    adminNavLabel: "Admin navigation",
+  },
+  accountMenu: {
+    profile: "My profile",
+    saved: "Saved",
+    cookbooks: "Cookbooks",
+    history: "History",
+    downloads: "Downloads",
+    lists: "Shopping lists",
+    studio: "Studio",
+    settings: "Settings",
+    moderation: "Moderation",
+    admin: "Admin",
+  },
+  staticPages: {
+    howItWorksTitle: "How it works",
+    howItWorksLead:
+      "Cook hands-free with creator voice guidance, timed photo transitions, smart scaling, and offline recipe packs.",
+    aboutTitle: "About",
+    aboutLead:
+      "Built for real kitchens: listen step by step while your hands stay on the pan.",
+    guidelinesTitle: "Community guidelines",
+    guidelinesLead:
+      "Keep step questions helpful, credit original sources, and report allergen or safety errors promptly.",
+    termsTitle: "Terms of service",
+    termsLead:
+      "Placeholder terms of service. Final legal copy will be published before launch.",
+    privacyTitle: "Privacy",
+    privacyLead:
+      "Sessions use HTTP-only cookies, analytics honors your consent setting, and personal text is excluded from telemetry.",
+    contactTitle: "Contact",
+    contactLead:
+      "Placeholder contact page. Support channels will be linked here prior to launch.",
+    offlineTitle: "You are offline",
+    offlineLead:
+      "Your connection is offline. Open your downloaded recipes to continue cooking.",
+  },
 } as const;
