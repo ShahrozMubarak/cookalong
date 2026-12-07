@@ -60,7 +60,9 @@ test.describe("Stage 12: Search & Fridge Search — Desktop & Mobile", () => {
     await page.getByRole("button", { name: "Save pantry staples" }).click();
 
     await page.getByRole("button", { name: "Add missing to shopping list" }).first().click();
-    await expect(page.getByText("Added missing ingredients to shopping list")).toBeVisible();
+    await expect(
+      page.getByText("Added missing ingredients to shopping list", { exact: true }).first(),
+    ).toBeVisible();
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, `${projectName}.png`),
