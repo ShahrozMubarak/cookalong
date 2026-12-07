@@ -174,3 +174,15 @@ export function mapApiError(input: MapApiErrorInput): MappedError {
     requestId,
   };
 }
+
+export function getApiErrorResult(res: {
+  error?: unknown;
+  response?: Response;
+}): MappedError | null {
+  if (!res.error) return null;
+  return mapApiError({
+    status: res.response?.status,
+    problem: res.error as ApiProblem,
+    retryAfterHeader: res.response?.headers.get("retry-after") ?? null,
+  });
+}

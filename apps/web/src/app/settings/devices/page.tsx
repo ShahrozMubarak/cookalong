@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { DevicesSettingsView } from "@/features/auth/components/DevicesSettingsView";
 
 export const metadata: Metadata = {
-  title: "Active Devices & Sessions · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  title: `Active Devices & Sessions · ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Active Devices & Sessions" route="/settings/devices" access="authed" />;
+export default function DevicesSettingsPage() {
+  return (
+    <AuthGuard>
+      <DevicesSettingsView />
+    </AuthGuard>
+  );
 }

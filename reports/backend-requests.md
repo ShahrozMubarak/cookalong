@@ -13,3 +13,4 @@ Confirmed against `/Users/macbookpro/Music/projects/cookingsite/recipevoice-api/
 1. **Block User (`POST /v1/users/{id}/block` & `DELETE /v1/users/{id}/block`)** — Needed by Profile `[⋯] -> Block` (Section 8.6 / 16).
 2. **On-Demand ISR Revalidation Webhook** — Notify Next.js (`/api/revalidate`) when a recipe is published/updated/unpublished so `revalidateTag('recipe:<slug>')` purges immediately without waiting for TTL.
 3. **Resumable Cooking Session List (`GET /v1/cooking-sessions?status=open&include=recipe`)** — While `GET /v1/feed/continue-cooking` covers feeds, `/r/[slug]` Start-Cooking conflict check would benefit from a filtered `recipe_id` query or returning `recipe_id` + `current_step` in one lightweight call.
+4. **Resend Verification Email (`POST /v1/auth/resend-verification`)** — Needed by `/verify-email` `[Resend]` button and unverified-email banner (Section 8.9 / 6.1). Mocked in MSW until added to `recipevoice-api`.

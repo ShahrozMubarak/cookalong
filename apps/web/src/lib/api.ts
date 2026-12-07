@@ -12,7 +12,11 @@ export function getApiClient(): CookalongApiClient {
     return createCookalongClient({ baseUrl });
   }
   if (!browserClient) {
-    browserClient = createCookalongClient({ baseUrl: "/api" });
+    const origin =
+      window.location?.origin && window.location.origin !== "null"
+        ? window.location.origin
+        : "http://127.0.0.1:3001";
+    browserClient = createCookalongClient({ baseUrl: `${origin}/api` });
   }
   return browserClient;
 }
