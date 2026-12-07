@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { StudioAiUsageClient } from "@/features/studio/analytics/StudioAiUsageClient";
 
 export const metadata: Metadata = {
   title: "Studio AI Credits · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  robots: { index: false, follow: false },
 };
 
 export default function Page() {
-  return <RoutePlaceholder title="Studio AI Credits" route="/studio/ai" access="creator" />;
+  return (
+    <AuthGuard allowedRoles={["creator", "admin"]}>
+      <StudioAiUsageClient />
+    </AuthGuard>
+  );
 }

@@ -587,8 +587,79 @@ let mockRecipeVersionHistory: Map<string, MockVersionEntry[]> =
   createInitialVersionsMap(mockRecipesStore);
 let mockMediaLibrary: Map<string, MockMediaRecord> =
   createInitialMediaLibrary(mockRecipesStore);
+interface MockStudioInboxItem {
+  id: string;
+  kind: "unanswered_question" | "step_friction" | "cooked_feedback" | "cook_milestone";
+  priority: "high" | "medium" | "low";
+  score: number;
+  recipe_id: string;
+  recipe_slug: string;
+  recipe_title: string;
+  step_id: string | null;
+  step_position: number | null;
+  title: string;
+  summary: string;
+  action_hint: string;
+  status: "unread" | "read" | "dismissed";
+  created_at: string;
+}
+
+function createInitialStudioInbox(): MockStudioInboxItem[] {
+  return [
+    {
+      id: "93000000-0000-4000-8000-000000000001",
+      kind: "unanswered_question",
+      priority: "high",
+      score: 92,
+      recipe_id: "20000000-0000-4000-8000-000000000001",
+      recipe_slug: "lahori-chicken-karahi",
+      recipe_title: "Lahori Chicken Karahi",
+      step_id: "20000000-0000-4000-8000-000000000103",
+      step_position: 3,
+      title: "Viewer asked about butter substitute in Step 3",
+      summary: "Can I use neutral oil instead of butter when blistering tomatoes?",
+      action_hint: "Answer on recipe Q&A to help future cooks.",
+      status: "unread",
+      created_at: "2026-12-07T09:15:00.000Z",
+    },
+    {
+      id: "93000000-0000-4000-8000-000000000002",
+      kind: "step_friction",
+      priority: "medium",
+      score: 76,
+      recipe_id: "20000000-0000-4000-8000-000000000001",
+      recipe_slug: "lahori-chicken-karahi",
+      recipe_title: "Lahori Chicken Karahi",
+      step_id: "20000000-0000-4000-8000-000000000103",
+      step_position: 3,
+      title: "High replay & drop-off at Step 3",
+      summary: "18% of cooks replayed or opened rescue tips on Step 3.",
+      action_hint: "Clarify flame level or add a visual photo marker.",
+      status: "unread",
+      created_at: "2026-12-07T08:00:00.000Z",
+    },
+    {
+      id: "93000000-0000-4000-8000-000000000003",
+      kind: "cook_milestone",
+      priority: "low",
+      score: 40,
+      recipe_id: "20000000-0000-4000-8000-000000000002",
+      recipe_slug: "one-pot-cardamom-masala-chai",
+      recipe_title: "One-Pot Cardamom Masala Chai",
+      step_id: null,
+      step_position: null,
+      title: "100 completed cook-alongs reached",
+      summary: "Listeners completed 100 sessions this week with 82% cook-through.",
+      action_hint: "Celebrate in your next recipe note.",
+      status: "read",
+      created_at: "2026-12-06T16:30:00.000Z",
+    },
+  ];
+}
+
 let mockAiJobs: Map<string, MockAiJobRecord> = new Map();
 let mockAiLedger: MockAiLedgerEntry[] = createInitialAiLedger();
+let mockStudioInbox: MockStudioInboxItem[] = createInitialStudioInbox();
 let mockCreatorProfile = {
   user_id: MOCK_USERS.creator.id,
   channel_name: "Chef Zainab Kitchen",
@@ -695,6 +766,7 @@ export function resetMockState() {
   mockMediaLibrary = createInitialMediaLibrary(mockRecipesStore);
   mockAiJobs = new Map();
   mockAiLedger = createInitialAiLedger();
+  mockStudioInbox = createInitialStudioInbox();
   mockCreatorProfile = {
     user_id: MOCK_USERS.creator.id,
     channel_name: "Chef Zainab Kitchen",
@@ -4656,5 +4728,368 @@ export const handlers = [
     const id = String(params.id ?? "");
     mockSavedSearches = mockSavedSearches.filter((s) => s.id !== id);
     return HttpResponse.json({ deleted: true });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/analytics", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const url = new URL(request.url);
+    const days = Number(url.searchParams.get("days") ?? "28");
+    const isEmpty = url.searchParams.get("empty") === "1";
+    const scale = days === 7 ? 0.3 : days === 90 ? 2.4 : 1;
+
+    return HttpResponse.json({
+      recipe_id: found?.id ?? key,
+      days,
+      totals: isEmpty
+        ? {
+            views: 0,
+            unique_viewers: 0,
+            audio_plays: 0,
+            listen_seconds: 0,
+            cooks_started: 0,
+            cooks_completed: 0,
+            cook_through_rate: 0,
+          }
+        : {
+            views: Math.round(1450 * scale),
+            unique_viewers: Math.round(1120 * scale),
+            audio_plays: Math.round(980 * scale),
+            listen_seconds: Math.round(48_200 * scale),
+            cooks_started: Math.round(410 * scale),
+            cooks_completed: Math.round(312 * scale),
+            cook_through_rate: 76.1,
+          },
+      traffic_sources: isEmpty
+        ? {}
+        : {
+            search: Math.round(540 * scale),
+            feed: Math.round(420 * scale),
+            direct: Math.round(280 * scale),
+            cookbook: Math.round(130 * scale),
+            external: Math.round(80 * scale),
+          },
+      daily: isEmpty
+        ? []
+        : Array.from({ length: 7 }, (_, i) => ({
+            day: `2026-12-0${i + 1}`,
+            version_no: found?.version_no ?? 1,
+            views: Math.round((160 + i * 24) * scale),
+            unique_viewers: Math.round((120 + i * 18) * scale),
+            audio_plays: Math.round((105 + i * 16) * scale),
+            listen_seconds: Math.round((5200 + i * 640) * scale),
+            cooks_started: Math.round((48 + i * 7) * scale),
+            cooks_completed: Math.round((36 + i * 5) * scale),
+            avg_completion_pct: 74 + i,
+          })),
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/analytics/retention", ({ params, request }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const isEmpty = new URL(request.url).searchParams.get("empty") === "1";
+    if (isEmpty) {
+      return HttpResponse.json({
+        recipe_id: found?.id ?? key,
+        total_duration_ms: 0,
+        total_listeners: 0,
+        total_listen_seconds: 0,
+        avg_retention_pct: 0,
+        buckets: [],
+        drop_off_points: [],
+      });
+    }
+    const pcts = [100, 94, 88, 72, 68, 65, 62, 58];
+    return HttpResponse.json({
+      recipe_id: found?.id ?? key,
+      total_duration_ms: 48_000,
+      total_listeners: 980,
+      total_listen_seconds: 48_200,
+      avg_retention_pct: 75.8,
+      buckets: pcts.map((pct, index) => ({
+        index,
+        start_ms: index * 6000,
+        end_ms: (index + 1) * 6000,
+        pct_of_total: Math.round(((index + 1) / pcts.length) * 100),
+        listeners: Math.round((980 * pct) / 100),
+        retention_pct: pct,
+        step_position: Math.min(found?.steps.length ?? 4, Math.floor(index / 2) + 1),
+        step_title: found?.steps[Math.min((found?.steps.length ?? 4) - 1, Math.floor(index / 2))]?.title ?? `Step ${index + 1}`,
+      })),
+      drop_off_points: [
+        {
+          bucket_index: 3,
+          at_ms: 18_000,
+          pct_of_total: 50,
+          drop_pct: 16,
+          step_position: 3,
+          step_title: found?.steps[2]?.title ?? "Step 3",
+        },
+      ],
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/analytics/steps", ({ params, request }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const isEmpty = new URL(request.url).searchParams.get("empty") === "1";
+    const stepsList = found?.steps ?? [];
+    if (isEmpty || stepsList.length === 0) {
+      return HttpResponse.json({
+        recipe_id: found?.id ?? key,
+        steps: [],
+        weakest_step: null,
+        insights: [],
+      });
+    }
+    const steps = stepsList.map((s) => {
+      const isWeak = s.position === 3 || (stepsList.length === 1 && s.position === 1);
+      const insight = isWeak
+        ? {
+            step_id: s.id,
+            step_position: s.position,
+            step_title: s.title,
+            code: "high_drop_off" as const,
+            severity: "high" as const,
+            message: `${isWeak ? "18%" : "6%"} drop-off during ${s.title}`,
+            recommendation: "Add a 5-second audio clarification or high-heat cue marker.",
+          }
+        : null;
+      return {
+        step_id: s.id,
+        position: s.position,
+        title: s.title,
+        views: 420 - s.position * 25,
+        completions: 380 - s.position * 32,
+        drop_off_count: isWeak ? 68 : 18,
+        drop_off_pct: isWeak ? 18 : 6,
+        completion_rate: isWeak ? 82 : 94,
+        seeks_and_replays: isWeak ? 94 : 21,
+        rescue_opens: isWeak ? 32 : 4,
+        question_count: isWeak ? 6 : 1,
+        unanswered_questions: isWeak ? 2 : 0,
+        heat_score: isWeak ? 88 : 24,
+        insight,
+      };
+    });
+    const insights = steps.flatMap((s) => (s.insight ? [s.insight] : []));
+    const weakest = steps.find((s) => s.insight) ?? steps[0]!;
+    return HttpResponse.json({
+      recipe_id: found?.id ?? key,
+      steps,
+      weakest_step: weakest
+        ? {
+            step_id: weakest.step_id,
+            position: weakest.position,
+            title: weakest.title,
+            heat_score: weakest.heat_score,
+            drop_off_pct: weakest.drop_off_pct,
+            reason: weakest.insight?.message ?? "Highest replay and rescue frequency.",
+          }
+        : null,
+      insights,
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/analytics/audience", ({ params, request }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const url = new URL(request.url);
+    const days = Number(url.searchParams.get("days") ?? "28");
+    const isEmpty = url.searchParams.get("empty") === "1";
+    return HttpResponse.json({
+      recipe_id: found?.id ?? key,
+      days,
+      total_events: isEmpty ? 0 : 2840,
+      unique_sessions: isEmpty ? 0 : 940,
+      logged_in_share: isEmpty ? 0 : 0.68,
+      device_breakdown: isEmpty
+        ? []
+        : [
+            { device_type: "mobile", count: 710, pct: 75.5 },
+            { device_type: "desktop", count: 190, pct: 20.2 },
+            { device_type: "tablet", count: 40, pct: 4.3 },
+          ],
+      source_breakdown: isEmpty
+        ? []
+        : [
+            { source: "search", count: 540, pct: 37.2 },
+            { source: "feed", count: 420, pct: 29.0 },
+            { source: "direct", count: 280, pct: 19.3 },
+          ],
+      time_of_day: isEmpty
+        ? []
+        : Array.from({ length: 24 }, (_, hour_utc) => ({
+            hour_utc,
+            events_count: hour_utc >= 12 && hour_utc <= 20 ? 180 + (hour_utc - 12) * 15 : 35,
+          })),
+      viewer_diets: isEmpty
+        ? []
+        : [
+            { diet: "halal", count: 420 },
+            { diet: "gluten_free", count: 95 },
+            { diet: "vegetarian", count: 64 },
+          ],
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/analytics/versions", ({ params, request }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const isEmpty = new URL(request.url).searchParams.get("empty") === "1";
+    if (isEmpty) {
+      return HttpResponse.json({
+        recipe_id: found?.id ?? key,
+        versions: [],
+        comparison: null,
+      });
+    }
+    return HttpResponse.json({
+      recipe_id: found?.id ?? key,
+      versions: [
+        {
+          version_id: "80000000-0000-4000-8000-000000000001",
+          version_no: 1,
+          published_at: "2026-12-01T10:00:00.000Z",
+          changelog: "Initial voice-guided recipe published.",
+          views: 620,
+          unique_viewers: 480,
+          audio_plays: 410,
+          listen_seconds: 18_400,
+          cooks_started: 180,
+          cooks_completed: 122,
+          cook_through_rate: 67.8,
+          avg_retention_pct: 69.2,
+          rescue_opens: 24,
+          ratings_count: 19,
+          avg_rating: 4.5,
+        },
+        {
+          version_id: "80000000-0000-4000-8000-000000000002",
+          version_no: 2,
+          published_at: "2026-12-05T10:00:00.000Z",
+          changelog: "Clarified Step 3 heat cue and added photo marker.",
+          views: 830,
+          unique_viewers: 640,
+          audio_plays: 570,
+          listen_seconds: 29_800,
+          cooks_started: 230,
+          cooks_completed: 190,
+          cook_through_rate: 82.6,
+          avg_retention_pct: 80.1,
+          rescue_opens: 9,
+          ratings_count: 28,
+          avg_rating: 4.9,
+        },
+      ],
+      comparison: {
+        from_version_no: 1,
+        to_version_no: 2,
+        diff: null,
+        deltas: {
+          views_delta: 210,
+          cook_through_rate_delta: 14.8,
+          avg_retention_pct_delta: 10.9,
+          rescue_opens_delta: -15,
+          avg_rating_delta: 0.4,
+        },
+        verdict: "improved",
+        summary: "v2 increased cook-through rate by +14.8 pts and cut rescue opens by 15.",
+      },
+    });
+  }),
+
+  http.get("*/v1/studio/inbox", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const url = new URL(request.url);
+    const status = url.searchParams.get("status") ?? "all";
+    const kind = url.searchParams.get("kind") ?? "";
+    const isEmpty = url.searchParams.get("empty") === "1";
+    const filtered = isEmpty
+      ? []
+      : mockStudioInbox.filter(
+          (item) =>
+            (status === "all" || item.status === status) && (!kind || item.kind === kind),
+        );
+    return HttpResponse.json({
+      unread_count: mockStudioInbox.filter((i) => i.status === "unread").length,
+      items: filtered,
+    });
+  }),
+
+  http.patch("*/v1/studio/inbox/:itemId", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const itemId = String(params.itemId ?? "");
+    const body = (await request.json().catch(() => ({}))) as {
+      status?: "unread" | "read" | "dismissed";
+    };
+    const item = mockStudioInbox.find((i) => i.id === itemId);
+    if (!item) {
+      return problemJson(404, "NOT_FOUND", "Inbox item not found", "Inbox item does not exist.");
+    }
+    if (body.status) {
+      item.status = body.status;
+    }
+    return HttpResponse.json({
+      item_id: item.id,
+      status: item.status,
+      updated_at: new Date().toISOString(),
+    });
+  }),
+
+  http.get("*/v1/studio/export.csv", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const csv = [
+      "recipe_slug,title,views,cook_through_rate",
+      "lahori-chicken-karahi,Lahori Chicken Karahi,1450,76.1",
+      "one-pot-cardamom-masala-chai,One-Pot Cardamom Masala Chai,980,82.0",
+    ].join("\n");
+    return new HttpResponse(csv, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="cookalong-studio-export.csv"',
+      },
+    });
+  }),
+
+  http.get("*/v1/studio/ai-usage", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const spent = mockAiLedger
+      .filter((e) => e.credits < 0)
+      .reduce((sum, e) => sum + Math.abs(e.credits), 0);
+    const totalMicroUsd = mockAiLedger.reduce((sum, e) => sum + e.cost_micro_usd, 0);
+    return HttpResponse.json({
+      creator_id: user.id,
+      tier: mockCreatorProfile.tier,
+      credits_balance: mockCreatorProfile.ai_credits_balance,
+      credits_spent_total: spent,
+      total_cost_usd: Number((totalMicroUsd / 1_000_000).toFixed(4)),
+      ledger: mockAiLedger.map((e) => ({
+        id: e.id,
+        job_id: e.job_id,
+        credits: e.credits,
+        cost_usd: Number((e.cost_micro_usd / 1_000_000).toFixed(4)),
+        reason: e.reason,
+        created_at: e.created_at,
+      })),
+    });
   }),
 ];

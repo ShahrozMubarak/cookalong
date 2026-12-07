@@ -1,12 +1,22 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { Skeleton } from "@cookalong/ui";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { RecipeAnalyticsClient } from "@/features/studio/analytics/RecipeAnalyticsClient";
 
 export const metadata: Metadata = {
   title: "Recipe Analytics · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Recipe Analytics" route="/studio/recipes/[id]/analytics" access="creator" />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return (
+    <AuthGuard allowedRoles={["creator", "admin"]}>
+      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+        <RecipeAnalyticsClient recipeId={id} />
+      </Suspense>
+    </AuthGuard>
+  );
 }
