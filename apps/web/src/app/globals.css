@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@cookalong/ui/tokens.css";
 
 :root {
   --bg: #ffffff;
