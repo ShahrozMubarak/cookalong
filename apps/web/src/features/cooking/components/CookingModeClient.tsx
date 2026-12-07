@@ -1,0 +1,702 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
+import { copy } from "@cookalong/config";
+import { Badge, Button, Chip, LiveRegion, useToast } from "@cookalong/ui";
+import { analyticsClient } from "@/lib/analytics";
+import { CookalongAudioEngine, type AudioEngineOptions } from "@/lib/audio";
+import {
+  CookingSessionSyncClient,
+  computeRemainingMs,
+  createTimer,
+  fireTimerCompletionAlert,
+  formatTimerMs,
+  getOrCreateDeviceId,
+  needsBackgroundTimerWarning,
+  pauseTimer,
+  resumeTimer,
+  type SyncStatus,
+  WakeLockController,
+} from "@/lib/cooking";
+import { generateUuid } from "@/lib/idempotency";
+import { useSession } from "@/lib/session";
+import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
+import { useCookingStore } from "@/stores/cookingStore";
+import { useOfflineStore } from "@/stores/offlineStore";
+import { usePlayerStore } from "@/stores/playerStore";
+import { useUiStore } from "@/stores/uiStore";
+import { buildAudioProgramFromRecipe } from "../program";
+import { CookingCompletionSkeleton, CookingDialogs } from "./CookingDialogs";
+
+const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
+
+export function CookingModeClient({
+  recipe,
+  initialStep = 1,
+  engineOptions,
+  wakeLockEnabled = true,
+}: {
+  recipe: MockRecipeDetail;
+  initialStep?: number;
+  engineOptions?: AudioEngineOptions;
+  wakeLockEnabled?: boolean;
+}) {
+  const router = useRouter();
+  const { notify } = useToast();
+  const { user, status: sessionStatus } = useSession();
+  const online = useOfflineStore((s) => s.online);
+  const chimeVolume = useUiStore((s) => s.chimeVolume);
+  const hapticsEnabled = useUiStore((s) => s.hapticsEnabled);
+
+  const sessionId = useCookingStore((s) => s.sessionId);
+  const storeRecipeId = useCookingStore((s) => s.recipeId);
+  const servings = useCookingStore((s) => s.servings);
+  const currentStep = useCookingStore((s) => s.currentStep);
+  const checkedIngredients = useCookingStore((s) => s.checkedIngredients);
+  const timers = useCookingStore((s) => s.timers);
+  const startSession = useCookingStore((s) => s.startSession);
+  const setStoreStep = useCookingStore((s) => s.setStep);
+  const upsertTimer = useCookingStore((s) => s.upsertTimer);
+  const removeTimer = useCookingStore((s) => s.removeTimer);
+  const clearCookingSession = useCookingStore((s) => s.clearCookingSession);
+
+  const loadPlayerRecipe = usePlayerStore((s) => s.loadRecipe);
+  const setPlayerPlaying = usePlayerStore((s) => s.setPlaying);
+  const speed = usePlayerStore((s) => s.speed);
+  const setSpeed = usePlayerStore((s) => s.setSpeed);
+
+  const program = useMemo(() => buildAudioProgramFromRecipe(recipe), [recipe]);
+  const initialIndex = Math.max(0, Math.min(recipe.steps.length - 1, initialStep - 1));
+
+  const [stepIndex, setStepIndex] = useState(initialIndex);
+  const [playing, setPlaying] = useState(false);
+  const [positionMs, setPositionMs] = useState(0);
+  const [durationMs, setDurationMs] = useState(program.steps[initialIndex]?.durationMs ?? 2500);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [activeWordIndex, setActiveWordIndex] = useState(-1);
+  const [wholeRecipeProgress, setWholeRecipeProgress] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("synced");
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
+  const [warnedBackgroundTimer, setWarnedBackgroundTimer] = useState(false);
+
+  const engineRef = useRef<CookalongAudioEngine | null>(null);
+  const wakeLockRef = useRef<WakeLockController | null>(null);
+  const syncRef = useRef<CookingSessionSyncClient | null>(null);
+  const alertedTimersRef = useRef(new Set<string>());
+  const touchStartXRef = useRef<number | null>(null);
+
+  const activeStep = recipe.steps[stepIndex] ?? recipe.steps[0]!;
+  const activeTrack = program.steps[stepIndex] ?? program.steps[0]!;
+  const stepPhotos = activeTrack.media;
+  const currentPhoto = stepPhotos[activePhotoIndex] ?? stepPhotos[0] ?? null;
+
+  // Bootstrap session in cookingStore + backend when authed
+  useEffect(() => {
+    const activeSameRecipe = storeRecipeId === recipe.id && sessionId !== null;
+    const chosenStep = activeSameRecipe ? currentStep : initialStep;
+    const localId = activeSameRecipe && sessionId ? sessionId : generateUuid();
+
+    if (!activeSameRecipe) {
+      startSession({
+        sessionId: localId,
+        recipeId: recipe.id,
+        servings: recipe.servings_default,
+        step: chosenStep,
+      });
+      void analyticsClient.track({
+        kind: "cook_start",
+        recipeId: recipe.id,
+        versionNo: recipe.version_no ?? undefined,
+        dedupeKey: `cook-start:${localId}`,
+      });
+    }
+
+    if (sessionStatus === "authed" && user) {
+      void fetch("/api/v1/cooking-sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          recipe_id: recipe.id,
+          ...(recipe.current_version_id ? { version_id: recipe.current_version_id } : {}),
+          servings: recipe.servings_default,
+          device_id: getOrCreateDeviceId(),
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const json = (await res.json()) as { id?: string; current_step?: number };
+          if (json.id && json.id !== localId && !activeSameRecipe) {
+            startSession({
+              sessionId: json.id,
+              recipeId: recipe.id,
+              servings: recipe.servings_default,
+              step: initialStep > 1 ? initialStep : json.current_step ?? 1,
+            });
+          }
+        })
+        .catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipe.id, sessionStatus]);
+
+  // Setup AudioEngine, WakeLock, and SessionSync cleanly
+  useEffect(() => {
+    const engine = new CookalongAudioEngine(engineOptions);
+    const wakeLock = new WakeLockController();
+    wakeLock.setEnabled(wakeLockEnabled);
+    const removeVisWake = wakeLock.attachVisibilityRestore();
+    const syncClient = new CookingSessionSyncClient({
+      onStatusChange: (nextStatus) => setSyncStatus(nextStatus),
+    });
+
+    engineRef.current = engine;
+    wakeLockRef.current = wakeLock;
+    syncRef.current = syncClient;
+
+    const unsubStep = engine.on("stepchange", (e) => {
+      setStepIndex(e.stepIndex);
+      setActivePhotoIndex(0);
+      setActiveWordIndex(-1);
+      setPositionMs(0);
+      setDurationMs(e.step.durationMs);
+      setStoreStep(e.stepIndex + 1);
+      void analyticsClient.track({
+        kind: "step_enter",
+        recipeId: recipe.id,
+        stepId: e.step.stepId,
+        stepPosition: e.step.position,
+        dedupeKey: `step-enter:${recipe.id}:${e.step.position}`,
+      });
+    });
+
+    const unsubTime = engine.on("timeupdate", (e) => {
+      setPositionMs(e.positionMs);
+      setDurationMs(e.durationMs || program.steps[e.stepIndex]?.durationMs || 2500);
+      setPlaying(engine.getState().playing);
+      if (e.sync.activeMediaIndex >= 0) {
+        setActivePhotoIndex(e.sync.activeMediaIndex);
+      }
+      setActiveWordIndex(e.sync.activeWordIndex);
+    });
+
+    const unsubEnd = engine.on("ended", (e) => {
+      setPlaying(false);
+      void analyticsClient.track({
+        kind: "step_complete",
+        recipeId: recipe.id,
+        stepId: program.steps[e.stepIndex]?.stepId,
+        stepPosition: e.stepIndex + 1,
+      });
+    });
+
+    const unsubErr = engine.on("error", (e) => {
+      setPlaying(false);
+      notify({ title: e.message, tone: "error" });
+    });
+
+    engine.load(program, initialIndex);
+    engine.setSpeed(speed);
+
+    const onPageHide = () => syncClient.flushOnPageHide();
+    const onOnline = () => void syncClient.flushOutbox();
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("online", onOnline);
+
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("online", onOnline);
+      unsubStep();
+      unsubTime();
+      unsubEnd();
+      unsubErr();
+      removeVisWake();
+      wakeLock.destroy();
+      syncClient.destroy();
+      engine.destroy();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program]);
+
+  // Queue debounced session updates whenever step/timers/ingredients change while authed
+  useEffect(() => {
+    if (!sessionId || sessionStatus !== "authed") return;
+    syncRef.current?.queueUpdate(sessionId, {
+      recipe_id: recipe.id,
+      current_step: stepIndex + 1,
+      servings,
+      device_id: getOrCreateDeviceId(),
+      client_updated_at: new Date().toISOString(),
+      state: {
+        checked_ingredients: checkedIngredients,
+        timers: timers.map((t) => ({
+          id: t.id,
+          label: t.label,
+          duration_seconds: Math.max(1, Math.round(computeRemainingMs(t, Date.now()) / 1000)),
+          started_at: new Date().toISOString(),
+          ...(t.pausedRemainingMs !== null ? { paused_at: new Date().toISOString() } : {}),
+        })),
+      },
+    });
+  }, [sessionId, sessionStatus, recipe.id, stepIndex, servings, checkedIngredients, timers]);
+
+  const hasRunningTimer = timers.some((t) => t.pausedRemainingMs === null);
+
+  // Timer tick & visibilitychange recomputation (never drifts when backgrounded)
+  useEffect(() => {
+    if (!hasRunningTimer) return;
+
+    const evaluateTimers = () => {
+      const now = Date.now();
+      setTimerNowMs(now);
+      for (const timer of useCookingStore.getState().timers) {
+        if (timer.pausedRemainingMs === null && computeRemainingMs(timer, now) === 0) {
+          if (!alertedTimersRef.current.has(timer.id)) {
+            alertedTimersRef.current.add(timer.id);
+            fireTimerCompletionAlert(timer.label, {
+              sfxBus: engineRef.current?.getSfxBus(),
+              chimeVolume,
+              hapticsEnabled,
+            });
+            notify({ title: `${timer.label} timer done`, tone: "info" });
+          }
+        }
+      }
+    };
+
+    evaluateTimers();
+    const interval = setInterval(evaluateTimers, 500);
+    const onVis = () => {
+      if (document.visibilityState === "visible") evaluateTimers();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [hasRunningTimer, chimeVolume, hapticsEnabled, notify]);
+
+  const handleTogglePlay = useCallback(async () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (engine.getState().playing) {
+      engine.pause();
+      setPlaying(false);
+      return;
+    }
+    const acquired = await wakeLockRef.current?.request();
+    setWakeLockActive(Boolean(acquired));
+    await engine.play();
+    setPlaying(engine.getState().playing);
+  }, []);
+
+  const handleStartStepTimer = useCallback(() => {
+    const seconds = activeStep.timer_seconds ?? 60;
+    const label = activeStep.timer_label || activeStep.title || `Step ${activeStep.position}`;
+    const id = `timer-${activeStep.id}-${Date.now()}`;
+    upsertTimer(createTimer(id, label, seconds));
+    if (!warnedBackgroundTimer && needsBackgroundTimerWarning()) {
+      setWarnedBackgroundTimer(true);
+      notify({ title: copy.cooking.timerKeepOpenWarn, tone: "info" });
+    }
+  }, [activeStep, upsertTimer, warnedBackgroundTimer, notify]);
+
+  const handleCycleSpeed = useCallback(() => {
+    const idx = SPEED_STEPS.indexOf(speed);
+    const next = SPEED_STEPS[(idx + 1) % SPEED_STEPS.length] ?? 1;
+    setSpeed(next);
+    engineRef.current?.setSpeed(next);
+  }, [speed, setSpeed]);
+
+  const handleRequestExit = useCallback(() => {
+    if (playing || hasRunningTimer) {
+      setExitOpen(true);
+      return;
+    }
+    router.push(`/r/${recipe.slug}`);
+  }, [playing, hasRunningTimer, router, recipe.slug]);
+
+  const handleConfirmLeave = useCallback(() => {
+    setExitOpen(false);
+    loadPlayerRecipe({
+      recipeId: recipe.id,
+      recipeSlug: recipe.slug,
+      recipeTitle: recipe.title,
+      stepIndex,
+      totalSteps: recipe.steps.length,
+    });
+    setPlayerPlaying(playing);
+    syncRef.current?.flushOnPageHide();
+    router.push(`/r/${recipe.slug}`);
+  }, [
+    loadPlayerRecipe,
+    recipe.id,
+    recipe.slug,
+    recipe.title,
+    recipe.steps.length,
+    stepIndex,
+    playing,
+    setPlayerPlaying,
+    router,
+  ]);
+
+  const handleCompleteCook = useCallback(async () => {
+    engineRef.current?.pause();
+    await wakeLockRef.current?.release();
+    setWakeLockActive(false);
+
+    if (sessionId && sessionStatus === "authed") {
+      await fetch(`/api/v1/cooking-sessions/${encodeURIComponent(sessionId)}/complete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ device_id: getOrCreateDeviceId() }),
+      }).catch(() => undefined);
+    }
+
+    void analyticsClient.track({
+      kind: "cook_complete",
+      recipeId: recipe.id,
+      versionNo: recipe.version_no ?? undefined,
+    });
+    clearCookingSession();
+    setCompleted(true);
+  }, [sessionId, sessionStatus, recipe.id, recipe.version_no, clearCookingSession]);
+
+  // Global keyboard shortcuts (desktop + external keyboards)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
+      if (event.key === " ") {
+        event.preventDefault();
+        void handleTogglePlay();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        void engineRef.current?.prev();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        void engineRef.current?.next();
+      } else if (event.key.toLowerCase() === "r") {
+        event.preventDefault();
+        void engineRef.current?.replay();
+      } else if (event.key.toLowerCase() === "t") {
+        event.preventDefault();
+        handleStartStepTimer();
+      } else if (event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        setStepsOpen((open) => !open);
+      } else if (event.key === "?") {
+        event.preventDefault();
+        setShortcutsOpen((open) => !open);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        handleRequestExit();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleTogglePlay, handleStartStepTimer, handleRequestExit]);
+
+  if (completed) {
+    return (
+      <CookingCompletionSkeleton
+        recipe={recipe}
+        onCookAgain={() => {
+          setCompleted(false);
+          setStepIndex(0);
+          engineRef.current?.load(program, 0);
+        }}
+      />
+    );
+  }
+
+  const totalRecipeMs = program.steps.reduce((acc, s) => acc + s.durationMs, 0);
+  const completedPriorMs = program.steps
+    .slice(0, stepIndex)
+    .reduce((acc, s) => acc + s.durationMs, 0);
+  const sliderValue = wholeRecipeProgress ? completedPriorMs + positionMs : positionMs;
+  const sliderMax = wholeRecipeProgress ? Math.max(1, totalRecipeMs) : Math.max(1, durationMs);
+
+  const handleTouchStart = (e: TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+  const handleTouchEnd = (e: TouchEvent) => {
+    if (touchStartXRef.current === null || stepPhotos.length <= 1) return;
+    const delta = (e.changedTouches[0]?.clientX ?? touchStartXRef.current) - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (delta < -40) {
+      setActivePhotoIndex((i) => Math.min(stepPhotos.length - 1, i + 1));
+    } else if (delta > 40) {
+      setActivePhotoIndex((i) => Math.max(0, i - 1));
+    }
+  };
+
+  return (
+    <main className="min-h-screen flex flex-col bg-[var(--ui-bg)] text-[var(--ui-fg)]">
+      <LiveRegion>{`Step ${stepIndex + 1} of ${recipe.steps.length}: ${activeStep.title}`}</LiveRegion>
+
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] px-4 py-3">
+        <Button type="button" variant="ghost" onClick={handleRequestExit}>
+          {copy.cooking.exit}
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <h1 className="font-semibold">{`Step ${stepIndex + 1} / ${recipe.steps.length}`}</h1>
+          <Badge tone={online ? "neutral" : "warn"}>
+            {!online
+              ? copy.cooking.syncOffline
+              : syncStatus === "pending"
+                ? copy.cooking.syncPending
+                : copy.cooking.syncSynced}
+          </Badge>
+          <Badge>{wakeLockActive ? copy.cooking.wakeLockOn : copy.cooking.wakeLockOff}</Badge>
+        </div>
+
+        <Button type="button" variant="secondary" onClick={() => setStepsOpen(true)}>
+          {copy.cooking.stepsList}
+        </Button>
+      </header>
+
+      <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 p-4 md:grid-cols-2">
+        <section aria-label="Step media and playback" className="space-y-4">
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 space-y-3"
+          >
+            <div className="aspect-[4/3] flex flex-col items-center justify-center border border-[var(--ui-border)] p-4 text-center text-sm">
+              {currentPhoto ? (
+                <>
+                  <div className="font-medium">{currentPhoto.altText}</div>
+                  {currentPhoto.aiGenerated ? (
+                    <div className="mt-2">
+                      <Badge tone="warn">{copy.common.aiGeneratedFlag}</Badge>
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <div className="text-[var(--ui-muted)]">{`Audio step ${stepIndex + 1}`}</div>
+              )}
+            </div>
+
+            {stepPhotos.length > 1 ? (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setActivePhotoIndex((i) => Math.max(0, i - 1))}
+                >
+                  {copy.cooking.prevPhoto}
+                </Button>
+                <span>{`Photo ${activePhotoIndex + 1} / ${stepPhotos.length}`}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    setActivePhotoIndex((i) => Math.min(stepPhotos.length - 1, i + 1))
+                  }
+                >
+                  {copy.cooking.nextPhoto}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-2 border border-[var(--ui-border)] p-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span>{`${formatTimerMs(sliderValue)} / ${formatTimerMs(sliderMax)}`}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-pressed={wholeRecipeProgress}
+                onClick={() => setWholeRecipeProgress((v) => !v)}
+              >
+                {copy.cooking.toggleRecipeProgress}
+              </Button>
+            </div>
+            <input
+              type="range"
+              role="slider"
+              aria-label={copy.cooking.scrubberLabel}
+              aria-valuemin={0}
+              aria-valuemax={sliderMax}
+              aria-valuenow={sliderValue}
+              aria-valuetext={`${formatTimerMs(sliderValue)} of ${formatTimerMs(sliderMax)}`}
+              min={0}
+              max={sliderMax}
+              value={sliderValue}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (wholeRecipeProgress) {
+                  const localMs = Math.max(0, raw - completedPriorMs);
+                  engineRef.current?.seek(localMs);
+                } else {
+                  engineRef.current?.seek(raw);
+                }
+              }}
+              className="w-full"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={stepIndex === 0}
+                onClick={() => void engineRef.current?.prev()}
+              >
+                {copy.cooking.prevStep}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => void engineRef.current?.replay()}
+              >
+                {copy.cooking.replayStep}
+              </Button>
+              <Button
+                type="button"
+                aria-pressed={playing}
+                onClick={() => void handleTogglePlay()}
+              >
+                {playing ? copy.cooking.pause : copy.cooking.play}
+              </Button>
+              {stepIndex < recipe.steps.length - 1 ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void engineRef.current?.next()}
+                >
+                  {copy.cooking.nextStep}
+                </Button>
+              ) : (
+                <Button type="button" onClick={() => void handleCompleteCook()}>
+                  {copy.cooking.completeCook}
+                </Button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
+              <Button type="button" variant="secondary" onClick={handleCycleSpeed}>
+                {`${copy.cooking.speedLabel}: ${speed}x`}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setShortcutsOpen(true)}>
+                {copy.cooking.shortcutsButton}
+              </Button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Step instructions and timers" className="space-y-4">
+          <div className="border border-[var(--ui-border)] p-4 space-y-3">
+            <h2 className="text-lg font-semibold">{activeStep.title}</h2>
+            <p className="text-base leading-relaxed">
+              {activeTrack.words.length > 0
+                ? activeTrack.words.map((word, idx) => (
+                    <span
+                      key={`${word.w}-${idx}`}
+                      data-active-word={idx === activeWordIndex ? "true" : undefined}
+                      className={idx === activeWordIndex ? "underline font-semibold" : undefined}
+                    >
+                      {`${word.w} `}
+                    </span>
+                  ))
+                : activeStep.text}
+            </p>
+            {activeStep.tip ? (
+              <p className="text-sm text-[var(--ui-muted)]">{`Tip: ${activeStep.tip}`}</p>
+            ) : null}
+          </div>
+
+          {activeTrack.cues.length > 0 ? (
+            <div className="flex flex-wrap gap-2" aria-label="Sensory cues">
+              {activeTrack.cues.map((cue) => (
+                <Chip key={cue.id}>{`${cue.kind}: ${cue.text}`}</Chip>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="border border-[var(--ui-border)] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">Timers</span>
+              {activeStep.timer_seconds ? (
+                <Button type="button" variant="secondary" onClick={handleStartStepTimer}>
+                  {`${copy.cooking.startTimer} (${Math.round(activeStep.timer_seconds / 60)}m)`}
+                </Button>
+              ) : (
+                <Button type="button" variant="ghost" onClick={handleStartStepTimer}>
+                  {copy.cooking.startTimer}
+                </Button>
+              )}
+            </div>
+
+            {timers.length > 0 ? (
+              <ul className="space-y-2 text-sm">
+                {timers.map((timer) => {
+                  const remaining = computeRemainingMs(timer, timerNowMs);
+                  const isPaused = timer.pausedRemainingMs !== null;
+                  return (
+                    <li
+                      key={timer.id}
+                      data-testid="active-timer-row"
+                      className="flex flex-wrap items-center justify-between gap-2 border border-[var(--ui-border)] p-2"
+                    >
+                      <div>
+                        <span className="font-medium">{timer.label}</span>
+                        <span className="ml-2 font-mono">{formatTimerMs(remaining)}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() =>
+                            upsertTimer(isPaused ? resumeTimer(timer) : pauseTimer(timer))
+                          }
+                        >
+                          {isPaused ? copy.cooking.resumeTimer : copy.cooking.pauseTimer}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => removeTimer(timer.id)}
+                        >
+                          {copy.cooking.cancelTimer}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      </div>
+
+      <CookingDialogs
+        recipe={recipe}
+        currentStepIndex={stepIndex}
+        stepsOpen={stepsOpen}
+        onStepsOpenChange={setStepsOpen}
+        onSelectStep={(idx) => {
+          const target = recipe.steps[idx];
+          if (!target) return;
+          engineRef.current?.load(program, idx);
+        }}
+        exitOpen={exitOpen}
+        onExitOpenChange={setExitOpen}
+        onConfirmLeave={handleConfirmLeave}
+        shortcutsOpen={shortcutsOpen}
+        onShortcutsOpenChange={setShortcutsOpen}
+      />
+    </main>
+  );
+}

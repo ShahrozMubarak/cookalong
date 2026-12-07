@@ -12,6 +12,7 @@ import {
   promptInstallApp,
 } from "@/components/PwaRuntime";
 import { getApiClient } from "@/lib/api";
+import { computeRemainingMs, formatTimerMs } from "@/lib/cooking/timers";
 import { mapApiError } from "@/lib/errors";
 import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
 import {
@@ -82,7 +83,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const swUpdateWaiting = useOfflineStore((s) => s.swUpdateWaiting);
   const installPromptAvailable = useOfflineStore((s) => s.installPromptAvailable);
   const cookingSessionId = useCookingStore((s) => s.sessionId);
+  const cookingRecipeId = useCookingStore((s) => s.recipeId);
+  const cookingTimers = useCookingStore((s) => s.timers);
   const recorderStatus = useRecorderStore((s) => s.status);
+  const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
 
   const playerRecipeId = usePlayerStore((s) => s.recipeId);
   const playerTitle = usePlayerStore((s) => s.recipeTitle);
@@ -104,6 +108,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const bypassShell = pathname === ROUTES.home || pathname.startsWith("/cook/");
+
+  const hasRunningTimers = cookingTimers.some((t) => t.pausedRemainingMs === null);
+  useEffect(() => {
+    if (bypassShell || !hasRunningTimers) return;
+    const interval = setInterval(() => setTimerNowMs(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [bypassShell, hasRunningTimers]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -485,7 +496,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {playerRecipeId ? (
+      {playerRecipeId || (cookingRecipeId && cookingTimers.length > 0) ? (
         <aside
           aria-label={copy.shell.miniPlayerLabel}
           className="fixed bottom-14 left-2 right-2 z-30 border border-[var(--ui-border)] bg-[var(--ui-bg)] p-3 text-sm md:bottom-4 md:left-4 md:right-auto md:w-96"
@@ -496,23 +507,39 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="text-xs text-[var(--ui-muted)]">
                 {`Step ${playerStepIndex + 1} / ${Math.max(1, playerTotalSteps)}`}
               </div>
+              {cookingTimers.length > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {cookingTimers.map((t) => (
+                    <Badge key={t.id} tone="info">
+                      {`${t.label}: ${formatTimerMs(computeRemainingMs(t, timerNowMs))}`}
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div className="flex items-center gap-1">
-              <Button type="button" variant="secondary" onClick={() => setPlayerPlaying(!playerPlaying)}>
-                {playerPlaying ? copy.shell.pauseAudio : copy.shell.playAudio}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() =>
-                  setPlayerStepIndex(
-                    Math.min(Math.max(0, playerTotalSteps - 1), playerStepIndex + 1),
-                  )
-                }
+              {playerRecipeId ? (
+                <>
+                  <Button type="button" variant="secondary" onClick={() => setPlayerPlaying(!playerPlaying)}>
+                    {playerPlaying ? copy.shell.pauseAudio : copy.shell.playAudio}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() =>
+                      setPlayerStepIndex(
+                        Math.min(Math.max(0, playerTotalSteps - 1), playerStepIndex + 1),
+                      )
+                    }
+                  >
+                    {copy.shell.nextStep}
+                  </Button>
+                </>
+              ) : null}
+              <Link
+                href={`/cook/${playerRecipeId ?? cookingRecipeId}`}
+                className="ui-touch-target inline-flex items-center px-2 underline"
               >
-                {copy.shell.nextStep}
-              </Button>
-              <Link href={`/cook/${playerRecipeId}`} className="ui-touch-target inline-flex items-center px-2 underline">
                 {copy.shell.openCookingMode}
               </Link>
               <Button type="button" variant="ghost" onClick={() => closePlayer()}>

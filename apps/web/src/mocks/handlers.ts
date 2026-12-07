@@ -848,8 +848,181 @@ export const handlers = [
       started_at: new Date().toISOString(),
       completed_at: null,
       abandoned_at: null,
+      updated_at: new Date().toISOString(),
     }));
-    return HttpResponse.json({ data });
+    return HttpResponse.json({ data, next_cursor: null });
+  }),
+
+  http.post("*/v1/cooking-sessions", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json()) as {
+      recipe_id: string;
+      version_id?: string;
+      servings?: number;
+      device_id: string;
+    };
+    const existing = mockOpenCookingSessions.find((s) => s.recipe_id === body.recipe_id);
+    const id = existing?.session_id ?? `40000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`;
+    if (!existing) {
+      mockOpenCookingSessions.push({
+        session_id: id,
+        recipe_id: body.recipe_id,
+        current_step: 1,
+        servings: body.servings ?? 4,
+      });
+    }
+    return HttpResponse.json(
+      {
+        id,
+        user_id: user.id,
+        recipe_id: body.recipe_id,
+        version_id: body.version_id ?? "80000000-0000-4000-8000-000000000001",
+        version_no: 1,
+        status: "open" as const,
+        servings: body.servings ?? existing?.servings ?? 4,
+        current_step: existing?.current_step ?? 1,
+        device_id: body.device_id,
+        state: { timers: [], checked_ingredients: [], notes: "" },
+        recipe_snapshot: null,
+        started_at: new Date().toISOString(),
+        completed_at: null,
+        abandoned_at: null,
+        updated_at: new Date().toISOString(),
+      },
+      { status: 201 },
+    );
+  }),
+
+  http.get("*/v1/cooking-sessions/:id", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const existing = mockOpenCookingSessions.find((s) => s.session_id === id);
+    if (!existing) {
+      return problemJson(404, "NOT_FOUND", "Session not found", "Cooking session not found.");
+    }
+    return HttpResponse.json({
+      id: existing.session_id,
+      user_id: user.id,
+      recipe_id: existing.recipe_id,
+      version_id: "80000000-0000-4000-8000-000000000001",
+      version_no: 1,
+      status: "open" as const,
+      servings: existing.servings,
+      current_step: existing.current_step,
+      device_id: "web-browser",
+      state: { timers: [], checked_ingredients: [], notes: "" },
+      recipe_snapshot: null,
+      started_at: new Date().toISOString(),
+      completed_at: null,
+      abandoned_at: null,
+      updated_at: new Date().toISOString(),
+    });
+  }),
+
+  http.put("*/v1/cooking-sessions/:id", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const body = (await request.json()) as {
+      recipe_id?: string;
+      current_step?: number;
+      servings?: number;
+      device_id?: string;
+      abandon?: boolean;
+      state?: {
+        timers?: Array<{ id: string; label: string; duration_seconds: number; started_at: string; paused_at?: string }>;
+        checked_ingredients?: string[];
+        notes?: string;
+      };
+    };
+    const existing = mockOpenCookingSessions.find((s) => s.session_id === id);
+    if (existing) {
+      if (body.current_step !== undefined) existing.current_step = body.current_step;
+      if (body.servings !== undefined) existing.servings = body.servings;
+      if (body.abandon) {
+        mockOpenCookingSessions = mockOpenCookingSessions.filter((s) => s.session_id !== id);
+      }
+    }
+    return HttpResponse.json({
+      id,
+      user_id: user.id,
+      recipe_id: body.recipe_id ?? existing?.recipe_id ?? MOCK_RECIPES[0]!.id,
+      version_id: "80000000-0000-4000-8000-000000000001",
+      version_no: 1,
+      status: body.abandon ? ("abandoned" as const) : ("open" as const),
+      servings: body.servings ?? existing?.servings ?? 4,
+      current_step: body.current_step ?? existing?.current_step ?? 1,
+      device_id: body.device_id ?? "web-browser",
+      state: {
+        timers: body.state?.timers ?? [],
+        checked_ingredients: body.state?.checked_ingredients ?? [],
+        notes: body.state?.notes ?? "",
+      },
+      recipe_snapshot: null,
+      started_at: new Date().toISOString(),
+      completed_at: null,
+      abandoned_at: body.abandon ? new Date().toISOString() : null,
+      updated_at: new Date().toISOString(),
+    });
+  }),
+
+  http.post("*/v1/cooking-sessions/:id/complete", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const existing = mockOpenCookingSessions.find((s) => s.session_id === id);
+    mockOpenCookingSessions = mockOpenCookingSessions.filter((s) => s.session_id !== id);
+    return HttpResponse.json({
+      id,
+      user_id: user.id,
+      recipe_id: existing?.recipe_id ?? MOCK_RECIPES[0]!.id,
+      version_id: "80000000-0000-4000-8000-000000000001",
+      version_no: 1,
+      status: "completed" as const,
+      servings: existing?.servings ?? 4,
+      current_step: existing?.current_step ?? 1,
+      device_id: "web-browser",
+      state: { timers: [], checked_ingredients: [], notes: "" },
+      recipe_snapshot: null,
+      started_at: new Date().toISOString(),
+      completed_at: new Date().toISOString(),
+      abandoned_at: null,
+      updated_at: new Date().toISOString(),
+    });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/transcript", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    return HttpResponse.json({
+      id: "81000000-0000-4000-8000-000000000001",
+      media_id: found?.steps[0]?.audio_media_id ?? "82000000-0000-4000-8000-000000000001",
+      recipe_id: found?.id ?? null,
+      language: "en",
+      raw_text: "Listen closely as each step develops aroma and texture in the pan.",
+      display_text: "Listen closely as each step develops aroma and texture in the pan.",
+      words: [
+        { w: "Listen", start_ms: 0, end_ms: 400, conf: 0.99 },
+        { w: "closely", start_ms: 400, end_ms: 900, conf: 0.99 },
+        { w: "as", start_ms: 900, end_ms: 1200, conf: 0.99 },
+        { w: "each", start_ms: 1200, end_ms: 1600, conf: 0.99 },
+        { w: "step", start_ms: 1600, end_ms: 2100, conf: 0.99 },
+      ],
+      provider: "mock",
+      model: "mock-stt-v1",
+      version: 1,
+      created_at: new Date().toISOString(),
+    });
   }),
 
   http.post("*/v1/reports", async ({ request }) => {

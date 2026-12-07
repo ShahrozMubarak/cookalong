@@ -18,7 +18,7 @@ export interface StepMediaMarker {
 
 export interface StepCueMarker {
   id: string;
-  kind: "sound" | "aroma" | "visual" | "texture";
+  kind: "sound" | "sight" | "smell" | "texture";
   text: string;
   atMs: number;
   sfxUrl?: string | null;
