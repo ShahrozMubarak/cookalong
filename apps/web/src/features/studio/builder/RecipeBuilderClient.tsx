@@ -13,6 +13,7 @@ import { useOfflineStore } from "@/stores/offlineStore";
 import { clearLocalDraft, loadLocalDraft, saveLocalDraft } from "./draftStorage";
 import { parseIngredientBlock } from "./ingredientParser";
 import { PublishAndVersionsPanel } from "./PublishAndVersionsPanel";
+import { AiTabPanel } from "../ai/AiTabPanel";
 import { AudioRecorderWidget } from "../media/AudioRecorderWidget";
 import { MediaTabPanel } from "../media/MediaTabPanel";
 import {
@@ -1178,12 +1179,11 @@ export function RecipeBuilderClient({
                 onRecipeRefresh: () => void recipeQuery.refetch(),
               })
             ) : (
-              <div className="border border-[var(--ui-border)] p-4 space-y-2">
-                <h2 className="font-semibold">AI Studio</h2>
-                <p className="text-xs text-[var(--ui-muted)]">
-                  Estimate credits, launch Magic Mode or per-step AI assist, and review generated visuals here.
-                </p>
-              </div>
+              <AiTabPanel
+                recipe={draft}
+                onJumpToTab={setUrlParams}
+                onRecipeRefresh={() => void recipeQuery.refetch()}
+              />
             ),
           },
           {

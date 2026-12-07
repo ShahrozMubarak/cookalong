@@ -85,7 +85,8 @@ describe("Stage 4: Authentication flows & [SEC] checks", () => {
     });
 
     for (let i = 0; i < 5; i++) {
-      fireEvent.click(screen.getByRole("button", { name: copy.auth.loginTitle }));
+      const btn = await screen.findByRole("button", { name: copy.auth.loginTitle });
+      fireEvent.click(btn);
       await waitFor(() =>
         expect(screen.getByRole("alert")).toHaveTextContent(copy.auth.genericAuthFailure),
       );

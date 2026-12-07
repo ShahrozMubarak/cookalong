@@ -14,6 +14,6 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     testTimeout: 15000,
-    maxWorkers: 4,
+    maxWorkers: 2,
   },
 });

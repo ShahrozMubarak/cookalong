@@ -479,11 +479,116 @@ function createInitialMediaLibrary(recipes: MockRecipeDetail[]): Map<string, Moc
   return map;
 }
 
+type AiStageKind =
+  | "build"
+  | "audio_analyze"
+  | "transcribe"
+  | "structure"
+  | "align_split"
+  | "plan_visuals"
+  | "gen_images"
+  | "suggest_sfx"
+  | "enrich_metadata";
+
+type AiJobStatus = "queued" | "running" | "paused_budget" | "succeeded" | "failed" | "cancelled";
+
+interface MockAiJobChild {
+  id: string;
+  recipe_id: string;
+  owner_id: string;
+  kind: AiStageKind;
+  status: AiJobStatus;
+  progress: number;
+  parent_job_id: string;
+  input: Record<string, unknown>;
+  output: Record<string, unknown> | null;
+  error: { code?: string; message: string; attempt?: number } | null;
+  attempts: number;
+  cost_micro_usd: number;
+  credits_charged: number;
+  provider: string;
+  model: string;
+  cache_key: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface MockAiJobRecord {
+  id: string;
+  recipe_id: string;
+  owner_id: string;
+  kind: AiStageKind;
+  status: AiJobStatus;
+  progress: number;
+  parent_job_id: string | null;
+  input: Record<string, unknown>;
+  output: Record<string, unknown> | null;
+  error: { code?: string; message: string; attempt?: number } | null;
+  attempts: number;
+  cost_micro_usd: number;
+  credits_charged: number;
+  provider: string;
+  model: string;
+  cache_key: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  updated_at: string;
+  children: MockAiJobChild[];
+  pollCount: number;
+  simulatePartialFail: boolean;
+}
+
+interface MockAiLedgerEntry {
+  id: string;
+  job_id: string | null;
+  credits: number;
+  cost_micro_usd: number;
+  reason: string;
+  created_at: string;
+}
+
+const DEFAULT_AI_STAGES: AiStageKind[] = [
+  "audio_analyze",
+  "transcribe",
+  "structure",
+  "align_split",
+  "plan_visuals",
+  "gen_images",
+  "suggest_sfx",
+  "enrich_metadata",
+];
+
+function createInitialAiLedger(): MockAiLedgerEntry[] {
+  return [
+    {
+      id: "89000000-0000-4000-8000-000000000001",
+      job_id: "90000000-0000-4000-8000-000000000001",
+      credits: -8,
+      cost_micro_usd: 18000,
+      reason: "Magic Mode build — Lahori Chicken Karahi",
+      created_at: "2026-12-06T14:00:00.000Z",
+    },
+    {
+      id: "89000000-0000-4000-8000-000000000002",
+      job_id: null,
+      credits: 100,
+      cost_micro_usd: 0,
+      reason: "Monthly creator allowance",
+      created_at: "2026-12-01T00:00:00.000Z",
+    },
+  ];
+}
+
 let mockRecipesStore: MockRecipeDetail[] = createInitialRecipesStore();
 let mockRecipeVersionHistory: Map<string, MockVersionEntry[]> =
   createInitialVersionsMap(mockRecipesStore);
 let mockMediaLibrary: Map<string, MockMediaRecord> =
   createInitialMediaLibrary(mockRecipesStore);
+let mockAiJobs: Map<string, MockAiJobRecord> = new Map();
+let mockAiLedger: MockAiLedgerEntry[] = createInitialAiLedger();
 let mockCreatorProfile = {
   user_id: MOCK_USERS.creator.id,
   channel_name: "Chef Zainab Kitchen",
@@ -588,6 +693,8 @@ export function resetMockState() {
   mockRecipesStore = createInitialRecipesStore();
   mockRecipeVersionHistory = createInitialVersionsMap(mockRecipesStore);
   mockMediaLibrary = createInitialMediaLibrary(mockRecipesStore);
+  mockAiJobs = new Map();
+  mockAiLedger = createInitialAiLedger();
   mockCreatorProfile = {
     user_id: MOCK_USERS.creator.id,
     channel_name: "Chef Zainab Kitchen",
@@ -3611,19 +3718,495 @@ export const handlers = [
     });
   }),
 
-  http.post("*/v1/recipes/:idOrSlug/ai/build", ({ request }) => {
-    if (getScenarioMode(request) === "quota") {
+  http.post("*/v1/ai/estimate", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      duration_ms?: number;
+      include_structure?: boolean;
+      include_images?: boolean;
+      include_sfx?: boolean;
+      estimated_images?: number;
+    };
+    const transcribe = Math.max(1, Math.round((body.duration_ms ?? 60_000) / 60_000));
+    const structure = body.include_structure === false ? 0 : 2;
+    const images = body.include_images === false ? 0 : (body.estimated_images ?? 2) * 2;
+    const sfx = body.include_sfx === false ? 0 : 1;
+    const estimated_credits = transcribe + structure + images + sfx;
+    const balance = user.role === "creator" || user.role === "admin" ? mockCreatorProfile.ai_credits_balance : 15;
+    const sufficient = getScenarioMode(request) !== "quota" && balance >= estimated_credits;
+
+    return HttpResponse.json({
+      estimated_credits,
+      estimated_cost_usd: Number((estimated_credits * 0.0025).toFixed(4)),
+      breakdown: { transcribe, structure, images, sfx },
+      balance,
+      sufficient,
+      daily_budget_remaining_usd: 4.88,
+      budget_ok: true,
+    });
+  }),
+
+  http.post("*/v1/recipes/:idOrSlug/ai/build", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    if (!found || found.status === "removed") {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      audio_media_id?: string;
+      steps?: AiStageKind[];
+      duration_ms?: number;
+      estimated_images?: number;
+      cache_key?: string;
+    };
+    const requestedStages: AiStageKind[] =
+      Array.isArray(body.steps) && body.steps.length > 0 ? body.steps : DEFAULT_AI_STAGES;
+    const costCredits = Math.max(2, requestedStages.length);
+    if (getScenarioMode(request) === "quota" || mockCreatorProfile.ai_credits_balance < costCredits) {
       return problemJson(402, "QUOTA_EXCEEDED", "Credits exhausted", "Out of monthly AI credits.");
     }
-    return HttpResponse.json(
-      {
-        id: "90000000-0000-4000-8000-000000000001",
+
+    mockCreatorProfile.ai_credits_balance = Math.max(0, mockCreatorProfile.ai_credits_balance - costCredits);
+    const jobId = `90000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`;
+    const nowIso = new Date().toISOString();
+    mockAiLedger.unshift({
+      id: `89000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`,
+      job_id: jobId,
+      credits: -costCredits,
+      cost_micro_usd: costCredits * 2500,
+      reason: `AI build — ${found.title}`,
+      created_at: nowIso,
+    });
+
+    const job: MockAiJobRecord = {
+      id: jobId,
+      recipe_id: found.id,
+      owner_id: user.id,
+      kind: "build",
+      status: "queued",
+      progress: 0,
+      parent_job_id: null,
+      input: body,
+      output: null,
+      error: null,
+      attempts: 1,
+      cost_micro_usd: costCredits * 2500,
+      credits_charged: costCredits,
+      provider: "mock",
+      model: "mock-studio-v1",
+      cache_key: body.cache_key ?? null,
+      started_at: nowIso,
+      finished_at: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+      pollCount: 0,
+      simulatePartialFail: body.cache_key === "partial-fail",
+      children: requestedStages.map((stage, idx) => ({
+        id: `${jobId.slice(0, 34)}${String(idx + 1).padStart(2, "0")}`,
+        recipe_id: found.id,
+        owner_id: user.id,
+        kind: stage,
         status: "queued",
-        kind: "build",
         progress: 0,
-      },
-      { status: 202 },
+        parent_job_id: jobId,
+        input: {},
+        output: null,
+        error: null,
+        attempts: 1,
+        cost_micro_usd: 2500,
+        credits_charged: 1,
+        provider: "mock",
+        model: "mock-studio-v1",
+        cache_key: null,
+        started_at: null,
+        finished_at: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      })),
+    };
+    mockAiJobs.set(jobId, job);
+    return HttpResponse.json(job, { status: 202 });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/ai/jobs", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const list = Array.from(mockAiJobs.values()).filter(
+      (j) => j.recipe_id === (found?.id ?? key),
     );
+    return HttpResponse.json({ data: list });
+  }),
+
+  http.get("*/v1/ai/jobs/:id", ({ params }) => {
+    const job = mockAiJobs.get(String(params.id ?? ""));
+    if (!job) {
+      return problemJson(404, "JOB_NOT_FOUND", "Job not found", "AI job does not exist.");
+    }
+    if (job.status === "queued" || job.status === "running") {
+      job.pollCount += 1;
+      if (job.pollCount === 1) {
+        job.status = "running";
+        job.progress = 50;
+        const half = Math.max(1, Math.floor(job.children.length / 2));
+        job.children.forEach((ch, idx) => {
+          ch.status = idx < half ? "succeeded" : "running";
+          ch.progress = idx < half ? 100 : 40;
+        });
+      } else if (job.simulatePartialFail) {
+        job.simulatePartialFail = false;
+        job.status = "failed";
+        job.progress = 75;
+        job.error = { code: "PARTIAL_STAGE_FAIL", message: "Image generation timed out." };
+        job.children.forEach((ch) => {
+          if (ch.kind === "gen_images") {
+            ch.status = "failed";
+            ch.progress = 30;
+            ch.error = { code: "IMAGE_TIMEOUT", message: "Image generation failed once." };
+          } else {
+            ch.status = "succeeded";
+            ch.progress = 100;
+          }
+        });
+      } else {
+        job.status = "succeeded";
+        job.progress = 100;
+        job.finished_at = new Date().toISOString();
+        job.children.forEach((ch) => {
+          ch.status = "succeeded";
+          ch.progress = 100;
+          ch.error = null;
+          ch.finished_at = job.finished_at;
+        });
+        const recipe = mockRecipesStore.find((r) => r.id === job.recipe_id);
+        if (recipe && recipe.steps[0]) {
+          const step0 = recipe.steps[0];
+          if (!step0.media.some((m) => m.source === "ai")) {
+            const smId = `20000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`;
+            const mediaId = `92000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`;
+            step0.media.push({
+              id: smId,
+              media_id: mediaId,
+              position: step0.media.length + 1,
+              show_at_ms: 1500,
+              hide_at_ms: null,
+              source: "ai",
+              alt_text: `AI generated visual for ${step0.title}`,
+              approved: mockCreatorProfile.auto_approve_ai_images,
+              media: {
+                id: mediaId,
+                kind: "image",
+                status: "ready",
+                mime: "image/png",
+                blurhash: null,
+                width: 1024,
+                height: 768,
+                duration_ms: null,
+                ai_generated: true,
+                ai_model: "mock-vision-v1",
+                ai_prompt_hash: "sha256:mock-v1",
+                variants: [],
+              },
+            });
+          }
+          if (!step0.cues.some((c) => c.source === "ai")) {
+            step0.cues.push({
+              id: `86000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`,
+              step_id: step0.id,
+              kind: "sound",
+              text: "Gentle ghee crackle when spices bloom",
+              at_ms: 2500,
+              sfx_id: "84000000-0000-4000-8000-000000000002",
+              recorded_media_id: null,
+              source: "ai",
+              audio_mix: { gain_db: -3, duck_db: -5 },
+              approved: false,
+            });
+          }
+          recipe.updated_at = new Date(
+            Math.max(Date.now(), Date.parse(recipe.updated_at || "0") + 1),
+          ).toISOString();
+        }
+      }
+      job.updated_at = new Date().toISOString();
+    }
+    return HttpResponse.json(job);
+  }),
+
+  http.post("*/v1/ai/jobs/:id/retry", ({ params }) => {
+    const job = mockAiJobs.get(String(params.id ?? ""));
+    if (!job) {
+      return problemJson(404, "JOB_NOT_FOUND", "Job not found", "AI job does not exist.");
+    }
+    job.status = "running";
+    job.error = null;
+    job.attempts += 1;
+    job.simulatePartialFail = false;
+    job.children.forEach((ch) => {
+      if (ch.status === "failed") {
+        ch.status = "running";
+        ch.error = null;
+      }
+    });
+    return HttpResponse.json(job);
+  }),
+
+  http.post("*/v1/ai/jobs/:id/cancel", ({ params }) => {
+    const job = mockAiJobs.get(String(params.id ?? ""));
+    if (!job) {
+      return problemJson(404, "JOB_NOT_FOUND", "Job not found", "AI job does not exist.");
+    }
+    job.status = "cancelled";
+    job.children.forEach((ch) => {
+      if (ch.status === "queued" || ch.status === "running") {
+        ch.status = "cancelled";
+      }
+    });
+    return HttpResponse.json(job);
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/ai/review", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    if (!found) {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    let imagesPending = 0;
+    let cuesPending = 0;
+    const steps = found.steps.map((s) => {
+      const media = s.media.map((m) => {
+        if (m.source === "ai" && !m.approved) imagesPending += 1;
+        return {
+          id: m.id,
+          step_id: s.id,
+          media_id: m.media_id,
+          position: m.position,
+          show_at_ms: m.show_at_ms,
+          hide_at_ms: m.hide_at_ms,
+          source: m.source,
+          alt_text: m.alt_text,
+          approved: m.approved,
+          ai_generated: m.source === "ai" || Boolean(m.media?.ai_generated),
+          ai_model: m.media?.ai_model ?? null,
+          ai_prompt_hash: m.media?.ai_prompt_hash ?? null,
+        };
+      });
+      const cues = s.cues.map((c) => {
+        if (c.source === "ai" && !c.approved) cuesPending += 1;
+        return {
+          ...c,
+          needs_recording: c.kind === "sound" && !c.sfx_id && !c.recorded_media_id,
+          suggestion_message: c.source === "ai" ? "Suggested from audio cues" : null,
+        };
+      });
+      return {
+        step_id: s.id,
+        position: s.position,
+        title: s.title,
+        media,
+        cues,
+      };
+    });
+
+    return HttpResponse.json({
+      recipe_id: found.id,
+      status: found.status,
+      title: found.title,
+      auto_approve_ai_images: mockCreatorProfile.auto_approve_ai_images,
+      images_pending: imagesPending,
+      cues_pending: cuesPending,
+      readiness: {
+        ready_to_publish: imagesPending === 0,
+        blockers:
+          imagesPending > 0
+            ? [
+                {
+                  code: "UNAPPROVED_AI_MEDIA",
+                  path: "steps",
+                  message: `${imagesPending} AI image(s) still need review.`,
+                },
+              ]
+            : [],
+      },
+      steps,
+    });
+  }),
+
+  http.post("*/v1/step-media/:id/approve", ({ params }) => {
+    const id = String(params.id ?? "");
+    for (const r of mockRecipesStore) {
+      for (const s of r.steps) {
+        const m = s.media.find((x) => x.id === id);
+        if (m) {
+          m.approved = true;
+          r.updated_at = new Date(
+            Math.max(Date.now(), Date.parse(r.updated_at || "0") + 1),
+          ).toISOString();
+          return HttpResponse.json({
+            id: m.id,
+            step_id: s.id,
+            media_id: m.media_id,
+            position: m.position,
+            show_at_ms: m.show_at_ms,
+            hide_at_ms: m.hide_at_ms,
+            source: m.source,
+            alt_text: m.alt_text,
+            approved: true,
+            ai_generated: m.source === "ai",
+            ai_model: m.media?.ai_model ?? null,
+            ai_prompt_hash: m.media?.ai_prompt_hash ?? null,
+          });
+        }
+      }
+    }
+    return problemJson(404, "NOT_FOUND", "Step media not found", "Step media does not exist.");
+  }),
+
+  http.post("*/v1/step-media/:id/reject", ({ params }) => {
+    const id = String(params.id ?? "");
+    for (const r of mockRecipesStore) {
+      for (const s of r.steps) {
+        const before = s.media.length;
+        s.media = s.media.filter((x) => x.id !== id);
+        if (s.media.length !== before) {
+          r.updated_at = new Date(
+            Math.max(Date.now(), Date.parse(r.updated_at || "0") + 1),
+          ).toISOString();
+          return HttpResponse.json({ deleted: true, id });
+        }
+      }
+    }
+    return problemJson(404, "NOT_FOUND", "Step media not found", "Step media does not exist.");
+  }),
+
+  http.post("*/v1/step-media/:id/regenerate", async ({ params, request }) => {
+    const id = String(params.id ?? "");
+    if (mockCreatorProfile.ai_credits_balance < 2) {
+      return problemJson(402, "QUOTA_EXCEEDED", "Insufficient credits", "Need 2 credits to regenerate.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { prompt_override?: string };
+    for (const r of mockRecipesStore) {
+      for (const s of r.steps) {
+        const m = s.media.find((x) => x.id === id);
+        if (m) {
+          mockCreatorProfile.ai_credits_balance -= 2;
+          mockAiLedger.unshift({
+            id: `89000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`,
+            job_id: null,
+            credits: -2,
+            cost_micro_usd: 5000,
+            reason: `Regenerate step image (${s.title})`,
+            created_at: new Date().toISOString(),
+          });
+          m.approved = mockCreatorProfile.auto_approve_ai_images;
+          if (m.media) {
+            m.media.ai_prompt_hash = `sha256:regen-${Date.now().toString(36)}`;
+          }
+          if (body.prompt_override?.trim()) {
+            m.alt_text = `AI generated visual: ${body.prompt_override.trim()}`;
+          }
+          r.updated_at = new Date(
+            Math.max(Date.now(), Date.parse(r.updated_at || "0") + 1),
+          ).toISOString();
+          return HttpResponse.json({
+            id: m.id,
+            step_id: s.id,
+            media_id: m.media_id,
+            position: m.position,
+            show_at_ms: m.show_at_ms,
+            hide_at_ms: m.hide_at_ms,
+            source: m.source,
+            alt_text: m.alt_text,
+            approved: m.approved,
+            ai_generated: true,
+            ai_model: m.media?.ai_model ?? "mock-vision-v1",
+            ai_prompt_hash: m.media?.ai_prompt_hash ?? "sha256:regen",
+          });
+        }
+      }
+    }
+    return problemJson(404, "NOT_FOUND", "Step media not found", "Step media does not exist.");
+  }),
+
+  http.post("*/v1/step-media/:id/swap", async ({ params, request }) => {
+    const id = String(params.id ?? "");
+    const body = (await request.json().catch(() => ({}))) as { media_id?: string; alt_text?: string };
+    for (const r of mockRecipesStore) {
+      for (const s of r.steps) {
+        const m = s.media.find((x) => x.id === id);
+        if (m) {
+          m.source = "creator";
+          m.approved = true;
+          m.media_id = body.media_id ?? m.media_id;
+          if (body.alt_text) m.alt_text = body.alt_text;
+          if (m.media) {
+            m.media.ai_generated = false;
+            m.media.ai_model = null;
+            m.media.ai_prompt_hash = null;
+          }
+          // Real photo always wins: drop any remaining unapproved AI proposals for this step
+          s.media = s.media.filter((x) => x.id === id || !(x.source === "ai" && !x.approved));
+          r.updated_at = new Date(
+            Math.max(Date.now(), Date.parse(r.updated_at || "0") + 1),
+          ).toISOString();
+          return HttpResponse.json({
+            id: m.id,
+            step_id: s.id,
+            media_id: m.media_id,
+            position: m.position,
+            show_at_ms: m.show_at_ms,
+            hide_at_ms: m.hide_at_ms,
+            source: "creator",
+            alt_text: m.alt_text,
+            approved: true,
+            ai_generated: false,
+            ai_model: null,
+            ai_prompt_hash: null,
+          });
+        }
+      }
+    }
+    return problemJson(404, "NOT_FOUND", "Step media not found", "Step media does not exist.");
+  }),
+
+  http.post("*/v1/cues/:id/approve", ({ params }) => {
+    const id = String(params.id ?? "");
+    for (const r of mockRecipesStore) {
+      for (const s of r.steps) {
+        const c = s.cues.find((x) => x.id === id);
+        if (c) {
+          c.approved = true;
+          r.updated_at = new Date(
+            Math.max(Date.now(), Date.parse(r.updated_at || "0") + 1),
+          ).toISOString();
+          return HttpResponse.json(c);
+        }
+      }
+    }
+    return problemJson(404, "NOT_FOUND", "Cue not found", "Cue does not exist.");
+  }),
+
+  http.delete("*/v1/cues/:id", ({ params }) => {
+    const id = String(params.id ?? "");
+    for (const r of mockRecipesStore) {
+      for (const s of r.steps) {
+        const before = s.cues.length;
+        s.cues = s.cues.filter((x) => x.id !== id);
+        if (s.cues.length !== before) {
+          r.updated_at = new Date(
+            Math.max(Date.now(), Date.parse(r.updated_at || "0") + 1),
+          ).toISOString();
+          return HttpResponse.json({ deleted: true, id });
+        }
+      }
+    }
+    return problemJson(404, "NOT_FOUND", "Cue not found", "Cue does not exist.");
   }),
 
   http.post("*/v1/events", async ({ request }) => {
@@ -3783,12 +4366,15 @@ export const handlers = [
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
     return HttpResponse.json({
-      balance: user.role === "creator" || user.role === "admin" ? 85 : 15,
-      tier: "free",
+      balance:
+        user.role === "creator" || user.role === "admin"
+          ? mockCreatorProfile.ai_credits_balance
+          : 15,
+      tier: mockCreatorProfile.tier,
       reset_at: null,
       daily_spend_usd: 0.12,
       daily_budget_usd: 5,
-      ledger: [],
+      ledger: mockAiLedger,
     });
   }),
 
