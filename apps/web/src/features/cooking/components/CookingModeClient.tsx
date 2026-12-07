@@ -1,25 +1,30 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
-import { copy } from "@cookalong/config";
+import { copy, DEFAULT_FEATURE_FLAGS } from "@cookalong/config";
 import { Badge, Button, Chip, LiveRegion, useToast } from "@cookalong/ui";
 import { analyticsClient } from "@/lib/analytics";
-import { CookalongAudioEngine, type AudioEngineOptions } from "@/lib/audio";
+import { CookalongAudioEngine, type AudioEngineOptions, type StepCueMarker } from "@/lib/audio";
 import {
   CookingSessionSyncClient,
+  CookingVoiceController,
   computeRemainingMs,
   createTimer,
   fireTimerCompletionAlert,
   formatTimerMs,
   getOrCreateDeviceId,
+  isVoiceSupported,
   needsBackgroundTimerWarning,
   pauseTimer,
   resumeTimer,
+  type SpeechRecognitionLike,
   type SyncStatus,
   WakeLockController,
 } from "@/lib/cooking";
 import { generateUuid } from "@/lib/idempotency";
+import { sessionKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
 import { useCookingStore } from "@/stores/cookingStore";
@@ -27,20 +32,29 @@ import { useOfflineStore } from "@/stores/offlineStore";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useUiStore } from "@/stores/uiStore";
 import { buildAudioProgramFromRecipe } from "../program";
-import { CookingCompletionSkeleton, CookingDialogs } from "./CookingDialogs";
+import { CookingCompletionView } from "./CookingCompletionView";
+import { CookingDialogs } from "./CookingDialogs";
+import { CookingExtrasSheets } from "./CookingExtrasSheets";
 
 const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
+const TEXT_SIZE_CLASS = {
+  normal: "text-base",
+  large: "text-lg",
+  xl: "text-xl",
+} as const;
 
 export function CookingModeClient({
   recipe,
   initialStep = 1,
   engineOptions,
   wakeLockEnabled = true,
+  voiceRecognitionFactory,
 }: {
   recipe: MockRecipeDetail;
   initialStep?: number;
   engineOptions?: AudioEngineOptions;
   wakeLockEnabled?: boolean;
+  voiceRecognitionFactory?: () => SpeechRecognitionLike | null;
 }) {
   const router = useRouter();
   const { notify } = useToast();
@@ -48,6 +62,8 @@ export function CookingModeClient({
   const online = useOfflineStore((s) => s.online);
   const chimeVolume = useUiStore((s) => s.chimeVolume);
   const hapticsEnabled = useUiStore((s) => s.hapticsEnabled);
+  const textSize = useUiStore((s) => s.textSize);
+  const alwaysShowTranscript = useUiStore((s) => s.alwaysShowTranscript);
 
   const sessionId = useCookingStore((s) => s.sessionId);
   const storeRecipeId = useCookingStore((s) => s.recipeId);
@@ -55,6 +71,8 @@ export function CookingModeClient({
   const currentStep = useCookingStore((s) => s.currentStep);
   const checkedIngredients = useCookingStore((s) => s.checkedIngredients);
   const timers = useCookingStore((s) => s.timers);
+  const voiceEnabled = useCookingStore((s) => s.voiceEnabled);
+  const setVoiceEnabled = useCookingStore((s) => s.setVoiceEnabled);
   const startSession = useCookingStore((s) => s.startSession);
   const setStoreStep = useCookingStore((s) => s.setStep);
   const upsertTimer = useCookingStore((s) => s.upsertTimer);
@@ -78,16 +96,44 @@ export function CookingModeClient({
   const [wholeRecipeProgress, setWholeRecipeProgress] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("synced");
   const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [keepAwakePref, setKeepAwakePref] = useState(wakeLockEnabled);
+  const [sfxEnabled, setSfxEnabled] = useState(true);
   const [completed, setCompleted] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [ingredientsOpen, setIngredientsOpen] = useState(false);
+  const [rescueOpen, setRescueOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [timedStepNotice, setTimedStepNotice] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<
+    "off" | "listening" | "paused_for_audio" | "unsupported"
+  >("off");
   const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
   const [warnedBackgroundTimer, setWarnedBackgroundTimer] = useState(false);
+
+  const flagsQuery = useQuery({
+    queryKey: sessionKeys.flags(),
+    queryFn: async () => {
+      const res = await fetch("/api/v1/flags", { credentials: "include" });
+      if (!res.ok) return { flags: DEFAULT_FEATURE_FLAGS };
+      return (await res.json()) as { flags: Record<string, boolean> };
+    },
+  });
+  const voiceFlagEnabled =
+    flagsQuery.data?.flags["voice.control"] ?? DEFAULT_FEATURE_FLAGS["voice.control"];
+  const browserVoiceSupported = useMemo(
+    () => Boolean(voiceRecognitionFactory) || isVoiceSupported(),
+    [voiceRecognitionFactory],
+  );
+  const voiceAvailable = browserVoiceSupported && voiceFlagEnabled;
 
   const engineRef = useRef<CookalongAudioEngine | null>(null);
   const wakeLockRef = useRef<WakeLockController | null>(null);
   const syncRef = useRef<CookingSessionSyncClient | null>(null);
+  const voiceRef = useRef<CookingVoiceController | null>(null);
+  const autoAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alertedTimersRef = useRef(new Set<string>());
   const touchStartXRef = useRef<number | null>(null);
 
@@ -160,7 +206,16 @@ export function CookingModeClient({
     wakeLockRef.current = wakeLock;
     syncRef.current = syncClient;
 
+    const clearPendingAdvance = () => {
+      if (autoAdvanceTimerRef.current !== null) {
+        clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
+    };
+
     const unsubStep = engine.on("stepchange", (e) => {
+      clearPendingAdvance();
+      setTimedStepNotice(false);
       setStepIndex(e.stepIndex);
       setActivePhotoIndex(0);
       setActiveWordIndex(-1);
@@ -194,6 +249,21 @@ export function CookingModeClient({
         stepId: program.steps[e.stepIndex]?.stepId,
         stepPosition: e.stepIndex + 1,
       });
+
+      const finishedStep = recipe.steps[e.stepIndex];
+      const shouldAdvance =
+        useCookingStore.getState().autoAdvance && e.stepIndex < recipe.steps.length - 1;
+      if (shouldAdvance && finishedStep) {
+        if (finishedStep.timer_seconds && finishedStep.timer_seconds > 0) {
+          setTimedStepNotice(true);
+        } else {
+          clearPendingAdvance();
+          autoAdvanceTimerRef.current = setTimeout(() => {
+            autoAdvanceTimerRef.current = null;
+            void engine.next();
+          }, 500);
+        }
+      }
     });
 
     const unsubErr = engine.on("error", (e) => {
@@ -210,6 +280,7 @@ export function CookingModeClient({
     window.addEventListener("online", onOnline);
 
     return () => {
+      clearPendingAdvance();
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("online", onOnline);
       unsubStep();
@@ -407,9 +478,103 @@ export function CookingModeClient({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleTogglePlay, handleStartStepTimer, handleRequestExit]);
 
+  useEffect(() => {
+    wakeLockRef.current?.setEnabled(keepAwakePref);
+    if (!keepAwakePref) {
+      void wakeLockRef.current?.release();
+      setWakeLockActive(false);
+    }
+  }, [keepAwakePref]);
+
+  // Progressive hands-free voice command controller (pauses while voice clip plays)
+  useEffect(() => {
+    if (!voiceAvailable) {
+      setVoiceStatus("unsupported");
+      if (voiceEnabled) setVoiceEnabled(false);
+      return;
+    }
+
+    const ctrl = new CookingVoiceController({
+      factory: voiceRecognitionFactory,
+      onStatus: (status) => setVoiceStatus(status),
+      onCommand: (cmd) => {
+        if (cmd === "next") void engineRef.current?.next();
+        else if (cmd === "back") void engineRef.current?.prev();
+        else if (cmd === "repeat") void engineRef.current?.replay();
+        else if (cmd === "pause") {
+          engineRef.current?.pause();
+          setPlaying(false);
+        } else if (cmd === "play") void handleTogglePlay();
+        else if (cmd === "faster") {
+          const idx = SPEED_STEPS.indexOf(speed);
+          const next = SPEED_STEPS[Math.min(SPEED_STEPS.length - 1, idx + 1)] ?? 1.5;
+          setSpeed(next);
+          engineRef.current?.setSpeed(next);
+        } else if (cmd === "slower") {
+          const idx = SPEED_STEPS.indexOf(speed);
+          const prev = SPEED_STEPS[Math.max(0, idx - 1)] ?? 0.75;
+          setSpeed(prev);
+          engineRef.current?.setSpeed(prev);
+        } else if (cmd === "timer") {
+          handleStartStepTimer();
+        }
+      },
+    });
+    voiceRef.current = ctrl;
+    ctrl.setEnabled(voiceEnabled);
+    return () => {
+      ctrl.destroy();
+      voiceRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceAvailable, voiceRecognitionFactory]);
+
+  useEffect(() => {
+    voiceRef.current?.setEnabled(voiceEnabled);
+  }, [voiceEnabled]);
+
+  useEffect(() => {
+    voiceRef.current?.setAudioPlaying(playing);
+  }, [playing]);
+
+  const handlePlayCue = useCallback(
+    async (cue: StepCueMarker) => {
+      if (!sfxEnabled) {
+        notify({ title: "Sound effects are muted in Options.", tone: "info" });
+        return;
+      }
+      const sfxBus = engineRef.current?.getSfxBus();
+      const releaseDuck = sfxBus?.applyDuck(cue.duckDb ?? -10, cue.gainDb ?? 0);
+      const url = cue.sfxUrl ?? "/fixtures/step-sample.wav";
+      let playedViaEl = false;
+      if (typeof window !== "undefined" && typeof Audio !== "undefined") {
+        try {
+          const clip = new Audio(url);
+          clip.onended = () => releaseDuck?.();
+          clip.onerror = () => releaseDuck?.();
+          await clip.play();
+          playedViaEl = true;
+        } catch {
+          playedViaEl = false;
+        }
+      }
+      if (!playedViaEl) {
+        sfxBus?.playChime(0.6);
+        setTimeout(() => releaseDuck?.(), 600);
+      }
+      void analyticsClient.track({
+        kind: "sfx_play",
+        recipeId: recipe.id,
+        stepId: activeStep.id,
+        stepPosition: activeStep.position,
+      });
+    },
+    [sfxEnabled, notify, recipe.id, activeStep.id, activeStep.position],
+  );
+
   if (completed) {
     return (
-      <CookingCompletionSkeleton
+      <CookingCompletionView
         recipe={recipe}
         onCookAgain={() => {
           setCompleted(false);
@@ -460,11 +625,32 @@ export function CookingModeClient({
                 : copy.cooking.syncSynced}
           </Badge>
           <Badge>{wakeLockActive ? copy.cooking.wakeLockOn : copy.cooking.wakeLockOff}</Badge>
+          {voiceAvailable && voiceEnabled ? (
+            <Badge tone="info">
+              {voiceStatus === "paused_for_audio"
+                ? copy.cooking.voicePausedDuringAudio
+                : copy.cooking.voiceListening}
+            </Badge>
+          ) : null}
         </div>
 
-        <Button type="button" variant="secondary" onClick={() => setStepsOpen(true)}>
-          {copy.cooking.stepsList}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" onClick={() => setIngredientsOpen(true)}>
+            {copy.cooking.ingredientsButton}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setRescueOpen(true)}>
+            {copy.cooking.ohNoButton}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setAskOpen(true)}>
+            {copy.cooking.askButton}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setStepsOpen(true)}>
+            {copy.cooking.stepsList}
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setMoreOpen(true)}>
+            {copy.cooking.moreButton}
+          </Button>
+        </div>
       </header>
 
       <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 p-4 md:grid-cols-2">
@@ -599,8 +785,8 @@ export function CookingModeClient({
         <section aria-label="Step instructions and timers" className="space-y-4">
           <div className="border border-[var(--ui-border)] p-4 space-y-3">
             <h2 className="text-lg font-semibold">{activeStep.title}</h2>
-            <p className="text-base leading-relaxed">
-              {activeTrack.words.length > 0
+            <p className={`${TEXT_SIZE_CLASS[textSize]} leading-relaxed`} data-text-size={textSize}>
+              {alwaysShowTranscript && activeTrack.words.length > 0
                 ? activeTrack.words.map((word, idx) => (
                     <span
                       key={`${word.w}-${idx}`}
@@ -615,13 +801,27 @@ export function CookingModeClient({
             {activeStep.tip ? (
               <p className="text-sm text-[var(--ui-muted)]">{`Tip: ${activeStep.tip}`}</p>
             ) : null}
+            {timedStepNotice ? (
+              <p role="status" className="text-xs font-medium">
+                {copy.cooking.autoAdvanceTimedHint}
+              </p>
+            ) : null}
           </div>
 
           {activeTrack.cues.length > 0 ? (
             <div className="flex flex-wrap gap-2" aria-label="Sensory cues">
-              {activeTrack.cues.map((cue) => (
-                <Chip key={cue.id}>{`${cue.kind}: ${cue.text}`}</Chip>
-              ))}
+              {activeTrack.cues.map((cue) =>
+                cue.kind === "sound" ? (
+                  <Chip
+                    key={cue.id}
+                    onClick={() => void handlePlayCue(cue)}
+                  >
+                    {`${copy.cooking.playSoundCue}: ${cue.text}`}
+                  </Chip>
+                ) : (
+                  <Chip key={cue.id}>{`${cue.kind}: ${cue.text}`}</Chip>
+                ),
+              )}
             </div>
           ) : null}
 
@@ -696,6 +896,25 @@ export function CookingModeClient({
         onConfirmLeave={handleConfirmLeave}
         shortcutsOpen={shortcutsOpen}
         onShortcutsOpenChange={setShortcutsOpen}
+      />
+
+      <CookingExtrasSheets
+        recipe={recipe}
+        activeStep={activeStep}
+        ingredientsOpen={ingredientsOpen}
+        onIngredientsOpenChange={setIngredientsOpen}
+        rescueOpen={rescueOpen}
+        onRescueOpenChange={setRescueOpen}
+        askOpen={askOpen}
+        onAskOpenChange={setAskOpen}
+        moreOpen={moreOpen}
+        onMoreOpenChange={setMoreOpen}
+        voiceAvailable={voiceAvailable}
+        voiceStatus={voiceStatus}
+        sfxEnabled={sfxEnabled}
+        onSfxEnabledChange={setSfxEnabled}
+        keepAwakePref={keepAwakePref}
+        onKeepAwakePrefChange={setKeepAwakePref}
       />
     </main>
   );

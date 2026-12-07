@@ -57,6 +57,48 @@ let mockOpenCookingSessions: Array<{
   current_step: number;
   servings: number;
 }> = [];
+interface MockStepCommentRecord {
+  id: string;
+  recipe_id: string;
+  step_id: string | null;
+  parent_id: string | null;
+  kind: "comment" | "question" | "answer";
+  body: string;
+  status: "visible";
+  pinned: boolean;
+  pinned_at: string | null;
+  helpful_count: number;
+  reply_count: number;
+  viewer_voted_helpful: boolean;
+  score: number;
+  is_creator_answer: boolean;
+  has_creator_answer: boolean;
+  has_pinned_answer: boolean;
+  author: {
+    id: string;
+    handle: string;
+    display_name: string;
+    role: "viewer" | "creator" | "moderator" | "admin";
+    trust_level: number;
+  };
+  created_at: string;
+  updated_at: string;
+  replies: Array<{ id: string; body: string; author: { display_name: string; handle: string } }>;
+}
+let mockCustomComments: MockStepCommentRecord[] = [];
+interface MockCookedPostRecord {
+  id: string;
+  recipe_id: string;
+  version_id: string | null;
+  rating: number;
+  note: string;
+  tweaks: string[];
+  photo_media_id: string | null;
+  verified_cook: boolean;
+  author: { id: string; handle: string; display_name: string };
+  created_at: string;
+}
+let mockCustomCookedPosts: MockCookedPostRecord[] = [];
 let mockCookbooks: Array<{
   id: string;
   owner_id: string;
@@ -135,6 +177,8 @@ export function resetMockState() {
   mockAvoidAllergens = ["peanut"];
   mockForceMutationError = false;
   mockOpenCookingSessions = [];
+  mockCustomComments = [];
+  mockCustomCookedPosts = [];
   mockCookbooks = [
     {
       id: "50000000-0000-4000-8000-000000000001",
@@ -549,9 +593,11 @@ export const handlers = [
   http.get("*/v1/recipes/:idOrSlug/comments", ({ params, request }) => {
     const key = String(params.idOrSlug ?? "");
     const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
-    const stepFilter = new URL(request.url).searchParams.get("step_id");
+    const url = new URL(request.url);
+    const stepFilter = url.searchParams.get("step_id");
+    const kindFilter = url.searchParams.get("kind");
     const firstStepId = found.steps[0]?.id ?? null;
-    const allComments = [
+    const seededComments: MockStepCommentRecord[] = [
       {
         id: "71000000-0000-4000-8000-000000000001",
         recipe_id: found.id,
@@ -587,7 +633,10 @@ export const handlers = [
         ],
       },
     ];
-    const filtered = stepFilter ? allComments.filter((c) => c.step_id === stepFilter) : allComments;
+    const allComments = [...mockCustomComments.filter((c) => c.recipe_id === found.id), ...seededComments];
+    const filtered = allComments.filter(
+      (c) => (!stepFilter || c.step_id === stepFilter) && (!kindFilter || c.kind === kindFilter),
+    );
     return HttpResponse.json({
       data: filtered,
       next_cursor: null,
@@ -595,31 +644,280 @@ export const handlers = [
     });
   }),
 
+  http.post("*/v1/recipes/:idOrSlug/comments", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
+    const body = (await request.json().catch(() => ({}))) as {
+      step_id?: string | null;
+      parent_id?: string | null;
+      kind?: "comment" | "question";
+      body?: string;
+    };
+    const text = (body.body ?? "").trim();
+    if (!text) {
+      return problemJson(400, "INVALID_INPUT", "Comment required", "Enter a question or comment.");
+    }
+    const created: MockStepCommentRecord = {
+      id: `71000000-0000-4000-8000-${Date.now().toString().slice(-12)}`,
+      recipe_id: found.id,
+      step_id: body.step_id ?? null,
+      parent_id: body.parent_id ?? null,
+      kind: body.kind ?? "question",
+      body: text,
+      status: "visible",
+      pinned: false,
+      pinned_at: null,
+      helpful_count: 0,
+      reply_count: 0,
+      viewer_voted_helpful: false,
+      score: 1,
+      is_creator_answer: false,
+      has_creator_answer: false,
+      has_pinned_answer: false,
+      author: {
+        id: user?.id ?? MOCK_USERS.viewer.id,
+        handle: user?.handle ?? MOCK_USERS.viewer.handle,
+        display_name: user?.display_name ?? MOCK_USERS.viewer.display_name,
+        role: (user?.role as "viewer" | "creator" | "moderator" | "admin") ?? "viewer",
+        trust_level: 1,
+      },
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      replies: [],
+    };
+    mockCustomComments = [created, ...mockCustomComments];
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/faq", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
+    const firstStep = found.steps[0];
+    return HttpResponse.json({
+      recipe_id: found.id,
+      total_faqs: firstStep ? 1 : 0,
+      steps: firstStep
+        ? [
+            {
+              step_id: firstStep.id,
+              step_position: firstStep.position,
+              step_title: firstStep.title,
+              items: [
+                {
+                  question: {
+                    id: "71000000-0000-4000-8000-000000000001",
+                    recipe_id: found.id,
+                    step_id: firstStep.id,
+                    parent_id: null,
+                    kind: "question" as const,
+                    body: "Should the pan be smoking hot before adding aromatics?",
+                    status: "visible" as const,
+                    pinned: true,
+                    pinned_at: "2026-12-06T12:00:00.000Z",
+                    helpful_count: 14,
+                    reply_count: 1,
+                    viewer_voted_helpful: false,
+                    score: 22,
+                    is_creator_answer: false,
+                    has_creator_answer: true,
+                    has_pinned_answer: true,
+                    author: {
+                      id: MOCK_USERS.viewer.id,
+                      handle: MOCK_USERS.viewer.handle,
+                      display_name: MOCK_USERS.viewer.display_name,
+                      role: "viewer" as const,
+                      trust_level: 1,
+                    },
+                    created_at: "2026-12-06T11:00:00.000Z",
+                    updated_at: "2026-12-06T12:00:00.000Z",
+                    replies: [],
+                  },
+                  answers: [
+                    {
+                      id: "71000000-0000-4000-8000-000000000002",
+                      recipe_id: found.id,
+                      step_id: firstStep.id,
+                      parent_id: "71000000-0000-4000-8000-000000000001",
+                      kind: "answer" as const,
+                      body: "Medium-high heat works best — warm enough for a crisp sizzle without scorching.",
+                      status: "visible" as const,
+                      pinned: true,
+                      pinned_at: "2026-12-06T12:05:00.000Z",
+                      helpful_count: 18,
+                      reply_count: 0,
+                      viewer_voted_helpful: false,
+                      score: 30,
+                      is_creator_answer: true,
+                      has_creator_answer: true,
+                      has_pinned_answer: true,
+                      author: {
+                        id: MOCK_USERS.creator.id,
+                        handle: MOCK_USERS.creator.handle,
+                        display_name: MOCK_USERS.creator.display_name,
+                        role: "creator" as const,
+                        trust_level: 3,
+                      },
+                      created_at: "2026-12-06T12:05:00.000Z",
+                      updated_at: "2026-12-06T12:05:00.000Z",
+                      replies: [],
+                    },
+                  ],
+                },
+              ],
+            },
+          ]
+        : [],
+    });
+  }),
+
+  http.post("*/v1/recipes/:idOrSlug/rescue", async ({ params, request }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
+    const body = (await request.json().catch(() => ({}))) as {
+      problem?: string;
+      step_position?: number | null;
+    };
+    const problem = body.problem ?? "too_salty";
+    const stepPosition = body.step_position ?? 1;
+    const tipLibrary: Record<string, string[]> = {
+      too_salty: [
+        "Add a splash of lemon juice or yogurt/cream to rebalance salt perception without diluting flavor.",
+        "Fold in unsalted cooked rice, diced potato chunks (remove before serving), or extra unsalted broth.",
+      ],
+      too_spicy: [
+        "Stir in 2 tablespoons of cool plain yogurt, coconut milk, or butter off the heat.",
+        "Balance heat with a pinch of sweetness and acid before plating.",
+      ],
+      too_thin: [
+        "Simmer uncovered over medium heat for 4–6 minutes, stirring occasionally so aromatics do not catch.",
+        "Whisk 1 tsp cornstarch or rice flour with 2 tsp cold water and simmer 2 minutes.",
+      ],
+      too_thick: [
+        "Whisk in warm water, stock, or milk 2 tablespoons at a time until glossy and pourable.",
+      ],
+      burnt_bottom: [
+        "Stop stirring immediately — pour the unburnt top portion cleanly into a fresh pot without scraping the base.",
+        "Finish seasoning with fresh herbs or citrus to lift any smoky aroma.",
+      ],
+      split_sauce: [
+        "Take off the burner at once and whisk in 1 tbsp hot water briskly off-heat to re-emulsify.",
+      ],
+      flat_flavor: [
+        "Finish with a squeeze of fresh lime juice, cracked black pepper, and a pinch of flaky salt.",
+      ],
+      undercooked_meat: [
+        "Verify center temperature with a food thermometer (74°C / 165°F for poultry); add a splash of water and cover on medium-low until cooked through.",
+      ],
+      overcooked_veg: [
+        "Chill briefly to halt carryover cooking, or blend gently with warm stock into a velvety side puree.",
+      ],
+      bitter: [
+        "Counteract bitterness with a tiny pinch of salt plus fat (butter or cream) and 1/2 tsp honey.",
+      ],
+    };
+    const entries = tipLibrary[problem] ?? tipLibrary.too_salty!;
+    return HttpResponse.json({
+      recipe_id: found.id,
+      problem,
+      step_position: stepPosition,
+      food_safety: problem === "undercooked_meat" || problem === "burnt_bottom",
+      ai_cached: true,
+      tips: entries.map((text, idx) => ({
+        id: `83000000-0000-4000-8000-00000000000${idx + 1}`,
+        problem,
+        step_position: stepPosition,
+        text,
+        source: idx === 0 ? ("creator" as const) : ("curated" as const),
+        context_tags: [`step-${stepPosition}`],
+        relevance_score: Number((0.95 - idx * 0.08).toFixed(2)),
+      })),
+    });
+  }),
+
+  http.get("*/v1/sfx", () =>
+    HttpResponse.json({
+      data: [
+        {
+          id: "84000000-0000-4000-8000-000000000001",
+          slug: "pan-sizzle",
+          title: "Pan sizzle",
+          tags: ["sizzle", "fry"],
+          description: "Warm pan aromatics sizzle reference",
+          storage_key: "fixtures/step-sample.wav",
+          url: "/fixtures/step-sample.wav",
+          duration_ms: 2500,
+          license: "CC0",
+        },
+      ],
+    }),
+  ),
+
   http.get("*/v1/recipes/:idOrSlug/cooked", ({ params }) => {
     const key = String(params.idOrSlug ?? "");
     const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
-    return HttpResponse.json({
-      data: [
-        {
-          id: "72000000-0000-4000-8000-000000000001",
-          recipe_id: found.id,
-          version_id: found.current_version_id,
-          rating: 5,
-          note: "Turned out super flavorful — listened right through hands-free.",
-          tweaks: ["Added extra ginger"],
-          photo_media_id: null,
-          verified_cook: true,
-          author: {
-            id: MOCK_USERS.viewer.id,
-            handle: MOCK_USERS.viewer.handle,
-            display_name: MOCK_USERS.viewer.display_name,
-          },
-          created_at: "2026-12-06T18:00:00.000Z",
+    const seeded: MockCookedPostRecord[] = [
+      {
+        id: "72000000-0000-4000-8000-000000000001",
+        recipe_id: found.id,
+        version_id: found.current_version_id,
+        rating: 5,
+        note: "Turned out super flavorful — listened right through hands-free.",
+        tweaks: ["Added extra ginger"],
+        photo_media_id: null,
+        verified_cook: true,
+        author: {
+          id: MOCK_USERS.viewer.id,
+          handle: MOCK_USERS.viewer.handle,
+          display_name: MOCK_USERS.viewer.display_name,
         },
-      ],
+        created_at: "2026-12-06T18:00:00.000Z",
+      },
+    ];
+    const items = [...mockCustomCookedPosts.filter((p) => p.recipe_id === found.id), ...seeded];
+    const sum = items.reduce((acc, p) => acc + p.rating, 0);
+    return HttpResponse.json({
+      data: items,
       next_cursor: null,
-      rating_summary: { count: 12, avg: 4.8 },
+      rating_summary: { count: items.length, avg: Number((sum / Math.max(1, items.length)).toFixed(1)) },
     });
+  }),
+
+  http.post("*/v1/recipes/:idOrSlug/cooked", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
+    const body = (await request.json().catch(() => ({}))) as {
+      rating?: number;
+      note?: string;
+      tweaks?: string[];
+      photo_media_id?: string | null;
+    };
+    const rating = Math.max(1, Math.min(5, Number(body.rating ?? 5)));
+    const post: MockCookedPostRecord = {
+      id: `72000000-0000-4000-8000-${Date.now().toString().slice(-12)}`,
+      recipe_id: found.id,
+      version_id: found.current_version_id,
+      rating,
+      note: (body.note ?? "").trim(),
+      tweaks: Array.isArray(body.tweaks) ? body.tweaks : [],
+      photo_media_id: body.photo_media_id ?? null,
+      verified_cook: true,
+      author: {
+        id: user?.id ?? MOCK_USERS.viewer.id,
+        handle: user?.handle ?? MOCK_USERS.viewer.handle,
+        display_name: user?.display_name ?? MOCK_USERS.viewer.display_name,
+      },
+      created_at: new Date().toISOString(),
+    };
+    mockCustomCookedPosts = [post, ...mockCustomCookedPosts];
+    return HttpResponse.json(
+      {
+        post,
+        rating_summary: { count: 12 + mockCustomCookedPosts.length, avg: Number(((57.6 + rating) / (12 + 1)).toFixed(1)) },
+      },
+      { status: 201 },
+    );
   }),
 
   http.get("*/v1/recipes/:idOrSlug/related", ({ params }) => {

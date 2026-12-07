@@ -2,13 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SfxBus } from "@/lib/audio";
 import {
   CookingSessionSyncClient,
+  CookingVoiceController,
   computeRemainingMs,
   createMemoryOutboxStorage,
   createTimer,
   fireTimerCompletionAlert,
   formatTimerMs,
+  isVoiceSupported,
+  parseVoiceCommand,
   pauseTimer,
   resumeTimer,
+  type SpeechRecognitionLike,
   WakeLockController,
 } from "./index";
 
@@ -113,5 +117,70 @@ describe("Stage 8: Timers, Wake Lock & Cooking Session Sync", () => {
     expect(headers["Idempotency-Key"]).toBeTruthy();
 
     client.destroy();
+  });
+
+  it("parses supported voice commands, feature-detects Web Speech API, and pauses while audio plays", () => {
+    expect(isVoiceSupported({} as Window)).toBe(false);
+    expect(
+      isVoiceSupported({ webkitSpeechRecognition: function () {} } as unknown as Window),
+    ).toBe(true);
+
+    expect(parseVoiceCommand("next step please")).toBe("next");
+    expect(parseVoiceCommand("go back")).toBe("back");
+    expect(parseVoiceCommand("repeat")).toBe("repeat");
+    expect(parseVoiceCommand("pause")).toBe("pause");
+    expect(parseVoiceCommand("play")).toBe("play");
+    expect(parseVoiceCommand("faster")).toBe("faster");
+    expect(parseVoiceCommand("slow down")).toBe("slower");
+    expect(parseVoiceCommand("start timer")).toBe("timer");
+    expect(parseVoiceCommand("random chatter")).toBeNull();
+
+    let starts = 0;
+    let stops = 0;
+    const rec: SpeechRecognitionLike = {
+      continuous: true,
+      interimResults: false,
+      lang: "en-US",
+      onresult: null,
+      onerror: null,
+      onend: null,
+      start: () => {
+        starts += 1;
+      },
+      stop: () => {
+        stops += 1;
+      },
+    };
+    const commands: string[] = [];
+    const statuses: string[] = [];
+    const ctrl = new CookingVoiceController({
+      factory: () => rec,
+      onCommand: (cmd) => commands.push(cmd),
+      onStatus: (s) => statuses.push(s),
+    });
+
+    ctrl.setEnabled(true);
+    expect(starts).toBe(1);
+    expect(statuses.at(-1)).toBe("listening");
+
+    // Simulate audio playback starting -> recognition pauses and ignores utterance
+    ctrl.setAudioPlaying(true);
+    expect(stops).toBe(1);
+    expect(statuses.at(-1)).toBe("paused_for_audio");
+    rec.onresult?.({
+      results: [{ isFinal: true, 0: { transcript: "next" } }],
+    });
+    expect(commands).toEqual([]);
+
+    // Audio pauses between clips -> recognition resumes and dispatches utterance
+    ctrl.setAudioPlaying(false);
+    expect(starts).toBe(2);
+    expect(statuses.at(-1)).toBe("listening");
+    rec.onresult?.({
+      results: [{ isFinal: true, 0: { transcript: "start timer" } }],
+    });
+    expect(commands).toEqual(["timer"]);
+
+    ctrl.destroy();
   });
 });

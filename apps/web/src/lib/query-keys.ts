@@ -14,6 +14,7 @@ export const recipeKeys = {
   versions: (idOrSlug: string) => [...recipeKeys.all, "versions", idOrSlug] as const,
   related: (idOrSlug: string) => [...recipeKeys.all, "related", idOrSlug] as const,
   pairsWell: (idOrSlug: string) => [...recipeKeys.all, "pairsWell", idOrSlug] as const,
+  faq: (idOrSlug: string) => [...recipeKeys.all, "faq", idOrSlug] as const,
   comments: (idOrSlug: string, stepId?: string) =>
     [...recipeKeys.all, "comments", idOrSlug, stepId ?? "all"] as const,
 };
