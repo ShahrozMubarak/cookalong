@@ -157,6 +157,14 @@ function createInitialCookbooks(): MockCookbookRecord[] {
   ];
 }
 
+let mockSavedSearches: Array<{
+  id: string;
+  label: string;
+  query_string: string;
+  created_at: string;
+}> = [];
+let mockPantryStaples: string[] = ["salt", "water", "oil", "sugar", "pepper"];
+
 let mockCookbooks: MockCookbookRecord[] = createInitialCookbooks();
 let mockShoppingLists: Array<{
   id: string;
@@ -227,6 +235,8 @@ export function resetMockState() {
   mockLatestVersionOverrides.clear();
   mockOfflineDownloads = [];
   mockCookbooks = createInitialCookbooks();
+  mockSavedSearches = [];
+  mockPantryStaples = ["salt", "water", "oil", "sugar", "pepper"];
   mockShoppingLists = [
     {
       id: "60000000-0000-4000-8000-000000000001",
@@ -424,6 +434,64 @@ export const handlers = [
         avoid_allergens: mockAvoidAllergens,
         spice_level: "medium",
         language: "en",
+        pantry_staples: mockPantryStaples,
+      },
+    });
+  }),
+
+  http.patch("*/v1/me", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      handle?: string;
+      display_name?: string;
+      bio?: string;
+      country?: string | null;
+      avatar_media_id?: string | null;
+      prefs?: {
+        units?: "metric" | "us" | "desi";
+        diets?: string[];
+        avoid_allergens?: string[];
+        spice_level?: "mild" | "medium" | "hot";
+        language?: string;
+        pantry_staples?: string[];
+      };
+    };
+    if (body.handle && body.handle !== user.handle) {
+      user.handle = body.handle;
+    }
+    if (body.display_name) {
+      user.display_name = body.display_name;
+    }
+    if (body.prefs?.avoid_allergens) {
+      mockAvoidAllergens = [...body.prefs.avoid_allergens];
+    }
+    if (body.prefs?.pantry_staples) {
+      mockPantryStaples = [...body.prefs.pantry_staples];
+    }
+    return HttpResponse.json({
+      id: user.id,
+      handle: user.handle,
+      display_name: user.display_name,
+      bio: body.bio ?? "Cooking along by voice every evening.",
+      avatar_media_id: body.avatar_media_id ?? null,
+      country: body.country ?? "PK",
+      role: user.role,
+      followers_count: user.role === "creator" ? 1240 : 18,
+      following_count: 24,
+      creator:
+        user.role === "creator" || user.role === "admin"
+          ? { channel_name: `${user.display_name} Kitchen`, verified: true }
+          : null,
+      prefs: {
+        units: body.prefs?.units ?? "metric",
+        diets: body.prefs?.diets ?? [],
+        avoid_allergens: mockAvoidAllergens,
+        spice_level: body.prefs?.spice_level ?? "medium",
+        language: body.prefs?.language ?? "en",
+        pantry_staples: mockPantryStaples,
       },
     });
   }),
@@ -1136,6 +1204,31 @@ export const handlers = [
     return HttpResponse.json(list);
   }),
 
+  http.post("*/v1/shopping-lists/:id/items", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const list = mockShoppingLists.find((l) => l.id === id) ?? mockShoppingLists[0]!;
+    const body = (await request.json().catch(() => ({}))) as {
+      items?: Array<{ name: string; quantity?: number | null; unit_code?: string | null; source_recipe_id?: string | null }>;
+    };
+    const added = (body.items ?? []).map((item, idx) => ({
+      id: `61000000-0000-4000-8000-${String(list.items.length + idx + 1).padStart(12, "0")}`,
+      list_id: list.id,
+      canonical_id: null,
+      name: item.name,
+      quantity: item.quantity ?? 1,
+      unit_code: item.unit_code ?? null,
+      checked: false,
+      source_recipe_id: item.source_recipe_id ?? null,
+    }));
+    list.items.push(...added);
+    list.updated_at = new Date().toISOString();
+    return HttpResponse.json(list);
+  }),
+
   http.get("*/v1/feed/continue-cooking", ({ request }) => {
     const user = getAuthenticatedUser(request);
     if (!user) {
@@ -1812,5 +1905,267 @@ export const handlers = [
       .slice(0, Math.max(1, limit))
       .map((r) => ({ type: "recipe" as const, text: r.title, slug: r.slug, id: r.id }));
     return HttpResponse.json({ suggestions });
+  }),
+
+  http.get("*/v1/search", ({ request }) => {
+    const url = new URL(request.url);
+    const rawQ = (url.searchParams.get("q") ?? "").trim();
+    const typoMap: Record<string, string> = {
+      karahii: "karahi",
+      chiken: "chicken",
+      biriyani: "biryani",
+      massala: "masala",
+      lassii: "lassi",
+    };
+    const lowerQ = rawQ.toLowerCase();
+    const corrected = typoMap[lowerQ] ?? (lowerQ.endsWith("ii") ? lowerQ.slice(0, -1) : null);
+    const effectiveQ = corrected ?? lowerQ;
+
+    const cuisine = url.searchParams.get("cuisine")?.trim().toLowerCase() ?? "";
+    const cuisineList = cuisine ? cuisine.split(",").filter(Boolean) : [];
+    const diet = url.searchParams.get("diet")?.trim().toLowerCase() ?? "";
+    const dietList = diet ? diet.split(",").filter(Boolean) : [];
+    const difficulty = url.searchParams.get("difficulty")?.trim().toLowerCase() ?? "";
+    const creator = url.searchParams.get("creator")?.trim().toLowerCase() ?? "";
+    const maxTimeRaw = Number(url.searchParams.get("max_time") ?? "0");
+    const respectProfile = url.searchParams.get("respect_profile") !== "false";
+    const explicitAvoid = (url.searchParams.get("avoid_allergens") ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const activeAvoid = Array.from(
+      new Set([
+        ...explicitAvoid,
+        ...(respectProfile ? mockAvoidAllergens.map((a) => a.toLowerCase()) : []),
+      ]),
+    );
+    const sort = url.searchParams.get("sort") ?? "relevance";
+    const offset = Number(url.searchParams.get("cursor") ?? "0") || 0;
+    const limit = Math.max(1, Math.min(24, Number(url.searchParams.get("limit") ?? "12") || 12));
+
+    let items = publicPublished().filter((r) => {
+      if (activeAvoid.length > 0 && r.allergens.some((a) => activeAvoid.includes(a.toLowerCase()))) {
+        return false;
+      }
+      if (cuisineList.length > 0 && !cuisineList.includes((r.cuisine?.slug ?? "").toLowerCase())) {
+        return false;
+      }
+      if (dietList.length > 0 && !dietList.every((d) => r.diets.some((rd) => rd.toLowerCase() === d))) {
+        return false;
+      }
+      if (difficulty && r.difficulty.toLowerCase() !== difficulty) {
+        return false;
+      }
+      if (creator && !r.creator.handle.toLowerCase().includes(creator.replace(/^@/, ""))) {
+        return false;
+      }
+      if (maxTimeRaw > 0 && r.total_min > maxTimeRaw) {
+        return false;
+      }
+      if (effectiveQ) {
+        const hay = `${r.title} ${r.summary} ${r.cuisine?.name ?? ""} ${r.creator.handle} ${r.ingredients
+          .map((i) => i.raw_text)
+          .join(" ")}`.toLowerCase();
+        return hay.includes(effectiveQ);
+      }
+      return true;
+    });
+
+    if (sort === "newest") {
+      items = [...items].reverse();
+    } else if (sort === "top_rated" || sort === "trending") {
+      items = [...items].sort((a, b) => a.total_min - b.total_min);
+    }
+
+    const slice = items.slice(offset, offset + limit);
+    return HttpResponse.json({
+      data: slice.map((r, idx) => ({
+        recipe: toRecipeSummary(r),
+        score: Number((0.95 - idx * 0.05).toFixed(2)),
+        match_reasons: corrected ? ["trigram_typo"] : ["keyword"],
+        matched_on: {
+          keyword: corrected ? 0 : 1,
+          trigram: corrected ? 0.88 : 0.4,
+          semantic: 0.72,
+        },
+      })),
+      next_cursor: offset + limit < items.length ? String(offset + limit) : null,
+      corrected_query: corrected && slice.length > 0 ? corrected : null,
+      applied_filters: {
+        avoid_allergens: activeAvoid,
+        diets: dietList,
+        cuisine: cuisine || null,
+        tag: url.searchParams.get("tag") || null,
+        difficulty: difficulty || null,
+        max_time: maxTimeRaw > 0 ? maxTimeRaw : null,
+      },
+    });
+  }),
+
+  http.get("*/v1/taxonomy/cuisines", () => {
+    return HttpResponse.json({
+      data: [
+        { id: "c-1", slug: "pakistani", name: "Pakistani" },
+        { id: "c-2", slug: "indian", name: "Indian" },
+        { id: "c-3", slug: "fusion", name: "Everyday" },
+      ],
+    });
+  }),
+
+  http.get("*/v1/taxonomy/diets", () => {
+    return HttpResponse.json({
+      data: [
+        { id: "d-1", slug: "halal", name: "Halal" },
+        { id: "d-2", slug: "vegetarian", name: "Vegetarian" },
+        { id: "d-3", slug: "gluten-free", name: "Gluten-free" },
+        { id: "d-4", slug: "dairy-free", name: "Dairy-free" },
+      ],
+    });
+  }),
+
+  http.get("*/v1/taxonomy/ingredients", ({ request }) => {
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase().trim();
+    const limit = Math.max(1, Math.min(20, Number(new URL(request.url).searchParams.get("limit") ?? "8") || 8));
+    const catalog = [
+      { id: "ing-chicken", name: "chicken", category: "protein", aliases: ["chicken breast", "thighs"], allergens: [] },
+      { id: "ing-tomato", name: "tomato", category: "produce", aliases: ["tomatoes"], allergens: [] },
+      { id: "ing-ginger", name: "ginger", category: "produce", aliases: ["fresh ginger"], allergens: [] },
+      { id: "ing-garlic", name: "garlic", category: "produce", aliases: ["garlic cloves"], allergens: [] },
+      { id: "ing-cardamom", name: "cardamom", category: "spice", aliases: ["green cardamom"], allergens: [] },
+      { id: "ing-milk", name: "milk", category: "dairy", aliases: ["whole milk"], allergens: ["dairy"] },
+      { id: "ing-mango", name: "mango", category: "produce", aliases: ["ripened mango"], allergens: [] },
+      { id: "ing-yogurt", name: "yogurt", category: "dairy", aliases: ["dahi"], allergens: ["dairy"] },
+      { id: "ing-rice", name: "basmati rice", category: "grain", aliases: ["rice"], allergens: [] },
+      { id: "ing-chana", name: "chana dal", category: "legume", aliases: ["split chickpea"], allergens: [] },
+      { id: "ing-peanut", name: "peanut", category: "nut", aliases: ["peanuts"], allergens: ["peanut"] },
+    ];
+    const filtered = catalog.filter(
+      (i) => !q || i.name.includes(q) || i.aliases.some((a) => a.includes(q)),
+    );
+    return HttpResponse.json({ data: filtered.slice(0, limit) });
+  }),
+
+  http.post("*/v1/search/fridge", async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as {
+      ingredients?: string[];
+      pantry_staples?: string[];
+      diet?: string;
+      max_time?: number;
+      avoid_allergens?: string[];
+      respect_profile?: boolean;
+    };
+    const have = (body.ingredients ?? []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+    const pantry = (body.pantry_staples ?? mockPantryStaples).map((s) => s.toLowerCase().trim());
+    const available = new Set([...have, ...pantry]);
+    const avoid = Array.from(
+      new Set([
+        ...(body.avoid_allergens ?? []).map((a) => a.toLowerCase()),
+        ...(body.respect_profile !== false ? mockAvoidAllergens.map((a) => a.toLowerCase()) : []),
+      ]),
+    );
+
+    const results = publicPublished()
+      .filter((r) => {
+        if (avoid.length > 0 && r.allergens.some((a) => avoid.includes(a.toLowerCase()))) return false;
+        if (body.diet && !r.diets.some((d) => d.toLowerCase() === body.diet!.toLowerCase())) return false;
+        if (body.max_time && body.max_time > 0 && r.total_min > body.max_time) return false;
+        return true;
+      })
+      .map((r) => {
+        const required = r.ingredients.map((i) => ({
+          raw_text: i.raw_text,
+          canonical_name: i.canonical_name ?? i.raw_text.replace(/^[\d.\s/]+(g|kg|tbsp|tsp|cup|cups|ml|oz)?\s*/i, "").trim(),
+        }));
+        let matched = 0;
+        const missing: Array<{ raw_text: string; canonical_name: string | null }> = [];
+        const substitutions: Array<{
+          needed: string;
+          use_from_fridge: string;
+          ratio: string;
+          note: string;
+          quality: number;
+        }> = [];
+        for (const item of required) {
+          const canon = (item.canonical_name ?? item.raw_text).toLowerCase();
+          const hasDirect = Array.from(available).some((a) => canon.includes(a) || a.includes(canon));
+          if (hasDirect) {
+            matched += 1;
+          } else if (canon.includes("cream") && available.has("yogurt")) {
+            matched += 1;
+            substitutions.push({
+              needed: item.raw_text,
+              use_from_fridge: "yogurt",
+              ratio: "1:1",
+              note: "Whisk yogurt smoothly off heat.",
+              quality: 0.85,
+            });
+          } else if (canon.includes("butter") && available.has("oil")) {
+            matched += 1;
+            substitutions.push({
+              needed: item.raw_text,
+              use_from_fridge: "oil",
+              ratio: "3:4",
+              note: "Use neutral cooking oil with a pinch of salt.",
+              quality: 0.8,
+            });
+          } else {
+            missing.push(item);
+          }
+        }
+        return {
+          recipe: toRecipeSummary(r),
+          matched_count: matched,
+          direct_match_count: matched - substitutions.length,
+          substituted_count: substitutions.length,
+          missing_count: missing.length,
+          total_required: required.length,
+          coverage_pct: required.length > 0 ? Math.round((matched / required.length) * 100) : 100,
+          missing_ingredients: missing,
+          substitutions_used: substitutions,
+        };
+      })
+      .sort((a, b) => a.missing_count - b.missing_count || b.coverage_pct - a.coverage_pct);
+
+    return HttpResponse.json({
+      data: results,
+      applied_filters: {
+        avoid_allergens: avoid,
+        diets: body.diet ? [body.diet] : [],
+      },
+    });
+  }),
+
+  http.get("*/v1/saved-searches", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    return HttpResponse.json({ data: mockSavedSearches });
+  }),
+
+  http.post("*/v1/saved-searches", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { label?: string; query_string?: string };
+    const entry = {
+      id: `ss-${Date.now()}-${mockSavedSearches.length + 1}`,
+      label: body.label?.trim() || "Saved search",
+      query_string: body.query_string ?? "",
+      created_at: new Date().toISOString(),
+    };
+    mockSavedSearches = [entry, ...mockSavedSearches.filter((s) => s.query_string !== entry.query_string)];
+    return HttpResponse.json(entry, { status: 201 });
+  }),
+
+  http.delete("*/v1/saved-searches/:id", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    mockSavedSearches = mockSavedSearches.filter((s) => s.id !== id);
+    return HttpResponse.json({ deleted: true });
   }),
 ];
