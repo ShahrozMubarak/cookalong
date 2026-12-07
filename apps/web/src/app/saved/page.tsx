@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { SavedClient } from "@/features/library/SavedClient";
 
 export const metadata: Metadata = {
-  title: "Saved Recipes · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  title: `Saved Recipes · ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Saved Recipes" route="/saved" access="authed" />;
+export default function SavedPage() {
+  return (
+    <AuthGuard>
+      <SavedClient />
+    </AuthGuard>
+  );
 }

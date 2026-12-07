@@ -46,7 +46,7 @@ let mockSessions: MockSessionItem[] = [
     current: false,
   },
 ];
-const savedRecipeIds = new Set<string>();
+const savedRecipeIds = new Set<string>([MOCK_RECIPES[1]!.id, MOCK_RECIPES[3]!.id]);
 const likedRecipeIds = new Set<string>();
 const followedUserIds = new Set<string>();
 let mockAvoidAllergens: string[] = ["peanut"];
@@ -242,34 +242,96 @@ let mockSavedSearches: Array<{
   created_at: string;
 }> = [];
 let mockPantryStaples: string[] = ["salt", "water", "oil", "sugar", "pepper"];
+let mockExtendedPrefs = {
+  units: "metric" as "metric" | "us" | "desi",
+  diets: [] as string[],
+  spice_level: "medium" as "mild" | "medium" | "hot",
+  default_playback_speed: 1,
+  auto_advance: true,
+  voice_control_default: false,
+};
+let mockProfileMeta = {
+  bio: "Cooking along by voice every evening.",
+  country: "PK",
+  avatar_media_id: null as string | null,
+};
+let mockExportJob: {
+  export_id: string;
+  status: "queued" | "ready";
+  polls: number;
+  download_url: string;
+} | null = null;
 
-let mockCookbooks: MockCookbookRecord[] = createInitialCookbooks();
-let mockShoppingLists: Array<{
+interface MockShoppingListItem {
+  id: string;
+  list_id: string;
+  canonical_id: string | null;
+  name: string;
+  category?: string;
+  quantity: number | null;
+  unit_code: string | null;
+  checked: boolean;
+  source_recipe_id: string | null;
+}
+
+interface MockShoppingList {
   id: string;
   user_id: string;
   title: string;
-  items: Array<{
-    id: string;
-    list_id: string;
-    canonical_id: string | null;
-    name: string;
-    quantity: number | null;
-    unit_code: string | null;
-    checked: boolean;
-    source_recipe_id: string | null;
-  }>;
+  items: MockShoppingListItem[];
   created_at: string;
   updated_at: string;
-}> = [
-  {
-    id: "60000000-0000-4000-8000-000000000001",
-    user_id: MOCK_USERS.viewer.id,
-    title: "Weekly Groceries",
-    items: [],
-    created_at: "2026-12-05T10:00:00.000Z",
-    updated_at: "2026-12-06T10:00:00.000Z",
-  },
-];
+}
+
+function createInitialShoppingLists(): MockShoppingList[] {
+  return [
+    {
+      id: "60000000-0000-4000-8000-000000000001",
+      user_id: MOCK_USERS.viewer.id,
+      title: "Weekly Groceries",
+      items: [
+        {
+          id: "61000000-0000-4000-8000-000000000001",
+          list_id: "60000000-0000-4000-8000-000000000001",
+          canonical_id: null,
+          name: "Tomato",
+          category: "Produce",
+          quantity: 2,
+          unit_code: "whole",
+          checked: false,
+          source_recipe_id: MOCK_RECIPES[0]!.id,
+        },
+        {
+          id: "61000000-0000-4000-8000-000000000002",
+          list_id: "60000000-0000-4000-8000-000000000001",
+          canonical_id: null,
+          name: "tomato",
+          category: "Produce",
+          quantity: 3,
+          unit_code: "whole",
+          checked: false,
+          source_recipe_id: MOCK_RECIPES[2]?.id ?? MOCK_RECIPES[0]!.id,
+        },
+        {
+          id: "61000000-0000-4000-8000-000000000003",
+          list_id: "60000000-0000-4000-8000-000000000001",
+          canonical_id: null,
+          name: "Chicken",
+          category: "Protein",
+          quantity: 500,
+          unit_code: "g",
+          checked: true,
+          source_recipe_id: MOCK_RECIPES[0]!.id,
+        },
+      ],
+      created_at: "2026-12-05T10:00:00.000Z",
+      updated_at: "2026-12-06T10:00:00.000Z",
+    },
+  ];
+}
+
+let mockCookbooks: MockCookbookRecord[] = createInitialCookbooks();
+let mockShoppingLists: MockShoppingList[] = createInitialShoppingLists();
 
 export function setMockAvoidAllergens(allergens: string[]) {
   mockAvoidAllergens = allergens;
@@ -302,9 +364,25 @@ export function resetMockState() {
   setMockCurrentUser(null);
   failedAttemptsByEmail.clear();
   savedRecipeIds.clear();
+  savedRecipeIds.add(MOCK_RECIPES[1]!.id);
+  savedRecipeIds.add(MOCK_RECIPES[3]!.id);
   likedRecipeIds.clear();
   followedUserIds.clear();
   mockAvoidAllergens = ["peanut"];
+  mockExtendedPrefs = {
+    units: "metric",
+    diets: [],
+    spice_level: "medium",
+    default_playback_speed: 1,
+    auto_advance: true,
+    voice_control_default: false,
+  };
+  mockProfileMeta = {
+    bio: "Cooking along by voice every evening.",
+    country: "PK",
+    avatar_media_id: null,
+  };
+  mockExportJob = null;
   mockForceMutationError = false;
   mockOpenCookingSessions = [];
   mockCustomComments = [];
@@ -332,16 +410,7 @@ export function resetMockState() {
   mockCookbooks = createInitialCookbooks();
   mockSavedSearches = [];
   mockPantryStaples = ["salt", "water", "oil", "sugar", "pepper"];
-  mockShoppingLists = [
-    {
-      id: "60000000-0000-4000-8000-000000000001",
-      user_id: MOCK_USERS.viewer.id,
-      title: "Weekly Groceries",
-      items: [],
-      created_at: "2026-12-05T10:00:00.000Z",
-      updated_at: "2026-12-06T10:00:00.000Z",
-    },
-  ];
+  mockShoppingLists = createInitialShoppingLists();
   mockSessions = [
     {
       id: "30000000-0000-4000-8000-000000000001",
@@ -525,13 +594,19 @@ export const handlers = [
     }
     return HttpResponse.json({
       ...user,
+      bio: mockProfileMeta.bio,
+      country: mockProfileMeta.country,
+      avatar_media_id: mockProfileMeta.avatar_media_id,
       prefs: {
-        units: "metric",
-        diets: [],
+        units: mockExtendedPrefs.units,
+        diets: mockExtendedPrefs.diets,
         avoid_allergens: mockAvoidAllergens,
-        spice_level: "medium",
+        spice_level: mockExtendedPrefs.spice_level,
         language: "en",
         pantry_staples: mockPantryStaples,
+        default_playback_speed: mockExtendedPrefs.default_playback_speed,
+        auto_advance: mockExtendedPrefs.auto_advance,
+        voice_control_default: mockExtendedPrefs.voice_control_default,
       },
     });
   }),
@@ -554,6 +629,9 @@ export const handlers = [
         spice_level?: "mild" | "medium" | "hot";
         language?: string;
         pantry_staples?: string[];
+        default_playback_speed?: number;
+        auto_advance?: boolean;
+        voice_control_default?: boolean;
       };
     };
     if (body.handle && body.handle !== user.handle) {
@@ -562,19 +640,32 @@ export const handlers = [
     if (body.display_name) {
       user.display_name = body.display_name;
     }
+    if (body.bio !== undefined) mockProfileMeta.bio = body.bio;
+    if (body.country !== undefined) mockProfileMeta.country = body.country ?? "";
+    if (body.avatar_media_id !== undefined) mockProfileMeta.avatar_media_id = body.avatar_media_id;
     if (body.prefs?.avoid_allergens) {
       mockAvoidAllergens = [...body.prefs.avoid_allergens];
     }
     if (body.prefs?.pantry_staples) {
       mockPantryStaples = [...body.prefs.pantry_staples];
     }
+    if (body.prefs?.units) mockExtendedPrefs.units = body.prefs.units;
+    if (body.prefs?.diets) mockExtendedPrefs.diets = [...body.prefs.diets];
+    if (body.prefs?.spice_level) mockExtendedPrefs.spice_level = body.prefs.spice_level;
+    if (body.prefs?.default_playback_speed !== undefined) {
+      mockExtendedPrefs.default_playback_speed = body.prefs.default_playback_speed;
+    }
+    if (body.prefs?.auto_advance !== undefined) mockExtendedPrefs.auto_advance = body.prefs.auto_advance;
+    if (body.prefs?.voice_control_default !== undefined) {
+      mockExtendedPrefs.voice_control_default = body.prefs.voice_control_default;
+    }
     return HttpResponse.json({
       id: user.id,
       handle: user.handle,
       display_name: user.display_name,
-      bio: body.bio ?? "Cooking along by voice every evening.",
-      avatar_media_id: body.avatar_media_id ?? null,
-      country: body.country ?? "PK",
+      bio: mockProfileMeta.bio,
+      avatar_media_id: mockProfileMeta.avatar_media_id,
+      country: mockProfileMeta.country,
       role: user.role,
       followers_count: user.role === "creator" ? 1240 : 18,
       following_count: 24,
@@ -583,14 +674,113 @@ export const handlers = [
           ? { channel_name: `${user.display_name} Kitchen`, verified: true }
           : null,
       prefs: {
-        units: body.prefs?.units ?? "metric",
-        diets: body.prefs?.diets ?? [],
+        units: mockExtendedPrefs.units,
+        diets: mockExtendedPrefs.diets,
         avoid_allergens: mockAvoidAllergens,
-        spice_level: body.prefs?.spice_level ?? "medium",
+        spice_level: mockExtendedPrefs.spice_level,
         language: body.prefs?.language ?? "en",
         pantry_staples: mockPantryStaples,
+        default_playback_speed: mockExtendedPrefs.default_playback_speed,
+        auto_advance: mockExtendedPrefs.auto_advance,
+        voice_control_default: mockExtendedPrefs.voice_control_default,
       },
     });
+  }),
+
+  http.delete("*/v1/me", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      confirm?: string;
+      recipes_action?: "anonymize" | "remove";
+    };
+    if (body.confirm !== "DELETE") {
+      return problemJson(400, "INVALID_INPUT", "Confirmation required", "Type DELETE to confirm.");
+    }
+    setMockCurrentUser(null);
+    return HttpResponse.json({
+      ok: true,
+      status: "deleted",
+      recipes_action: body.recipes_action ?? "anonymize",
+      scheduled_purge_at: "2027-01-07T00:00:00.000Z",
+    });
+  }),
+
+  http.get("*/v1/users/handle-available", ({ request }) => {
+    const handle = (new URL(request.url).searchParams.get("handle") ?? "").trim().toLowerCase();
+    const user = getAuthenticatedUser(request);
+    if (!handle || handle.length < 3) {
+      return HttpResponse.json({ available: false });
+    }
+    const taken = Array.from(mockUsersByEmail.values()).some(
+      (u) => u.handle.toLowerCase() === handle && u.id !== user?.id,
+    );
+    return HttpResponse.json({ available: !taken });
+  }),
+
+  http.post("*/v1/me/export", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    mockExportJob = {
+      export_id: "99000000-0000-4000-8000-000000000001",
+      status: "queued",
+      polls: 0,
+      download_url: "/api/mock-export-cookalong.json",
+    };
+    return HttpResponse.json({
+      export_id: mockExportJob.export_id,
+      kind: "user_data_zip",
+      status: "queued",
+    }, { status: 202 });
+  }),
+
+  http.get("*/v1/me/export", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    if (!mockExportJob) {
+      return HttpResponse.json({
+        export_id: "99000000-0000-4000-8000-000000000001",
+        kind: "user_data_zip",
+        status: "ready",
+        bytes: 42800,
+        files: ["profile.json", "cookbooks.json", "sessions.json"],
+        download_url: "/api/mock-export-cookalong.json",
+        signed_url: "/api/mock-export-cookalong.json",
+        created_at: new Date().toISOString(),
+      });
+    }
+    mockExportJob.polls += 1;
+    if (mockExportJob.polls >= 1) {
+      mockExportJob.status = "ready";
+    }
+    return HttpResponse.json({
+      export_id: mockExportJob.export_id,
+      kind: "user_data_zip",
+      status: mockExportJob.status,
+      bytes: 42800,
+      files: ["profile.json", "cookbooks.json", "sessions.json"],
+      download_url: mockExportJob.download_url,
+      signed_url: mockExportJob.download_url,
+      created_at: new Date().toISOString(),
+    });
+  }),
+
+  http.get("*/v1/me/saved", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const data = MOCK_RECIPES.filter((r) => savedRecipeIds.has(r.id)).map((r, idx) => ({
+      recipe: toRecipeSummary(r),
+      saved_at: new Date(Date.now() - idx * 60_000).toISOString(),
+    }));
+    return HttpResponse.json({ data, next_cursor: null });
   }),
 
   http.get("*/v1/me/sessions", ({ request }) => {
@@ -1613,6 +1803,37 @@ export const handlers = [
     return HttpResponse.json({ data: mockShoppingLists });
   }),
 
+  http.post("*/v1/shopping-lists", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { title?: string };
+    const created: MockShoppingList = {
+      id: `60000000-0000-4000-8000-${String(mockShoppingLists.length + 1).padStart(12, "0")}`,
+      user_id: user.id,
+      title: body.title?.trim() || "Shopping list",
+      items: [],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    mockShoppingLists.push(created);
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.get("*/v1/shopping-lists/:id", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const list = mockShoppingLists.find((l) => l.id === id);
+    if (!list) {
+      return problemJson(404, "NOT_FOUND", "List not found", "Shopping list not found.");
+    }
+    return HttpResponse.json(list);
+  }),
+
   http.post("*/v1/shopping-lists/:id/add-recipe", async ({ params, request }) => {
     const user = getAuthenticatedUser(request);
     if (!user) {
@@ -1620,6 +1841,22 @@ export const handlers = [
     }
     const id = String(params.id ?? "");
     const list = mockShoppingLists.find((l) => l.id === id) ?? mockShoppingLists[0]!;
+    const body = (await request.json().catch(() => ({}))) as { recipe_id?: string };
+    const recipe = MOCK_RECIPES.find((r) => r.id === body.recipe_id) ?? MOCK_RECIPES[0]!;
+    for (const ing of recipe.ingredients) {
+      list.items.push({
+        id: `61000000-0000-4000-8000-${String(list.items.length + 1).padStart(12, "0")}`,
+        list_id: list.id,
+        canonical_id: null,
+        name: ing.raw_text,
+        category: "Pantry",
+        quantity: ing.quantity ?? 1,
+        unit_code: ing.unit_code ?? null,
+        checked: false,
+        source_recipe_id: recipe.id,
+      });
+    }
+    list.updated_at = new Date().toISOString();
     return HttpResponse.json(list);
   }),
 
@@ -1631,19 +1868,80 @@ export const handlers = [
     const id = String(params.id ?? "");
     const list = mockShoppingLists.find((l) => l.id === id) ?? mockShoppingLists[0]!;
     const body = (await request.json().catch(() => ({}))) as {
-      items?: Array<{ name: string; quantity?: number | null; unit_code?: string | null; source_recipe_id?: string | null }>;
+      items?: Array<{ name: string; quantity?: number | null; unit_code?: string | null; category?: string; source_recipe_id?: string | null }>;
     };
     const added = (body.items ?? []).map((item, idx) => ({
       id: `61000000-0000-4000-8000-${String(list.items.length + idx + 1).padStart(12, "0")}`,
       list_id: list.id,
       canonical_id: null,
       name: item.name,
+      category: item.category ?? "General",
       quantity: item.quantity ?? 1,
       unit_code: item.unit_code ?? null,
       checked: false,
       source_recipe_id: item.source_recipe_id ?? null,
     }));
     list.items.push(...added);
+    list.updated_at = new Date().toISOString();
+    return HttpResponse.json(list);
+  }),
+
+  http.patch("*/v1/shopping-lists/:id/items/:itemId", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const itemId = String(params.itemId ?? "");
+    const list = mockShoppingLists.find((l) => l.id === id);
+    if (!list) {
+      return problemJson(404, "NOT_FOUND", "List not found", "Shopping list not found.");
+    }
+    const body = (await request.json().catch(() => ({}))) as Partial<MockShoppingListItem>;
+    list.items = list.items.map((it) => (it.id === itemId ? { ...it, ...body } : it));
+    list.updated_at = new Date().toISOString();
+    return HttpResponse.json(list);
+  }),
+
+  http.post("*/v1/shopping-lists/:id/merge", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const list = mockShoppingLists.find((l) => l.id === id);
+    if (!list) {
+      return problemJson(404, "NOT_FOUND", "List not found", "Shopping list not found.");
+    }
+    const grouped = new Map<string, MockShoppingListItem>();
+    const mergedLog: string[] = [];
+    for (const item of list.items) {
+      const key = `${item.name.trim().toLowerCase()}::${(item.unit_code ?? "").toLowerCase()}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        const sumQty = (existing.quantity ?? 0) + (item.quantity ?? 0);
+        existing.quantity = sumQty > 0 ? sumQty : existing.quantity;
+        mergedLog.push(`${existing.name} -> ${existing.quantity ?? ""} ${existing.unit_code ?? ""}`.trim());
+      } else {
+        grouped.set(key, { ...item });
+      }
+    }
+    list.items = Array.from(grouped.values());
+    list.updated_at = new Date().toISOString();
+    return HttpResponse.json({ list, merged_count: mergedLog.length, merged_items: mergedLog });
+  }),
+
+  http.post("*/v1/shopping-lists/:id/clear-checked", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const list = mockShoppingLists.find((l) => l.id === id);
+    if (!list) {
+      return problemJson(404, "NOT_FOUND", "List not found", "Shopping list not found.");
+    }
+    list.items = list.items.filter((i) => !i.checked);
     list.updated_at = new Date().toISOString();
     return HttpResponse.json(list);
   }),
@@ -1855,24 +2153,72 @@ export const handlers = [
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
-    const data = mockOpenCookingSessions.map((s) => ({
-      id: s.session_id,
-      user_id: user.id,
-      recipe_id: s.recipe_id,
-      version_id: "80000000-0000-4000-8000-000000000001",
-      version_no: 1,
-      status: "open" as const,
-      servings: s.servings,
-      current_step: s.current_step,
-      device_id: "web-browser",
-      state: { timers: [], checked_ingredients: [], notes: "" },
-      recipe_snapshot: null,
-      started_at: new Date().toISOString(),
-      completed_at: null,
-      abandoned_at: null,
-      updated_at: new Date().toISOString(),
-    }));
-    return HttpResponse.json({ data, next_cursor: null });
+    const includeHistory = new URL(request.url).searchParams.get("include_history") === "1";
+    const openRows = mockOpenCookingSessions.map((s) => {
+      const r = MOCK_RECIPES.find((rec) => rec.id === s.recipe_id) ?? MOCK_RECIPES[0]!;
+      return {
+        id: s.session_id,
+        user_id: user.id,
+        recipe_id: s.recipe_id,
+        version_id: "80000000-0000-4000-8000-000000000001",
+        version_no: 1,
+        status: "open" as const,
+        servings: s.servings,
+        current_step: s.current_step,
+        device_id: "web-browser",
+        state: { timers: [], checked_ingredients: [], notes: "" },
+        recipe_snapshot: includeHistory ? toRecipeSummary(r) : null,
+        started_at: new Date().toISOString(),
+        completed_at: null,
+        abandoned_at: null,
+        updated_at: new Date().toISOString(),
+      };
+    });
+
+    if (!includeHistory) {
+      return HttpResponse.json({ data: openRows, next_cursor: null });
+    }
+
+    const rCompleted = MOCK_RECIPES[0]!;
+    const rAbandoned = MOCK_RECIPES[1]!;
+    const historyRows = [
+      ...openRows,
+      {
+        id: "40000000-0000-4000-8000-000000000901",
+        user_id: user.id,
+        recipe_id: rCompleted.id,
+        version_id: rCompleted.current_version_id,
+        version_no: rCompleted.version_no ?? 1,
+        status: "completed" as const,
+        servings: 4,
+        current_step: rCompleted.steps.length,
+        device_id: "web-browser",
+        state: { timers: [], checked_ingredients: [], notes: "" },
+        recipe_snapshot: toRecipeSummary(rCompleted),
+        started_at: "2026-12-06T16:00:00.000Z",
+        completed_at: "2026-12-06T16:35:00.000Z",
+        abandoned_at: null,
+        updated_at: "2026-12-06T16:35:00.000Z",
+      },
+      {
+        id: "40000000-0000-4000-8000-000000000902",
+        user_id: user.id,
+        recipe_id: rAbandoned.id,
+        version_id: rAbandoned.current_version_id,
+        version_no: rAbandoned.version_no ?? 1,
+        status: "abandoned" as const,
+        servings: 2,
+        current_step: 1,
+        device_id: "web-browser",
+        state: { timers: [], checked_ingredients: [], notes: "" },
+        recipe_snapshot: toRecipeSummary(rAbandoned),
+        started_at: "2026-12-05T11:00:00.000Z",
+        completed_at: null,
+        abandoned_at: "2026-12-05T11:05:00.000Z",
+        updated_at: "2026-12-05T11:05:00.000Z",
+      },
+    ];
+    return HttpResponse.json({ data: historyRows, next_cursor: null });
   }),
 
   http.post("*/v1/cooking-sessions", async ({ request }) => {

@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { SettingsPrivacyClient } from "@/features/library/SettingsPrivacyClient";
 
 export const metadata: Metadata = {
-  title: "Privacy & Data Export · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  title: `Privacy Settings · ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Privacy & Data Export" route="/settings/privacy" access="authed" />;
+export default function SettingsPrivacyPage() {
+  return (
+    <AuthGuard>
+      <SettingsPrivacyClient />
+    </AuthGuard>
+  );
 }

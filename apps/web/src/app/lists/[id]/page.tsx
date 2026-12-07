@@ -1,12 +1,22 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { ShoppingListDetailClient } from "@/features/library/ShoppingListDetailClient";
 
 export const metadata: Metadata = {
-  title: "Shopping List Detail · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  title: `Shopping List · ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Shopping List Detail" route="/lists/[id]" access="authed" />;
+export default async function ListDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  return (
+    <AuthGuard>
+      <ShoppingListDetailClient id={id} />
+    </AuthGuard>
+  );
 }

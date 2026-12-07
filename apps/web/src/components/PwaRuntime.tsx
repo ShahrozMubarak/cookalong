@@ -6,6 +6,7 @@ import { offlineManager } from "@/lib/offline";
 import { useCookingStore } from "@/stores/cookingStore";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { useRecorderStore } from "@/stores/recorderStore";
+import { useUiStore } from "@/stores/uiStore";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -50,6 +51,15 @@ export function applyWaitingServiceWorkerUpdate(): boolean {
 }
 
 export function PwaRuntime({ apiMode }: { apiMode: "mock" | "live" }) {
+  const textSize = useUiStore((s) => s.textSize);
+  const reducedMotionOverride = useUiStore((s) => s.reducedMotionOverride);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.dataset.textSize = textSize;
+    document.documentElement.dataset.reducedMotion = String(Boolean(reducedMotionOverride));
+  }, [textSize, reducedMotionOverride]);
+
   useEffect(() => {
     const stopAnalytics = analyticsClient.start();
     const store = useOfflineStore.getState();
