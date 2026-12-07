@@ -303,6 +303,7 @@ export function RecipeBuilderClient({
   });
 
   const updateDraft = useCallback((updater: (cur: BuilderRecipe) => BuilderRecipe) => {
+    mutationSeqRef.current += 1;
     setDraft((cur) => {
       if (!cur) return cur;
       return updater(cur);
@@ -477,6 +478,7 @@ export function RecipeBuilderClient({
                     label="Cuisine"
                     value={cuisineInput}
                     onChange={(e) => {
+                      mutationSeqRef.current += 1;
                       setCuisineInput(e.target.value);
                       setDirty(true);
                     }}
@@ -485,6 +487,7 @@ export function RecipeBuilderClient({
                     label="Tags (comma separated)"
                     value={tagsInput}
                     onChange={(e) => {
+                      mutationSeqRef.current += 1;
                       setTagsInput(e.target.value);
                       setDirty(true);
                     }}

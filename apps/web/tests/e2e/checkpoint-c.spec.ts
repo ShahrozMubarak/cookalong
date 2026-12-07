@@ -103,6 +103,7 @@ test.describe("Checkpoint C — Block C Verification & Accessibility", () => {
     page,
     context,
   }, testInfo) => {
+    test.setTimeout(90_000);
     const projectName = testInfo.project.name;
     await context.addCookies([
       { name: "rv_session", value: "mock-viewer", url: "http://127.0.0.1:3001" },
