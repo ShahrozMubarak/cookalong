@@ -86,6 +86,13 @@ export interface BuilderRecipe {
   allergen_warnings: string[];
   version_no: number | null;
   has_unpublished_changes: boolean;
+  vault_id?: string | null;
+  heirloom?: {
+    cook_name?: string;
+    relation?: string;
+    story?: string;
+    handwritten_photo_media_id?: string | null;
+  } | null;
   ingredients: BuilderIngredient[];
   steps: BuilderStep[];
   updated_at?: string;

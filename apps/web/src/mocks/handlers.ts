@@ -846,6 +846,169 @@ function createInitialDawatPlans(): MockDawatPlanRecord[] {
 
 let mockDawatPlans: MockDawatPlanRecord[] = createInitialDawatPlans();
 
+type MockVaultRole = "owner" | "contributor" | "viewer";
+
+interface MockVaultRecord {
+  id: string;
+  owner_id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+  members: Array<{
+    user_id: string;
+    role: MockVaultRole;
+    handle: string | null;
+    display_name: string | null;
+    joined_at: string;
+  }>;
+  pending_invites: Array<{
+    id: string;
+    email: string;
+    role: MockVaultRole;
+    expires_at: string;
+  }>;
+  recipe_ids: string[];
+}
+
+interface MockVaultInviteRecord {
+  token: string;
+  vault_id: string;
+  vault_name: string;
+  inviter_name: string;
+  role: MockVaultRole;
+  expires_at: string;
+}
+
+interface MockExportRecord {
+  export_id: string;
+  kind: "vault_book_pdf" | "user_data_zip";
+  status: "queued" | "processing" | "ready" | "failed";
+  bytes: number;
+  download_url: string;
+  signed_url: string;
+  meta: Record<string, unknown>;
+  created_at: string;
+  poll_count: number;
+  vault_name: string;
+}
+
+function createInitialVaults(): MockVaultRecord[] {
+  const familySeedRecipe = MOCK_RECIPES.find((r) => r.visibility === "family") ?? MOCK_RECIPES[0]!;
+  return [
+    {
+      id: "v0000000-0000-4000-8000-000000000001",
+      owner_id: MOCK_USERS.creator.id,
+      name: "Nani's Kitchen Archive",
+      created_at: "2026-12-01T10:00:00.000Z",
+      updated_at: "2026-12-06T12:00:00.000Z",
+      members: [
+        {
+          user_id: MOCK_USERS.creator.id,
+          role: "owner",
+          handle: MOCK_USERS.creator.handle,
+          display_name: MOCK_USERS.creator.display_name,
+          joined_at: "2026-12-01T10:00:00.000Z",
+        },
+        {
+          user_id: MOCK_USERS.viewer.id,
+          role: "contributor",
+          handle: MOCK_USERS.viewer.handle,
+          display_name: MOCK_USERS.viewer.display_name,
+          joined_at: "2026-12-02T11:00:00.000Z",
+        },
+        {
+          user_id: MOCK_USERS.admin.id,
+          role: "owner",
+          handle: MOCK_USERS.admin.handle,
+          display_name: MOCK_USERS.admin.display_name,
+          joined_at: "2026-12-02T11:00:00.000Z",
+        },
+      ],
+      pending_invites: [
+        {
+          id: "vi000000-0000-4000-8000-000000000001",
+          email: "khala@cookalong.test",
+          role: "viewer",
+          expires_at: "2027-01-15T00:00:00.000Z",
+        },
+      ],
+      recipe_ids: [familySeedRecipe.id],
+    },
+    {
+      id: "v0000000-0000-4000-8000-000000000002",
+      owner_id: MOCK_USERS.creator.id,
+      name: "Khan Family Classics",
+      created_at: "2026-12-03T10:00:00.000Z",
+      updated_at: "2026-12-06T12:00:00.000Z",
+      members: [
+        {
+          user_id: MOCK_USERS.creator.id,
+          role: "owner",
+          handle: MOCK_USERS.creator.handle,
+          display_name: MOCK_USERS.creator.display_name,
+          joined_at: "2026-12-03T10:00:00.000Z",
+        },
+      ],
+      pending_invites: [],
+      recipe_ids: [],
+    },
+    {
+      // Private non-member vault used to verify strict 404 (never reveal existence)
+      id: "v0000000-0000-4000-8000-000000000099",
+      owner_id: "99999999-0000-4000-8000-000000000099",
+      name: "Secret Third-Party Vault",
+      created_at: "2026-12-04T10:00:00.000Z",
+      updated_at: "2026-12-04T10:00:00.000Z",
+      members: [
+        {
+          user_id: "99999999-0000-4000-8000-000000000099",
+          role: "owner",
+          handle: "secretowner",
+          display_name: "Secret Owner",
+          joined_at: "2026-12-04T10:00:00.000Z",
+        },
+      ],
+      pending_invites: [],
+      recipe_ids: [],
+    },
+  ];
+}
+
+function createInitialVaultInvites(): Map<string, MockVaultInviteRecord> {
+  return new Map([
+    [
+      "demo-family-invite",
+      {
+        token: "demo-family-invite",
+        vault_id: "v0000000-0000-4000-8000-000000000002",
+        vault_name: "Khan Family Classics",
+        inviter_name: MOCK_USERS.creator.display_name,
+        role: "contributor",
+        expires_at: "2027-02-01T00:00:00.000Z",
+      },
+    ],
+  ]);
+}
+
+let mockVaults: MockVaultRecord[] = createInitialVaults();
+let mockVaultInvites: Map<string, MockVaultInviteRecord> = createInitialVaultInvites();
+let mockVaultExports: Map<string, MockExportRecord> = new Map();
+
+function getVaultMemberRole(vault: MockVaultRecord, userId: string): MockVaultRole | null {
+  return vault.members.find((m) => m.user_id === userId)?.role ?? null;
+}
+
+function toVaultSummary(vault: MockVaultRecord, role: MockVaultRole) {
+  return {
+    id: vault.id,
+    owner_id: vault.owner_id,
+    name: vault.name,
+    member_role: role,
+    created_at: vault.created_at,
+    updated_at: vault.updated_at,
+  };
+}
+
 export function setMockAvoidAllergens(allergens: string[]) {
   mockAvoidAllergens = allergens;
 }
@@ -948,6 +1111,9 @@ export function resetMockState() {
   mockPantryStaples = ["salt", "water", "oil", "sugar", "pepper"];
   mockShoppingLists = createInitialShoppingLists();
   mockDawatPlans = createInitialDawatPlans();
+  mockVaults = createInitialVaults();
+  mockVaultInvites = createInitialVaultInvites();
+  mockVaultExports = new Map();
   mockSessions = [
     {
       id: "30000000-0000-4000-8000-000000000001",
@@ -1365,7 +1531,18 @@ export const handlers = [
     const user = getAuthenticatedUser(request);
     const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
     const isOwner = Boolean(user && found && (user.id === found.creator.id || user.role === "admin"));
-    if (!found || found.status === "removed" || (!isOwner && (found.visibility === "private" || found.status !== "published"))) {
+    const isFamilyMember = Boolean(
+      user &&
+        found &&
+        found.visibility === "family" &&
+        found.vault_id &&
+        mockVaults.some((v) => v.id === found.vault_id && getVaultMemberRole(v, user.id) !== null),
+    );
+    if (
+      !found ||
+      found.status === "removed" ||
+      (!isOwner && !isFamilyMember && (found.visibility === "private" || found.visibility === "family" || found.status !== "published"))
+    ) {
       return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
     }
     return HttpResponse.json(found);
@@ -1554,14 +1731,28 @@ export const handlers = [
 
   http.post("*/v1/recipes", async ({ request }) => {
     const user = getAuthenticatedUser(request);
-    if (!user || (user.role !== "creator" && user.role !== "admin")) {
-      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
-    }
     const body = (await request.json().catch(() => ({}))) as {
       title?: string;
       summary?: string;
       visibility?: MockRecipeDetail["visibility"];
+      source?: MockRecipeDetail["source"];
+      vault_id?: string | null;
+      heirloom?: {
+        cook_name?: string;
+        relation?: string;
+        story?: string;
+        handwritten_photo_media_id?: string | null;
+      } | null;
     };
+    const targetVault = body.vault_id ? mockVaults.find((v) => v.id === body.vault_id) : undefined;
+    const vaultRole = user && targetVault ? getVaultMemberRole(targetVault, user.id) : null;
+    const canContributeToVault = vaultRole === "owner" || vaultRole === "contributor";
+    if (
+      !user ||
+      (user.role !== "creator" && user.role !== "admin" && !(body.visibility === "family" && canContributeToVault))
+    ) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
     const title = body.title?.trim() || "Untitled Voice Recipe";
     const id = `20000000-0000-4000-8000-${String(mockRecipesStore.length + 101).padStart(12, "0")}`;
     const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "recipe"}-${mockRecipesStore.length + 1}`;
@@ -1572,9 +1763,12 @@ export const handlers = [
       slug,
       title,
       summary: body.summary?.trim() || "",
-      status: "draft",
+      status: body.visibility === "family" ? "published" : "draft",
       visibility: body.visibility ?? "private",
-      published_at: null,
+      source: body.source ?? (body.visibility === "family" ? "family" : "original"),
+      vault_id: body.vault_id ?? null,
+      heirloom: body.heirloom ?? null,
+      published_at: body.visibility === "family" ? new Date().toISOString() : null,
       version_no: 1,
       has_unpublished_changes: false,
       creator: {
@@ -1603,6 +1797,10 @@ export const handlers = [
       updated_at: new Date().toISOString(),
     };
     mockRecipesStore.unshift(created);
+    if (targetVault && !targetVault.recipe_ids.includes(created.id)) {
+      targetVault.recipe_ids.unshift(created.id);
+      targetVault.updated_at = new Date().toISOString();
+    }
     return HttpResponse.json(created, { status: 201 });
   }),
 
@@ -1691,6 +1889,12 @@ export const handlers = [
     }
     if (typeof body.visibility === "string") {
       found.visibility = body.visibility as MockRecipeDetail["visibility"];
+    }
+    if (body.vault_id !== undefined) {
+      found.vault_id = (body.vault_id as string | null) ?? null;
+    }
+    if (body.heirloom !== undefined) {
+      found.heirloom = (body.heirloom as Record<string, unknown> | null) ?? null;
     }
     if (typeof body.difficulty === "string") {
       found.difficulty = body.difficulty as MockRecipeDetail["difficulty"];
@@ -5338,5 +5542,264 @@ export const handlers = [
       return problemJson(404, "NOT_FOUND", "Dawat plan not found", "This dawat plan could not be found.");
     }
     return HttpResponse.json(found);
+  }),
+
+  http.get("*/v1/vaults", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in to view your family vaults.");
+    }
+    const vaults = mockVaults
+      .map((v) => {
+        const role = getVaultMemberRole(v, user.id);
+        return role ? toVaultSummary(v, role) : null;
+      })
+      .filter((v): v is NonNullable<typeof v> => v !== null);
+    return HttpResponse.json({ vaults });
+  }),
+
+  http.post("*/v1/vaults", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in to create a family vault.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { name?: string };
+    const name = body.name?.trim();
+    if (!name) {
+      return problemJson(422, "VALIDATION_ERROR", "Vault name required", "Enter a name for the vault.");
+    }
+    const now = new Date().toISOString();
+    const record: MockVaultRecord = {
+      id: `v0000000-0000-4000-8000-${String(mockVaults.length + 10).padStart(12, "0")}`,
+      owner_id: user.id,
+      name,
+      created_at: now,
+      updated_at: now,
+      members: [
+        {
+          user_id: user.id,
+          role: "owner",
+          handle: user.handle,
+          display_name: user.display_name,
+          joined_at: now,
+        },
+      ],
+      pending_invites: [],
+      recipe_ids: [],
+    };
+    mockVaults = [record, ...mockVaults];
+    return HttpResponse.json(toVaultSummary(record, "owner"), { status: 201 });
+  }),
+
+  http.get("*/v1/vaults/:id", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in to view this vault.");
+    }
+    const id = String(params.id ?? "");
+    const vault = mockVaults.find((v) => v.id === id);
+    const role = vault ? getVaultMemberRole(vault, user.id) : null;
+    if (!vault || !role) {
+      // Never reveal existence of private vaults to non-members
+      return problemJson(404, "VAULT_NOT_FOUND", "Vault not found", "This family vault does not exist.");
+    }
+    const recipes = vault.recipe_ids
+      .map((rid) => mockRecipesStore.find((r) => r.id === rid))
+      .filter((r): r is MockRecipeDetail => Boolean(r))
+      .map((r) => ({
+        id: r.id,
+        slug: r.slug,
+        title: r.title,
+        status: r.status,
+        heirloom: r.heirloom ?? null,
+      }));
+    return HttpResponse.json({
+      ...toVaultSummary(vault, role),
+      members: vault.members,
+      pending_invites: vault.pending_invites,
+      recipes,
+    });
+  }),
+
+  http.patch("*/v1/vaults/:id", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in.");
+    }
+    const id = String(params.id ?? "");
+    const vault = mockVaults.find((v) => v.id === id);
+    const role = vault ? getVaultMemberRole(vault, user.id) : null;
+    if (!vault || !role) {
+      return problemJson(404, "VAULT_NOT_FOUND", "Vault not found", "This family vault does not exist.");
+    }
+    if (role !== "owner") {
+      return problemJson(403, "FORBIDDEN", "Owner required", "Only the vault owner can rename this vault.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { name?: string };
+    const name = body.name?.trim();
+    if (!name) {
+      return problemJson(422, "VALIDATION_ERROR", "Vault name required", "Vault name cannot be empty.");
+    }
+    vault.name = name;
+    vault.updated_at = new Date().toISOString();
+    return HttpResponse.json(toVaultSummary(vault, role));
+  }),
+
+  http.delete("*/v1/vaults/:id", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in.");
+    }
+    const id = String(params.id ?? "");
+    const vault = mockVaults.find((v) => v.id === id);
+    const role = vault ? getVaultMemberRole(vault, user.id) : null;
+    if (!vault || !role) {
+      return problemJson(404, "VAULT_NOT_FOUND", "Vault not found", "This family vault does not exist.");
+    }
+    if (role !== "owner") {
+      return problemJson(403, "FORBIDDEN", "Owner required", "Only the vault owner can delete this vault.");
+    }
+    mockVaults = mockVaults.filter((v) => v.id !== id);
+    return HttpResponse.json({ deleted: true as const, id });
+  }),
+
+  http.post("*/v1/vaults/:id/invite", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in.");
+    }
+    const id = String(params.id ?? "");
+    const vault = mockVaults.find((v) => v.id === id);
+    const memberRole = vault ? getVaultMemberRole(vault, user.id) : null;
+    if (!vault || !memberRole) {
+      return problemJson(404, "VAULT_NOT_FOUND", "Vault not found", "This family vault does not exist.");
+    }
+    if (memberRole !== "owner") {
+      return problemJson(403, "FORBIDDEN", "Owner required", "Only owners can invite family members.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      email?: string;
+      role?: "contributor" | "viewer";
+    };
+    const email = body.email?.trim().toLowerCase() ?? "";
+    if (!email || !email.includes("@")) {
+      return problemJson(422, "VALIDATION_ERROR", "Valid email required", "Enter a valid email address.");
+    }
+    const role: "contributor" | "viewer" = body.role === "viewer" ? "viewer" : "contributor";
+    const inviteId = `vi000000-0000-4000-8000-${String(vault.pending_invites.length + 10).padStart(12, "0")}`;
+    const expiresAt = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    vault.pending_invites.push({ id: inviteId, email, role, expires_at: expiresAt });
+    return HttpResponse.json(
+      { invite_id: inviteId, email, role, expires_at: expiresAt },
+      { status: 201 },
+    );
+  }),
+
+  http.get("*/v1/vault-invites/:token", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in.");
+    }
+    const token = String(params.token ?? "");
+    const invite = mockVaultInvites.get(token);
+    if (!invite) {
+      return problemJson(404, "INVITE_NOT_FOUND", "Invite not found", "This invitation has expired or is invalid.");
+    }
+    return HttpResponse.json(invite);
+  }),
+
+  http.post("*/v1/vault-invites/:token/accept", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in.");
+    }
+    const token = String(params.token ?? "");
+    const invite = mockVaultInvites.get(token);
+    if (!invite) {
+      return problemJson(404, "INVITE_NOT_FOUND", "Invite not found", "This invitation has expired or is invalid.");
+    }
+    const vault = mockVaults.find((v) => v.id === invite.vault_id);
+    if (!vault) {
+      return problemJson(404, "VAULT_NOT_FOUND", "Vault not found", "Vault no longer exists.");
+    }
+    if (!vault.members.some((m) => m.user_id === user.id)) {
+      vault.members.push({
+        user_id: user.id,
+        role: invite.role,
+        handle: user.handle,
+        display_name: user.display_name,
+        joined_at: new Date().toISOString(),
+      });
+    }
+    return HttpResponse.json({
+      vault_id: vault.id,
+      vault_name: vault.name,
+      role: invite.role,
+    });
+  }),
+
+  http.post("*/v1/vaults/:id/export-book", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in.");
+    }
+    const id = String(params.id ?? "");
+    const vault = mockVaults.find((v) => v.id === id);
+    const role = vault ? getVaultMemberRole(vault, user.id) : null;
+    if (!vault || !role) {
+      return problemJson(404, "VAULT_NOT_FOUND", "Vault not found", "This family vault does not exist.");
+    }
+    const exportId = `exp00000-0000-4000-8000-${String(mockVaultExports.size + 1).padStart(12, "0")}`;
+    const record: MockExportRecord = {
+      export_id: exportId,
+      kind: "vault_book_pdf",
+      status: "processing",
+      bytes: 24576,
+      download_url: `/api/v1/exports/${exportId}/download`,
+      signed_url: `/api/v1/exports/${exportId}/download`,
+      meta: { vault_id: vault.id, vault_name: vault.name },
+      created_at: new Date().toISOString(),
+      poll_count: 0,
+      vault_name: vault.name,
+    };
+    mockVaultExports.set(exportId, record);
+    return HttpResponse.json(record, { status: 201 });
+  }),
+
+  http.get("*/v1/exports/:id", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in.");
+    }
+    const id = String(params.id ?? "");
+    const record = mockVaultExports.get(id);
+    if (!record) {
+      return problemJson(404, "NOT_FOUND", "Export not found", "Export job not found.");
+    }
+    record.poll_count += 1;
+    if (record.poll_count >= 1) {
+      record.status = "ready";
+    }
+    return HttpResponse.json(record);
+  }),
+
+  http.get("*/v1/exports/:id/download", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in.");
+    }
+    const id = String(params.id ?? "");
+    const record = mockVaultExports.get(id);
+    if (!record) {
+      return problemJson(404, "NOT_FOUND", "Export not found", "Export file not found.");
+    }
+    const pdfContent = `%PDF-1.4\n% ${record.vault_name} Family Recipe Book\n`;
+    return new HttpResponse(pdfContent, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${record.vault_name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-book.pdf"`,
+      },
+    });
   }),
 ];

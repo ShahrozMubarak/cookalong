@@ -1,12 +1,22 @@
 import type { Metadata } from "next";
-import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { BRAND_NAME, copy } from "@cookalong/config";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { VaultDetailClient } from "@/features/vaults/VaultDetailClient";
 
 export const metadata: Metadata = {
-  title: "Family Vault Detail · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  title: `${copy.vaults.title} · ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Family Vault Detail" route="/vaults/[id]" access="authed" />;
+export default async function VaultDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  return (
+    <AuthGuard>
+      <VaultDetailClient vaultId={id} />
+    </AuthGuard>
+  );
 }

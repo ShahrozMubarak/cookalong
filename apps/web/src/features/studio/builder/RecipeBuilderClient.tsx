@@ -185,6 +185,8 @@ export function RecipeBuilderClient({
           .map((t) => t.trim())
           .filter(Boolean),
         may_contain_allergens: target.may_contain_allergens,
+        vault_id: target.vault_id ?? null,
+        heirloom: target.visibility === "family" ? (target.heirloom ?? null) : null,
         ingredients: target.ingredients.map((ing, idx) => ({
           ...ing,
           position: idx + 1,
@@ -547,6 +549,79 @@ export function RecipeBuilderClient({
                     <p className="text-xs text-[var(--ui-muted)]">{`Cover ID: ${draft.cover_media_id}`}</p>
                   ) : null}
                 </label>
+
+                {draft.visibility === "family" ? (
+                  <section className="border border-[var(--ui-border)] p-4 space-y-3" data-testid="heirloom-fields">
+                    <h2 className="font-semibold text-sm">{copy.vaults.heirloomTitle}</h2>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="block space-y-1 text-sm">
+                        <span className="font-medium">{copy.vaults.heirloomCookNameLabel}</span>
+                        <input
+                          type="text"
+                          value={draft.heirloom?.cook_name ?? ""}
+                          onChange={(e) =>
+                            updateDraft((c) => ({
+                              ...c,
+                              heirloom: { ...(c.heirloom ?? {}), cook_name: e.target.value },
+                            }))
+                          }
+                          className="ui-touch-target w-full border border-[var(--ui-border)] bg-[var(--ui-bg)] px-2"
+                        />
+                      </label>
+                      <label className="block space-y-1 text-sm">
+                        <span className="font-medium">{copy.vaults.heirloomRelationLabel}</span>
+                        <input
+                          type="text"
+                          value={draft.heirloom?.relation ?? ""}
+                          onChange={(e) =>
+                            updateDraft((c) => ({
+                              ...c,
+                              heirloom: { ...(c.heirloom ?? {}), relation: e.target.value },
+                            }))
+                          }
+                          className="ui-touch-target w-full border border-[var(--ui-border)] bg-[var(--ui-bg)] px-2"
+                        />
+                      </label>
+                    </div>
+                    <label className="block space-y-1 text-sm">
+                      <span className="font-medium">{copy.vaults.heirloomStoryLabel}</span>
+                      <textarea
+                        rows={3}
+                        value={draft.heirloom?.story ?? ""}
+                        onChange={(e) =>
+                          updateDraft((c) => ({
+                            ...c,
+                            heirloom: { ...(c.heirloom ?? {}), story: e.target.value },
+                          }))
+                        }
+                        className="w-full border border-[var(--ui-border)] bg-[var(--ui-bg)] p-2 text-sm"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-medium">{copy.vaults.heirloomPhotoLabel}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          updateDraft((c) => ({
+                            ...c,
+                            heirloom: {
+                              ...(c.heirloom ?? {}),
+                              handwritten_photo_media_id: `heirloom-${file.name}`,
+                            },
+                          }));
+                        }}
+                      />
+                      {draft.heirloom?.handwritten_photo_media_id ? (
+                        <p className="text-[var(--ui-muted)]">
+                          Attached: {draft.heirloom.handwritten_photo_media_id}
+                        </p>
+                      ) : null}
+                    </label>
+                  </section>
+                ) : null}
 
                 <section className="border border-[var(--ui-border)] p-4 space-y-3">
                   <h2 className="font-semibold">{copy.builder.allergensHeading}</h2>

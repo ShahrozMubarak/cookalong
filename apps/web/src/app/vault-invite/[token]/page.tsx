@@ -1,12 +1,22 @@
 import type { Metadata } from "next";
-import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { BRAND_NAME, copy } from "@cookalong/config";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { VaultInviteAcceptClient } from "@/features/vaults/VaultInviteAcceptClient";
 
 export const metadata: Metadata = {
-  title: "Vault Invitation · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  title: `${copy.vaults.inviteAcceptTitle} · ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Vault Invitation" route="/vault-invite/[token]" access="authed" />;
+export default async function VaultInvitePage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+  return (
+    <AuthGuard>
+      <VaultInviteAcceptClient token={token} />
+    </AuthGuard>
+  );
 }
