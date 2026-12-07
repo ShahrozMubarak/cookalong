@@ -99,6 +99,19 @@ interface MockCookedPostRecord {
   created_at: string;
 }
 let mockCustomCookedPosts: MockCookedPostRecord[] = [];
+const STEP_SAMPLE_WAV_SHA256 =
+  "6ed709be54017653c6b25f203b641da044248498d3a909113aa0fa10a99a4648";
+const STEP_SAMPLE_WAV_BYTES = 80044;
+let mockOfflineCorruptOnce = false;
+const mockLatestVersionOverrides = new Map<string, { versionNo: number; changelog: string }>();
+let mockOfflineDownloads: Array<{
+  id: string;
+  recipe_id: string;
+  version_id: string;
+  tier: "lite" | "standard";
+  device_id: string;
+  downloaded_at: string;
+}> = [];
 let mockCookbooks: Array<{
   id: string;
   owner_id: string;
@@ -167,6 +180,18 @@ export function setMockOpenCookingSessions(
   mockOpenCookingSessions = sessions;
 }
 
+export function setMockOfflineCorruptOnce(corrupt: boolean) {
+  mockOfflineCorruptOnce = corrupt;
+}
+
+export function setMockOfflineLatestVersion(
+  recipeId: string,
+  versionNo: number,
+  changelog = "Adjusted step timings and added fresh garnish notes.",
+) {
+  mockLatestVersionOverrides.set(recipeId, { versionNo, changelog });
+}
+
 export function resetMockState() {
   activeMockScenario = "normal";
   mockCurrentUser = null;
@@ -179,6 +204,9 @@ export function resetMockState() {
   mockOpenCookingSessions = [];
   mockCustomComments = [];
   mockCustomCookedPosts = [];
+  mockOfflineCorruptOnce = false;
+  mockLatestVersionOverrides.clear();
+  mockOfflineDownloads = [];
   mockCookbooks = [
     {
       id: "50000000-0000-4000-8000-000000000001",
@@ -1348,6 +1376,176 @@ export const handlers = [
       },
       { status: 201 },
     );
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/offline-pack", ({ params, request }) => {
+    const key = String(params.idOrSlug ?? "");
+    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    if (!found) {
+      return problemJson(404, "NOT_FOUND", "Recipe not found", "Could not build offline pack.");
+    }
+    const url = new URL(request.url);
+    const tier = url.searchParams.get("tier") === "lite" ? "lite" : "standard";
+    const versionOverride = mockLatestVersionOverrides.get(found.id);
+    const versionNo = versionOverride?.versionNo ?? found.version_no ?? 1;
+    const corrupt = url.searchParams.get("corrupt") === "1" || mockOfflineCorruptOnce;
+    if (mockOfflineCorruptOnce) {
+      mockOfflineCorruptOnce = false;
+    }
+
+    return HttpResponse.json({
+      recipe_id: found.id,
+      version_id: found.current_version_id ?? "80000000-0000-4000-8000-000000000001",
+      version_no: versionNo,
+      etag: `"offline-${found.id}-v${versionNo}-${tier}"`,
+      schema_version: 1,
+      tier,
+      total_bytes: tier === "lite" ? STEP_SAMPLE_WAV_BYTES : STEP_SAMPLE_WAV_BYTES * 2,
+      cache_hit: false,
+      data: {
+        recipe_id: found.id,
+        title: found.title,
+        ingredients: found.ingredients,
+        steps: found.steps,
+        cues: found.steps.flatMap((s) => s.cues ?? []),
+        timings: {
+          active_min: found.active_min,
+          total_min: found.total_min,
+        },
+        faq: [],
+        rescue_tips: [],
+        recipe_detail: found,
+      },
+      assets: [
+        {
+          id: "85000000-0000-4000-8000-000000000001",
+          role: "step_audio",
+          kind: "audio" as const,
+          url: "/fixtures/step-sample.wav",
+          bytes: STEP_SAMPLE_WAV_BYTES,
+          sha256: corrupt ? "0".repeat(64) : STEP_SAMPLE_WAV_SHA256,
+          mime: "audio/wav",
+        },
+      ],
+    });
+  }),
+
+  http.post("*/v1/offline/check", async ({ request }) => {
+    const items = (await request.json().catch(() => [])) as Array<{
+      recipe_id: string;
+      version_no: number;
+    }>;
+    const updates: Array<{
+      recipe_id: string;
+      downloaded_version_no: number;
+      latest_version_no: number;
+      latest_version_id: string;
+      changelog: string;
+      changelogs: Array<{ version_no: number; changelog: string; created_at: string }>;
+      updated_at: string;
+    }> = [];
+    const up_to_date: string[] = [];
+
+    for (const item of items) {
+      const found = MOCK_RECIPES.find((r) => r.id === item.recipe_id);
+      const override = mockLatestVersionOverrides.get(item.recipe_id);
+      const latestVersion = override?.versionNo ?? found?.version_no ?? 1;
+      if (latestVersion > item.version_no) {
+        const changelog = override?.changelog ?? "Updated step cues and timing hints.";
+        updates.push({
+          recipe_id: item.recipe_id,
+          downloaded_version_no: item.version_no,
+          latest_version_no: latestVersion,
+          latest_version_id: found?.current_version_id ?? "80000000-0000-4000-8000-000000000099",
+          changelog,
+          changelogs: [
+            {
+              version_no: latestVersion,
+              changelog,
+              created_at: new Date().toISOString(),
+            },
+          ],
+          updated_at: new Date().toISOString(),
+        });
+      } else {
+        up_to_date.push(item.recipe_id);
+      }
+    }
+    return HttpResponse.json({ updates, up_to_date });
+  }),
+
+  http.get("*/v1/offline/downloads", () =>
+    HttpResponse.json({ data: mockOfflineDownloads }),
+  ),
+
+  http.post("*/v1/offline/downloads", async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as {
+      recipe_id?: string;
+      version_id?: string;
+      tier?: "lite" | "standard";
+      device_id?: string;
+    };
+    const record = {
+      id: `86000000-0000-4000-8000-${Date.now().toString().slice(-12)}`,
+      recipe_id: body.recipe_id ?? MOCK_RECIPES[0]!.id,
+      version_id: body.version_id ?? "80000000-0000-4000-8000-000000000001",
+      tier: (body.tier === "lite" ? "lite" : "standard") as "lite" | "standard",
+      device_id: body.device_id ?? "web-browser",
+      downloaded_at: new Date().toISOString(),
+    };
+    mockOfflineDownloads = [
+      record,
+      ...mockOfflineDownloads.filter((d) => d.recipe_id !== record.recipe_id),
+    ];
+    return HttpResponse.json(
+      { ...record, total_downloads: mockOfflineDownloads.length },
+      { status: 201 },
+    );
+  }),
+
+  http.delete("*/v1/offline/downloads/:id", ({ params }) => {
+    const id = String(params.id ?? "");
+    mockOfflineDownloads = mockOfflineDownloads.filter((d) => d.id !== id && d.recipe_id !== id);
+    return HttpResponse.json({ deleted: true, id });
+  }),
+
+  http.post("*/v1/offline/events", async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as {
+      events?: Array<{
+        id: string;
+        session_id: string;
+        recipe_id: string;
+        type: string;
+        current_step?: number;
+        servings?: number;
+      }>;
+    };
+    const events = body.events ?? [];
+    const accepted: string[] = [];
+    const syncedSessions = new Set<string>();
+    for (const ev of events) {
+      accepted.push(ev.id);
+      syncedSessions.add(ev.session_id);
+      const existing = mockOpenCookingSessions.find((s) => s.session_id === ev.session_id);
+      if (existing) {
+        if (ev.current_step !== undefined) existing.current_step = ev.current_step;
+        if (ev.servings !== undefined) existing.servings = ev.servings;
+      } else {
+        mockOpenCookingSessions.push({
+          session_id: ev.session_id,
+          recipe_id: ev.recipe_id,
+          current_step: ev.current_step ?? 1,
+          servings: ev.servings ?? 4,
+        });
+      }
+    }
+    return HttpResponse.json({
+      accepted_count: accepted.length,
+      rejected_count: 0,
+      accepted,
+      rejected: [],
+      synced_session_ids: Array.from(syncedSessions),
+    });
   }),
 
   http.post("*/v1/recipes/:idOrSlug/ai/build", ({ request }) => {

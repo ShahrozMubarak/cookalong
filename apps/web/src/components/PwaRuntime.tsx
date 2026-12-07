@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { analyticsClient } from "@/lib/analytics";
+import { offlineManager } from "@/lib/offline";
 import { useCookingStore } from "@/stores/cookingStore";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { useRecorderStore } from "@/stores/recorderStore";
@@ -13,6 +14,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 let waitingRegistration: ServiceWorkerRegistration | null = null;
+let updateRequested = false;
 
 export function isIosDevice(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -35,6 +37,7 @@ export function applyWaitingServiceWorkerUpdate(): boolean {
   if (cookingActive || recordingActive) return false;
 
   if (waitingRegistration?.waiting) {
+    updateRequested = true;
     waitingRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
     return true;
   }
@@ -51,8 +54,18 @@ export function PwaRuntime({ apiMode }: { apiMode: "mock" | "live" }) {
     const stopAnalytics = analyticsClient.start();
     const store = useOfflineStore.getState();
     store.setOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+    void offlineManager.hydrateStore().then(() => {
+      if (typeof navigator === "undefined" || navigator.onLine) {
+        void offlineManager.checkForUpdates();
+        void offlineManager.flushOutbox();
+      }
+    });
 
-    const handleOnline = () => useOfflineStore.getState().setOnline(true);
+    const handleOnline = () => {
+      useOfflineStore.getState().setOnline(true);
+      void offlineManager.flushOutbox();
+      void offlineManager.checkForUpdates();
+    };
     const handleOffline = () => useOfflineStore.getState().setOnline(false);
 
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -98,7 +111,8 @@ export function PwaRuntime({ apiMode }: { apiMode: "mock" | "live" }) {
 
     let refreshing = false;
     const handleControllerChange = () => {
-      if (!hadController || refreshing) return;
+      if (!updateRequested || !hadController || refreshing) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
       const cookingActive = useCookingStore.getState().sessionId !== null;
       const recordingActive = useRecorderStore.getState().status === "recording";
       if (cookingActive || recordingActive) return;

@@ -287,6 +287,9 @@ export function RecipePageClient({ initialRecipe }: { initialRecipe: MockRecipeD
         downloadOpen={downloadOpen}
         onDownloadOpenChange={setDownloadOpen}
         onDownloadTier={data.onDownloadOffline}
+        downloadEntry={data.downloadEntry}
+        downloadError={data.downloadError}
+        onCancelDownload={data.onCancelOfflineDownload}
       />
     </main>
   );

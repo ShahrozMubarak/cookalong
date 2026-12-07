@@ -8,7 +8,8 @@ const withSerwist = withSerwistInit({
   swSrc: "src/sw/sw.ts",
   swDest: "public/sw.js",
   additionalPrecacheEntries: [{ url: "/offline", revision: swRevision }],
-  cacheOnNavigation: true,
+  cacheOnNavigation: false,
+  reloadOnOnline: false,
   register: false,
   disable: process.env.NODE_ENV === "development",
 });

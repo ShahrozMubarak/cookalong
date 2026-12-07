@@ -10,6 +10,7 @@ import { getApiClient } from "@/lib/api";
 import { getApiErrorResult } from "@/lib/errors";
 import { saveIntent } from "@/lib/intent";
 import { cookbookKeys, listKeys, recipeKeys, sessionKeys } from "@/lib/query-keys";
+import { offlineManager } from "@/lib/offline";
 import { useSession } from "@/lib/session";
 import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
 import { useOfflineStore } from "@/stores/offlineStore";
@@ -22,8 +23,8 @@ export function useRecipePageData(initialRecipe: MockRecipeDetail) {
   const { notify } = useToast();
   const { user, status: sessionStatus } = useSession();
   const isAuthed = sessionStatus === "authed" && user !== null;
-  const upsertDownload = useOfflineStore((s) => s.upsertDownload);
   const downloads = useOfflineStore((s) => s.downloads);
+  const [downloadError, setDownloadError] = useState<{ code: "quota" | "integrity" | "other"; message: string } | null>(null);
 
   const [servings, setServings] = useState(Math.max(1, initialRecipe.servings_default));
   const [unitSystem, setUnitSystem] = useState<UnitOption>("original");
@@ -34,6 +35,7 @@ export function useRecipePageData(initialRecipe: MockRecipeDetail) {
   const [following, setFollowing] = useState(false);
 
   useEffect(() => {
+    void offlineManager.hydrateStore();
     void analyticsClient.track({
       kind: "view",
       recipeId: initialRecipe.id,
@@ -313,21 +315,41 @@ export function useRecipePageData(initialRecipe: MockRecipeDetail) {
   }
 
   async function onDownloadOffline(tier: "lite" | "standard") {
-    upsertDownload({
-      recipeId: initialRecipe.id,
-      title: initialRecipe.title,
-      tier,
-      bytes: tier === "lite" ? 450_000 : 1_800_000,
-      progress: 100,
-      status: "ready",
-    });
-    void analyticsClient.track({
-      kind: "download",
-      recipeId: initialRecipe.id,
-      versionNo: initialRecipe.version_no ?? undefined,
-      dedupeKey: `download:${initialRecipe.id}:${tier}`,
-    });
-    notify({ title: `${copy.recipe.downloaded} (${tier})`, tone: "success" });
+    setDownloadError(null);
+    try {
+      await offlineManager.downloadRecipe(initialRecipe.id, tier, {
+        fallbackRecipe: initialRecipe,
+      });
+      void analyticsClient.track({
+        kind: "download",
+        recipeId: initialRecipe.id,
+        versionNo: initialRecipe.version_no ?? undefined,
+        dedupeKey: `download:${initialRecipe.id}:${tier}`,
+      });
+      notify({ title: `${copy.recipe.downloaded} (${tier})`, tone: "success" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : copy.errors.unknown;
+      const isQuota =
+        msg.toLowerCase().includes("quota") ||
+        (err instanceof DOMException && err.name === "QuotaExceededError");
+      const code = isQuota ? "quota" : msg.toLowerCase().includes("checksum") ? "integrity" : "other";
+      setDownloadError({
+        code,
+        message: isQuota
+          ? copy.offline.quotaError
+          : code === "integrity"
+            ? copy.offline.integrityError
+            : msg,
+      });
+      notify({
+        title: isQuota ? copy.offline.quotaError : msg,
+        tone: "error",
+      });
+    }
+  }
+
+  function onCancelOfflineDownload() {
+    offlineManager.cancelDownload(initialRecipe.id);
   }
 
   async function onReportRecipe() {
@@ -381,6 +403,8 @@ export function useRecipePageData(initialRecipe: MockRecipeDetail) {
     onAddToCookbook,
     onAddToShoppingList,
     onDownloadOffline,
+    onCancelOfflineDownload,
+    downloadError,
     onReportRecipe,
     downloadEntry: downloads[initialRecipe.id] ?? null,
     matchingAllergens,

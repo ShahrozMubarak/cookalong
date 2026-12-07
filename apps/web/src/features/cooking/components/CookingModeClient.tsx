@@ -24,6 +24,7 @@ import {
   WakeLockController,
 } from "@/lib/cooking";
 import { generateUuid } from "@/lib/idempotency";
+import { offlineManager } from "@/lib/offline";
 import { sessionKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
@@ -275,7 +276,10 @@ export function CookingModeClient({
     engine.setSpeed(speed);
 
     const onPageHide = () => syncClient.flushOnPageHide();
-    const onOnline = () => void syncClient.flushOutbox();
+    const onOnline = () => {
+      void syncClient.flushOutbox();
+      void offlineManager.flushOutbox();
+    };
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("online", onOnline);
 
@@ -295,9 +299,29 @@ export function CookingModeClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [program]);
 
-  // Queue debounced session updates whenever step/timers/ingredients change while authed
+  // Queue debounced session updates online, or persist offline session events to Dexie outbox
   useEffect(() => {
-    if (!sessionId || sessionStatus !== "authed") return;
+    if (!sessionId) return;
+    if (!online || (typeof navigator !== "undefined" && !navigator.onLine)) {
+      setSyncStatus("offline");
+      void offlineManager.enqueueOutboxMutation({
+        kind: "session_event",
+        endpoint: "/api/v1/offline/events",
+        method: "POST",
+        payload: {
+          id: generateUuid(),
+          session_id: sessionId,
+          recipe_id: recipe.id,
+          ...(recipe.current_version_id ? { version_id: recipe.current_version_id } : {}),
+          type: "step_change",
+          occurred_at: new Date().toISOString(),
+          servings,
+          current_step: stepIndex + 1,
+        },
+      });
+      return;
+    }
+    if (sessionStatus !== "authed") return;
     syncRef.current?.queueUpdate(sessionId, {
       recipe_id: recipe.id,
       current_step: stepIndex + 1,
@@ -315,7 +339,17 @@ export function CookingModeClient({
         })),
       },
     });
-  }, [sessionId, sessionStatus, recipe.id, stepIndex, servings, checkedIngredients, timers]);
+  }, [
+    sessionId,
+    sessionStatus,
+    online,
+    recipe.id,
+    recipe.current_version_id,
+    stepIndex,
+    servings,
+    checkedIngredients,
+    timers,
+  ]);
 
   const hasRunningTimer = timers.some((t) => t.pausedRemainingMs === null);
 

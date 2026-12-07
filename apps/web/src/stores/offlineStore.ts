@@ -9,6 +9,8 @@ export interface DownloadEntry {
   bytes: number;
   progress: number;
   status: "queued" | "downloading" | "ready" | "update_available" | "failed";
+  versionNo?: number;
+  error?: string;
 }
 
 export interface OfflineState {
@@ -18,12 +20,14 @@ export interface OfflineState {
   downloads: Record<string, DownloadEntry>;
   storageUsedBytes: number;
   storageQuotaBytes: number;
+  storagePersisted: boolean;
   setOnline: (online: boolean) => void;
   setSwUpdateWaiting: (waiting: boolean) => void;
   setInstallPromptAvailable: (available: boolean) => void;
   upsertDownload: (entry: DownloadEntry) => void;
   removeDownload: (recipeId: string) => void;
   setStorageEstimate: (used: number, quota: number) => void;
+  setStorageStats: (used: number, quota: number, persisted: boolean) => void;
 }
 
 export const useOfflineStore = create<OfflineState>()((set) => ({
@@ -33,6 +37,7 @@ export const useOfflineStore = create<OfflineState>()((set) => ({
   downloads: {},
   storageUsedBytes: 0,
   storageQuotaBytes: 0,
+  storagePersisted: false,
   setOnline: (online) => set({ online }),
   setSwUpdateWaiting: (swUpdateWaiting) => set({ swUpdateWaiting }),
   setInstallPromptAvailable: (installPromptAvailable) => set({ installPromptAvailable }),
@@ -48,4 +53,6 @@ export const useOfflineStore = create<OfflineState>()((set) => ({
     }),
   setStorageEstimate: (storageUsedBytes, storageQuotaBytes) =>
     set({ storageUsedBytes, storageQuotaBytes }),
+  setStorageStats: (storageUsedBytes, storageQuotaBytes, storagePersisted) =>
+    set({ storageUsedBytes, storageQuotaBytes, storagePersisted }),
 }));

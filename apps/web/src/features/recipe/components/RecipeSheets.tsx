@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { copy } from "@cookalong/config";
+import { copy, ROUTES } from "@cookalong/config";
 import { Button, Dialog, Input, Sheet } from "@cookalong/ui";
+import type { DownloadEntry } from "@/stores/offlineStore";
 
 export function RecipeSheets({
   resumeOpen,
@@ -25,6 +27,9 @@ export function RecipeSheets({
   downloadOpen,
   onDownloadOpenChange,
   onDownloadTier,
+  downloadEntry,
+  downloadError,
+  onCancelDownload,
 }: {
   resumeOpen: boolean;
   onResumeOpenChange: (next: boolean) => void;
@@ -46,6 +51,9 @@ export function RecipeSheets({
   downloadOpen: boolean;
   onDownloadOpenChange: (next: boolean) => void;
   onDownloadTier: (tier: "lite" | "standard") => Promise<void>;
+  downloadEntry?: DownloadEntry | null;
+  downloadError?: { code: "quota" | "integrity" | "other"; message: string } | null;
+  onCancelDownload?: () => void;
 }) {
   const [newCookbookTitle, setNewCookbookTitle] = useState("");
 
@@ -152,6 +160,28 @@ export function RecipeSheets({
         title={copy.recipe.downloadSheetTitle}
       >
         <div className="space-y-3 text-sm">
+          {downloadEntry?.status === "downloading" ? (
+            <div className="border border-[var(--ui-border)] p-3 flex items-center justify-between gap-2">
+              <span>{`${copy.offline.downloadingProgress}: ${downloadEntry.progress}%`}</span>
+              {onCancelDownload ? (
+                <Button type="button" variant="ghost" onClick={onCancelDownload}>
+                  {copy.offline.cancelDownload}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {downloadError ? (
+            <div role="alert" className="border border-[var(--ui-border)] p-3 space-y-2">
+              <div>{downloadError.message}</div>
+              {downloadError.code === "quota" ? (
+                <Link href={ROUTES.downloads} className="underline text-xs font-medium">
+                  {copy.offline.freeUpSpace}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="border border-[var(--ui-border)] p-3 flex items-center justify-between gap-2">
             <div>
               <div className="font-medium">Lite pack</div>
@@ -160,9 +190,9 @@ export function RecipeSheets({
             <Button
               type="button"
               variant="secondary"
+              disabled={downloadEntry?.status === "downloading"}
               onClick={() => {
-                void onDownloadTier("lite");
-                onDownloadOpenChange(false);
+                void onDownloadTier("lite").then(() => onDownloadOpenChange(false));
               }}
             >
               Download Lite
@@ -175,9 +205,9 @@ export function RecipeSheets({
             </div>
             <Button
               type="button"
+              disabled={downloadEntry?.status === "downloading"}
               onClick={() => {
-                void onDownloadTier("standard");
-                onDownloadOpenChange(false);
+                void onDownloadTier("standard").then(() => onDownloadOpenChange(false));
               }}
             >
               Download Standard
