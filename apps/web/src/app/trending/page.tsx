@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { TrendingClient } from "@/features/discovery/TrendingClient";
 
 export const metadata: Metadata = {
-  title: "Trending · " + BRAND_NAME
+  title: `Trending · ${BRAND_NAME}`,
+  description: "Most cooked and highest rated recipes across time windows.",
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Trending" route="/trending" access="public" />;
+export default function TrendingPage() {
+  return <TrendingClient />;
 }

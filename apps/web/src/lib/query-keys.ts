@@ -80,3 +80,11 @@ export const opsKeys = {
   adminCosts: () => [...opsKeys.all, "adminCosts"] as const,
   adminMetrics: () => [...opsKeys.all, "adminMetrics"] as const,
 };
+
+export const profileKeys = {
+  all: ["profile"] as const,
+  detail: (handle: string) => [...profileKeys.all, "detail", handle] as const,
+  recipes: (creatorId: string) => [...profileKeys.all, "recipes", creatorId] as const,
+  cookbooks: (handle: string) => [...profileKeys.all, "cookbooks", handle] as const,
+  cooked: (handle: string) => [...profileKeys.all, "cooked", handle] as const,
+};

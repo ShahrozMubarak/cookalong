@@ -112,33 +112,52 @@ let mockOfflineDownloads: Array<{
   device_id: string;
   downloaded_at: string;
 }> = [];
-let mockCookbooks: Array<{
+interface MockCookbookRecord {
   id: string;
   owner_id: string;
   title: string;
   slug: string;
   description: string;
-  visibility: "private" | "public";
+  visibility: "private" | "public" | "family";
   is_default_saved: boolean;
   recipes_count: number;
   recipeIds: string[];
   created_at: string;
   updated_at: string;
-}> = [
-  {
-    id: "50000000-0000-4000-8000-000000000001",
-    owner_id: MOCK_USERS.viewer.id,
-    title: "Weeknight Favorites",
-    slug: "weeknight-favorites",
-    description: "Quick audio recipes for busy evenings.",
-    visibility: "private",
-    is_default_saved: false,
-    recipes_count: 1,
-    recipeIds: [],
-    created_at: "2026-12-01T10:00:00.000Z",
-    updated_at: "2026-12-06T10:00:00.000Z",
-  },
-];
+}
+
+function createInitialCookbooks(): MockCookbookRecord[] {
+  return [
+    {
+      id: "50000000-0000-4000-8000-000000000001",
+      owner_id: MOCK_USERS.viewer.id,
+      title: "Weeknight Favorites",
+      slug: "weeknight-favorites",
+      description: "Quick audio recipes for busy evenings.",
+      visibility: "private",
+      is_default_saved: false,
+      recipes_count: 1,
+      recipeIds: [MOCK_RECIPES[0]!.id],
+      created_at: "2026-12-01T10:00:00.000Z",
+      updated_at: "2026-12-06T10:00:00.000Z",
+    },
+    {
+      id: "50000000-0000-4000-8000-000000000002",
+      owner_id: MOCK_USERS.creator.id,
+      title: "Weeknight Karahi & Comfort",
+      slug: "weeknight-karahi-comfort",
+      description: "Signature audio recipes from Chef Zainab Kitchen.",
+      visibility: "public",
+      is_default_saved: false,
+      recipes_count: 2,
+      recipeIds: [MOCK_RECIPES[0]!.id, MOCK_RECIPES[1]!.id],
+      created_at: "2026-12-02T10:00:00.000Z",
+      updated_at: "2026-12-06T10:00:00.000Z",
+    },
+  ];
+}
+
+let mockCookbooks: MockCookbookRecord[] = createInitialCookbooks();
 let mockShoppingLists: Array<{
   id: string;
   user_id: string;
@@ -207,21 +226,7 @@ export function resetMockState() {
   mockOfflineCorruptOnce = false;
   mockLatestVersionOverrides.clear();
   mockOfflineDownloads = [];
-  mockCookbooks = [
-    {
-      id: "50000000-0000-4000-8000-000000000001",
-      owner_id: MOCK_USERS.viewer.id,
-      title: "Weeknight Favorites",
-      slug: "weeknight-favorites",
-      description: "Quick audio recipes for busy evenings.",
-      visibility: "private",
-      is_default_saved: false,
-      recipes_count: 1,
-      recipeIds: [],
-      created_at: "2026-12-01T10:00:00.000Z",
-      updated_at: "2026-12-06T10:00:00.000Z",
-    },
-  ];
+  mockCookbooks = createInitialCookbooks();
   mockShoppingLists = [
     {
       id: "60000000-0000-4000-8000-000000000001",
@@ -1152,6 +1157,185 @@ export const handlers = [
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
     return HttpResponse.json({ data });
+  }),
+
+  http.get("*/v1/feed", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const url = new URL(request.url);
+    if (url.searchParams.get("empty") === "1") {
+      return HttpResponse.json({
+        continue_cooking: [],
+        data: [],
+        next_cursor: null,
+        diversity_lambda: 0.7,
+        applied_filters: { avoid_allergens: mockAvoidAllergens, diets: [] },
+      });
+    }
+    const offset = Number(url.searchParams.get("cursor") ?? "0") || 0;
+    const limit = Math.max(1, Math.min(20, Number(url.searchParams.get("limit") ?? "4") || 4));
+    const list = publicPublished();
+    const slice = list.slice(offset, offset + limit);
+    const nextCursor = offset + limit < list.length ? String(offset + limit) : null;
+    const reasons = [
+      "matches_your_taste",
+      "followed_creator",
+      "high_cook_through",
+      "trending_discovery",
+    ] as const;
+
+    const continueCooking = mockOpenCookingSessions
+      .map((s) => {
+        const recipe = MOCK_RECIPES.find((r) => r.id === s.recipe_id);
+        if (!recipe) return null;
+        return {
+          session_id: s.session_id,
+          recipe: toRecipeSummary(recipe),
+          current_step: s.current_step,
+          total_steps: recipe.steps.length,
+          servings: s.servings,
+          device_id: "web-browser",
+          updated_at: new Date().toISOString(),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    return HttpResponse.json({
+      continue_cooking: continueCooking,
+      data: slice.map((r, idx) => ({
+        recipe: toRecipeSummary(r),
+        relevance_score: Number((0.96 - (offset + idx) * 0.04).toFixed(2)),
+        mmr_score: Number((0.91 - (offset + idx) * 0.03).toFixed(2)),
+        reason: reasons[(offset + idx) % reasons.length]!,
+      })),
+      next_cursor: nextCursor,
+      diversity_lambda: 0.7,
+      applied_filters: { avoid_allergens: mockAvoidAllergens, diets: [] },
+    });
+  }),
+
+  http.get("*/v1/explore/categories", () => {
+    const items = publicPublished();
+    const countBy = (arr: string[]) => {
+      const map = new Map<string, number>();
+      for (const v of arr) map.set(v, (map.get(v) ?? 0) + 1);
+      return Array.from(map.entries()).map(([slug, recipe_count]) => ({
+        slug,
+        name: slug.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()),
+        recipe_count,
+      }));
+    };
+    const cuisinesMap = new Map<string, { slug: string; name: string; recipe_count: number }>();
+    for (const r of items) {
+      if (r.cuisine) {
+        const cur = cuisinesMap.get(r.cuisine.slug);
+        cuisinesMap.set(r.cuisine.slug, {
+          slug: r.cuisine.slug,
+          name: r.cuisine.name,
+          recipe_count: (cur?.recipe_count ?? 0) + 1,
+        });
+      }
+    }
+    return HttpResponse.json({
+      cuisines: Array.from(cuisinesMap.values()),
+      diets: countBy(items.flatMap((r) => r.diets)),
+      tags: countBy(
+        items.flatMap((r) => r.tags.map((t) => (typeof t === "string" ? t : t?.slug ?? t?.name ?? ""))).filter(Boolean),
+      ),
+    });
+  }),
+
+  http.get("*/v1/trending", ({ request }) => {
+    const url = new URL(request.url);
+    const windowVal = (url.searchParams.get("window") ?? "7d") as "24h" | "7d" | "30d" | "all";
+    const cuisine = url.searchParams.get("cuisine");
+    const diet = url.searchParams.get("diet");
+    const offset = Number(url.searchParams.get("cursor") ?? "0") || 0;
+    const limit = Math.max(1, Math.min(20, Number(url.searchParams.get("limit") ?? "4") || 4));
+
+    const filtered = publicPublished().filter((r) => {
+      if (cuisine && r.cuisine?.slug !== cuisine) return false;
+      if (diet && !r.diets.includes(diet)) return false;
+      return true;
+    });
+    const slice = filtered.slice(offset, offset + limit);
+    const nextCursor = offset + limit < filtered.length ? String(offset + limit) : null;
+
+    return HttpResponse.json({
+      data: slice.map((r, idx) => ({
+        recipe: toRecipeSummary(r),
+        score: Number((98 - (offset + idx) * 4.5).toFixed(1)),
+        cook_through_rate: 0.78,
+        raw_completion_rate: 0.84,
+        stats: {
+          views: 1200 - (offset + idx) * 90,
+          cooks_started: 260,
+          cooks_completed: 205,
+          likes: 180 + (r.id === "20000000-0000-4000-8000-000000000001" ? 40 : 0),
+          saves: 145,
+          ratings_count: 19,
+          ratings_avg: 4.8,
+        },
+      })),
+      next_cursor: nextCursor,
+      window: windowVal,
+      applied_filters: { avoid_allergens: mockAvoidAllergens, diets: diet ? [diet] : [] },
+    });
+  }),
+
+  http.get("*/v1/users/:handle", ({ params }) => {
+    const handle = String(params.handle ?? "").toLowerCase();
+    const user = Array.from(mockUsersByEmail.values()).find(
+      (u) => u.handle.toLowerCase() === handle || u.id === params.handle,
+    );
+    if (!user) {
+      return problemJson(404, "NOT_FOUND", "User not found", "No cook matches that handle.");
+    }
+    return HttpResponse.json({
+      id: user.id,
+      handle: user.handle,
+      display_name: user.display_name,
+      bio:
+        user.role === "creator"
+          ? "Audio-first South Asian and quick weeknight kitchen stories."
+          : "Cooking along by voice every evening.",
+      avatar_media_id: null,
+      country: "PK",
+      role: user.role,
+      followers_count: (user.role === "creator" ? 1240 : 18) + (followedUserIds.has(user.id) ? 1 : 0),
+      following_count: 24,
+      creator:
+        user.role === "creator" || user.role === "admin"
+          ? { channel_name: `${user.display_name} Kitchen`, verified: true }
+          : null,
+    });
+  }),
+
+  http.get("*/v1/creators/:id/recipes", ({ params, request }) => {
+    const creatorId = String(params.id ?? "");
+    const offset = Number(new URL(request.url).searchParams.get("cursor") ?? "0") || 0;
+    const limit = 12;
+    const list = publicPublished().filter((r) => r.creator.id === creatorId);
+    const slice = list.slice(offset, offset + limit);
+    const creatorUser = Array.from(mockUsersByEmail.values()).find((u) => u.id === creatorId);
+    return HttpResponse.json({
+      creator: creatorUser
+        ? { id: creatorUser.id, handle: creatorUser.handle, display_name: creatorUser.display_name }
+        : { id: creatorId, handle: MOCK_USERS.creator.handle, display_name: MOCK_USERS.creator.display_name },
+      data: slice.map((r) => toRecipeSummary(r)),
+      next_cursor: offset + limit < list.length ? String(offset + limit) : null,
+    });
+  }),
+
+  http.get("*/v1/users/:handle/cookbooks", ({ params }) => {
+    const handle = String(params.handle ?? "").toLowerCase();
+    const user = Array.from(mockUsersByEmail.values()).find((u) => u.handle.toLowerCase() === handle);
+    const publicBooks = mockCookbooks.filter(
+      (b) => b.owner_id === user?.id && b.visibility === "public",
+    );
+    return HttpResponse.json({ data: publicBooks });
   }),
 
   http.get("*/v1/cooking-sessions", ({ request }) => {
