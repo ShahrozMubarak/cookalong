@@ -108,7 +108,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [resendingEmail, setResendingEmail] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const bypassShell = pathname === ROUTES.home || pathname.startsWith("/cook/");
+  const bypassShell =
+    pathname === ROUTES.home ||
+    pathname.startsWith("/cook/") ||
+    (pathname.startsWith("/dawat/") && pathname.endsWith("/run"));
 
   const hasRunningTimers = cookingTimers.some((t) => t.pausedRemainingMs === null);
   useEffect(() => {

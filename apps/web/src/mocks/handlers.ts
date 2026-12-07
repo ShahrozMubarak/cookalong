@@ -687,6 +687,165 @@ let mockCalibrations: Array<{
 let mockCookbooks: MockCookbookRecord[] = createInitialCookbooks();
 let mockShoppingLists: MockShoppingList[] = createInitialShoppingLists();
 
+interface MockDawatTimelineEntry {
+  at_offset_min: number;
+  at_iso: string;
+  finish_iso: string;
+  recipe_id: string;
+  recipe_title: string;
+  step_id: string;
+  step_position: number;
+  step_title: string;
+  audio_media_id: string | null;
+  action: "start" | "wait" | "check";
+  duration_sec: number;
+  resources: {
+    cooks: number;
+    burners: number;
+    ovens: number;
+  };
+}
+
+interface MockDawatPlanRecord {
+  id: string;
+  title: string;
+  serve_at: string;
+  start_at: string;
+  total_duration_min: number;
+  feasible: boolean;
+  warnings: Array<{ code: string; message: string }>;
+  timeline: MockDawatTimelineEntry[];
+  cooks: number;
+  burners: number;
+  ovens: number;
+  dishes: Array<{ recipe_id: string; servings: number }>;
+  created_at: string;
+}
+
+function buildDawatSchedule(input: {
+  title?: string;
+  serve_at: string;
+  cooks?: number;
+  burners?: number;
+  ovens?: number;
+  recipes: Array<{ recipe_id: string; servings?: number; serve_temp?: "hot" | "warm" | "cold" }>;
+}) {
+  const cooks = Math.max(1, Math.min(3, input.cooks ?? 1));
+  const burners = Math.max(1, input.burners ?? 2);
+  const ovens = Math.max(0, input.ovens ?? 1);
+  const parsedServeMs = Date.parse(input.serve_at);
+  const serveMs = Number.isFinite(parsedServeMs) ? parsedServeMs : Date.now() + 60 * 60_000;
+
+  const timeline: MockDawatTimelineEntry[] = [];
+  let maxSpanMin = 0;
+
+  input.recipes.forEach((entry, dishIdx) => {
+    const recipe = mockRecipesStore.find((r) => r.id === entry.recipe_id) ?? mockRecipesStore[0];
+    if (!recipe) return;
+    const dishSteps = recipe.steps.slice(0, 3);
+    const baseOffset = 35 + dishIdx * 10;
+    if (baseOffset > maxSpanMin) maxSpanMin = baseOffset;
+
+    dishSteps.forEach((step, sIdx) => {
+      const stepOffsetMin = Math.max(5, baseOffset - sIdx * 12);
+      const atMs = serveMs - stepOffsetMin * 60_000;
+      const durationSec = step.timer_seconds ?? (sIdx === 1 ? 600 : 300);
+      const finishMs = atMs + durationSec * 1000;
+      const action: "start" | "wait" | "check" =
+        sIdx === 0 ? "start" : sIdx === 1 ? "wait" : "check";
+
+      timeline.push({
+        at_offset_min: -stepOffsetMin,
+        at_iso: new Date(atMs).toISOString(),
+        finish_iso: new Date(finishMs).toISOString(),
+        recipe_id: recipe.id,
+        recipe_title: recipe.title,
+        step_id: step.id,
+        step_position: step.position,
+        step_title: step.title,
+        audio_media_id: step.audio_media_id ?? null,
+        action,
+        duration_sec: durationSec,
+        resources: {
+          cooks: action === "wait" ? 0 : 1,
+          burners: entry.serve_temp === "cold" ? 0 : 1,
+          ovens: entry.serve_temp === "warm" && ovens > 0 ? 1 : 0,
+        },
+      });
+    });
+  });
+
+  timeline.sort((a, b) => a.at_offset_min - b.at_offset_min || a.step_position - b.step_position);
+  const totalDurationMin = Math.max(20, maxSpanMin);
+  const startAtMs = serveMs - totalDurationMin * 60_000;
+  const warnings: Array<{ code: string; message: string }> = [];
+
+  if (input.recipes.length > burners) {
+    warnings.push({
+      code: "BURNER_BOTTLENECK",
+      message: `${input.recipes.length} dishes share ${burners} burner(s); stagger simmering steps or increase burners.`,
+    });
+  }
+  if (input.recipes.length > cooks * 2) {
+    warnings.push({
+      code: "COOK_OVERLOAD",
+      message: `${cooks} cook(s) may be overloaded during final plating across ${input.recipes.length} dishes.`,
+    });
+  }
+  const feasible = startAtMs >= Date.now() - 10 * 60_000 && !(input.recipes.length >= 3 && cooks === 1 && burners <= 2);
+  if (!feasible) {
+    warnings.push({
+      code: "SUGGEST_EARLIER_START",
+      message: "Start time is tight for the selected kitchen resources. Suggest moving serving time 25 minutes later or adding a cook.",
+    });
+  }
+
+  return {
+    serve_at: new Date(serveMs).toISOString(),
+    start_at: new Date(startAtMs).toISOString(),
+    total_duration_min: totalDurationMin,
+    feasible,
+    warnings,
+    timeline,
+  };
+}
+
+function createInitialDawatPlans(): MockDawatPlanRecord[] {
+  const now = Date.now();
+  // Set serve_at 43 minutes from now so maxStepOffset (T-45m) starts at now - 2m (feasible & in "Now")
+  const serveIso = new Date(now + 43 * 60_000).toISOString();
+  const r1 = MOCK_RECIPES[0]!;
+  const r2 = MOCK_RECIPES[1]!;
+  const schedule = buildDawatSchedule({
+    title: "Sunday Family Dawat",
+    serve_at: serveIso,
+    cooks: 1,
+    burners: 2,
+    ovens: 1,
+    recipes: [
+      { recipe_id: r1.id, servings: 6, serve_temp: "hot" },
+      { recipe_id: r2.id, servings: 6, serve_temp: "hot" },
+    ],
+  });
+  return [
+    {
+      id: "d0000000-0000-4000-8000-000000000001",
+      title: "Sunday Family Dawat",
+      ...schedule,
+      cooks: 1,
+      burners: 2,
+      ovens: 1,
+      dishes: [
+        { recipe_id: r1.id, servings: 6 },
+        { recipe_id: r2.id, servings: 6 },
+      ],
+      created_at: new Date(now - 3600_000).toISOString(),
+    },
+  ];
+}
+
+let mockDawatPlans: MockDawatPlanRecord[] = createInitialDawatPlans();
+
 export function setMockAvoidAllergens(allergens: string[]) {
   mockAvoidAllergens = allergens;
 }
@@ -788,6 +947,7 @@ export function resetMockState() {
   mockSavedSearches = [];
   mockPantryStaples = ["salt", "water", "oil", "sugar", "pepper"];
   mockShoppingLists = createInitialShoppingLists();
+  mockDawatPlans = createInitialDawatPlans();
   mockSessions = [
     {
       id: "30000000-0000-4000-8000-000000000001",
@@ -5091,5 +5251,92 @@ export const handlers = [
         created_at: e.created_at,
       })),
     });
+  }),
+
+  http.post("*/v1/dawat/plan", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in to plan a dawat.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      title?: string;
+      serve_at?: string;
+      cooks?: number;
+      burners?: number;
+      ovens?: number;
+      recipes?: Array<{ recipe_id: string; servings?: number; serve_temp?: "hot" | "warm" | "cold" }>;
+    };
+    if (!body.recipes || body.recipes.length === 0) {
+      return problemJson(422, "VALIDATION_ERROR", "Dishes required", "Add at least one dish.");
+    }
+    const schedule = buildDawatSchedule({
+      title: body.title,
+      serve_at: body.serve_at ?? new Date(Date.now() + 90 * 60_000).toISOString(),
+      cooks: body.cooks,
+      burners: body.burners,
+      ovens: body.ovens,
+      recipes: body.recipes,
+    });
+    return HttpResponse.json(schedule);
+  }),
+
+  http.get("*/v1/dawat/plans", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in to view your dawat plans.");
+    }
+    return HttpResponse.json({ plans: mockDawatPlans });
+  }),
+
+  http.post("*/v1/dawat/plans", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in to save a dawat plan.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      title?: string;
+      serve_at?: string;
+      cooks?: number;
+      burners?: number;
+      ovens?: number;
+      recipes?: Array<{ recipe_id: string; servings?: number; serve_temp?: "hot" | "warm" | "cold" }>;
+    };
+    if (!body.recipes || body.recipes.length === 0) {
+      return problemJson(422, "VALIDATION_ERROR", "Dishes required", "Add at least one dish.");
+    }
+    const title = body.title?.trim() || "Sunday Dawat";
+    const schedule = buildDawatSchedule({
+      title,
+      serve_at: body.serve_at ?? new Date(Date.now() + 90 * 60_000).toISOString(),
+      cooks: body.cooks,
+      burners: body.burners,
+      ovens: body.ovens,
+      recipes: body.recipes,
+    });
+    const record: MockDawatPlanRecord = {
+      id: `d0000000-0000-4000-8000-${String(mockDawatPlans.length + 1).padStart(12, "0")}`,
+      title,
+      ...schedule,
+      cooks: Math.max(1, Math.min(3, body.cooks ?? 1)),
+      burners: Math.max(1, body.burners ?? 2),
+      ovens: Math.max(0, body.ovens ?? 1),
+      dishes: body.recipes.map((r) => ({ recipe_id: r.recipe_id, servings: r.servings ?? 4 })),
+      created_at: new Date().toISOString(),
+    };
+    mockDawatPlans = [record, ...mockDawatPlans];
+    return HttpResponse.json(record, { status: 201 });
+  }),
+
+  http.get("*/v1/dawat/plans/:id", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Sign in required", "Please sign in to open this dawat plan.");
+    }
+    const id = String(params.id ?? "");
+    const found = mockDawatPlans.find((p) => p.id === id);
+    if (!found) {
+      return problemJson(404, "NOT_FOUND", "Dawat plan not found", "This dawat plan could not be found.");
+    }
+    return HttpResponse.json(found);
   }),
 ];
