@@ -8,6 +8,7 @@ import { ErrorState } from "@cookalong/ui";
 import { getApiClient } from "@/lib/api";
 import { getApiErrorResult } from "@/lib/errors";
 import { sanitizeReturnTo } from "@/lib/intent";
+import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
 import { useSession } from "@/lib/session";
 import { useIntentReplay } from "../hooks/useIntentReplay";
 
@@ -47,8 +48,11 @@ export function GoogleCallbackView() {
           }
           return;
         }
+        const role = (res.data as { user?: { role?: string } } | undefined)?.user?.role ?? "viewer";
+        syncMockSessionCookie(role);
         session.refetch();
         const intentDest = await replayIntent();
+        (router as { refresh?: () => void }).refresh?.();
         router.replace(sanitizeReturnTo(intentDest, ROUTES.feed));
       })
       .catch(() => {

@@ -7,6 +7,7 @@ import { copy, ROUTES } from "@cookalong/config";
 import { Button, Input, useToast } from "@cookalong/ui";
 import { getApiClient } from "@/lib/api";
 import { getApiErrorResult } from "@/lib/errors";
+import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
 import { useSession } from "@/lib/session";
 
 export function VerifyEmailView() {
@@ -33,6 +34,7 @@ export function VerifyEmailView() {
         return;
       }
       setStatus("verified");
+      syncMockSessionCookie("viewer");
       session.refetch();
       notify({ title: "Email verified", tone: "success" });
       router.replace(ROUTES.feed);

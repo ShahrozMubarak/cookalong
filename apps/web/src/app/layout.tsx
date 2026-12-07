@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   title: BRAND_NAME,
   description: "Cook along step by step with creator voice guidance.",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icons/icon-192.svg",
+  },
 };
 
 export const viewport: Viewport = {

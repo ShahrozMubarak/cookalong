@@ -91,9 +91,14 @@ export function PwaRuntime({ apiMode }: { apiMode: "mock" | "live" }) {
       typeof navigator !== "undefined" &&
       "serviceWorker" in navigator;
 
+    const hadController =
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator &&
+      Boolean(navigator.serviceWorker.controller);
+
     let refreshing = false;
     const handleControllerChange = () => {
-      if (refreshing) return;
+      if (!hadController || refreshing) return;
       const cookingActive = useCookingStore.getState().sessionId !== null;
       const recordingActive = useRecorderStore.getState().status === "recording";
       if (cookingActive || recordingActive) return;

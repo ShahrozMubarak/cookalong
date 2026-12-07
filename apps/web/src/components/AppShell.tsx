@@ -13,6 +13,7 @@ import {
 } from "@/components/PwaRuntime";
 import { getApiClient } from "@/lib/api";
 import { mapApiError } from "@/lib/errors";
+import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
 import {
   notificationsKeys,
   searchKeys,
@@ -204,6 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       onSelect: () => {
         void (async () => {
           await getApiClient().POST("/v1/auth/logout");
+          syncMockSessionCookie(null);
           clearSession();
           await queryClient.invalidateQueries({ queryKey: sessionKeys.me() });
           router.push(ROUTES.login);
@@ -276,7 +278,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {copy.brandName}
             </Link>
             <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-3 text-sm">
-              <Link href={ROUTES.feed}>{copy.nav.home}</Link>
+              <Link href={ROUTES.feed} prefetch={false}>{copy.nav.home}</Link>
               <Link href={ROUTES.explore}>{copy.nav.explore}</Link>
               <Link href={ROUTES.trending}>{copy.nav.trending}</Link>
               <Link href={ROUTES.fridge}>{copy.nav.fridge}</Link>
@@ -355,14 +357,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="flex items-center gap-2">
             <div className="hidden md:flex items-center gap-2">
-              <Link href={ROUTES.studioNewRecipe} className="ui-touch-target px-2 text-sm inline-flex items-center">
+              <Link href={ROUTES.studioNewRecipe} prefetch={false} className="ui-touch-target px-2 text-sm inline-flex items-center">
                 {copy.nav.create}
               </Link>
-              <Link href={ROUTES.downloads} className="ui-touch-target px-2 text-sm inline-flex items-center">
+              <Link href={ROUTES.downloads} prefetch={false} className="ui-touch-target px-2 text-sm inline-flex items-center">
                 {copy.nav.downloads}
               </Link>
               {isAuthenticated && isCreator && creditsBalance !== undefined ? (
-                <Link href="/studio/ai" aria-label={copy.shell.creditsLabel}>
+                <Link href="/studio/ai" prefetch={false} aria-label={copy.shell.creditsLabel}>
                   <Badge>{`${copy.shell.creditsLabel}: ${creditsBalance}`}</Badge>
                 </Link>
               ) : null}
@@ -371,6 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {isAuthenticated ? (
               <Link
                 href={ROUTES.notifications}
+                prefetch={false}
                 aria-label={`${copy.nav.notifications}${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
                 className="ui-touch-target inline-flex items-center gap-1 px-2 text-sm"
               >
@@ -524,7 +527,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label={copy.shell.mobileNavLabel}
         className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--ui-border)] bg-[var(--ui-bg)] text-xs md:hidden"
       >
-        <Link href={ROUTES.feed} className="ui-touch-target flex items-center justify-center">
+        <Link href={ROUTES.feed} prefetch={false} className="ui-touch-target flex items-center justify-center">
           {copy.nav.home}
         </Link>
         <Link href={ROUTES.explore} className="ui-touch-target flex items-center justify-center">
@@ -532,15 +535,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <Link
           href={isAuthenticated ? ROUTES.studioNewRecipe : `${ROUTES.login}?returnTo=${encodeURIComponent(ROUTES.studioNewRecipe)}`}
+          prefetch={false}
           className="ui-touch-target flex items-center justify-center font-semibold"
         >
           {`+${copy.nav.create}`}
         </Link>
-        <Link href={ROUTES.saved} className="ui-touch-target flex items-center justify-center">
+        <Link href={ROUTES.saved} prefetch={false} className="ui-touch-target flex items-center justify-center">
           {copy.nav.saved}
         </Link>
         <Link
           href={isAuthenticated ? "/settings/profile" : ROUTES.login}
+          prefetch={false}
           className="ui-touch-target flex items-center justify-center"
         >
           {copy.nav.me}

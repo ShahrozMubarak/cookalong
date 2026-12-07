@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { copy, ROUTES } from "@cookalong/config";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, useToast } from "@cookalong/ui";
 import { getApiClient } from "@/lib/api";
+import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
 import { sessionKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 
@@ -46,7 +47,9 @@ export function DevicesSettingsView() {
     }
     const api = getApiClient();
     await api.POST("/v1/auth/logout");
+    syncMockSessionCookie(null);
     session.clearSession();
+    (router as { refresh?: () => void }).refresh?.();
     router.replace(ROUTES.login);
   }
 

@@ -10,6 +10,7 @@ import { Button, Input } from "@cookalong/ui";
 import { getApiClient } from "@/lib/api";
 import { getApiErrorResult } from "@/lib/errors";
 import { sanitizeReturnTo } from "@/lib/intent";
+import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
 import { useSession } from "@/lib/session";
 import { useIntentReplay } from "../hooks/useIntentReplay";
 import { loginSchema, type LoginValues } from "../schemas";
@@ -51,8 +52,9 @@ export function LoginForm() {
       return;
     }
 
-    session.refetch();
     const user = res.data?.user;
+    syncMockSessionCookie(user?.role ?? "viewer");
+    session.refetch();
     if (user?.status === "suspended") {
       router.replace(ROUTES.suspended);
       return;
@@ -63,6 +65,7 @@ export function LoginForm() {
       intentTarget ?? searchParams.get("returnTo"),
       ROUTES.feed,
     );
+    (router as { refresh?: () => void }).refresh?.();
     router.replace(dest);
   }
 
