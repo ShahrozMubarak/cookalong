@@ -11,6 +11,7 @@ import {
   isIosDevice,
   promptInstallApp,
 } from "@/components/PwaRuntime";
+import { UploadManagerSheet } from "@/components/UploadManagerSheet";
 import { getApiClient } from "@/lib/api";
 import { computeRemainingMs, formatTimerMs } from "@/lib/cooking/timers";
 import { mapApiError } from "@/lib/errors";
@@ -590,6 +591,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </ol>
       </Sheet>
+
+      <UploadManagerSheet />
     </div>
   );
 }

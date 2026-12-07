@@ -13,6 +13,8 @@ import { useOfflineStore } from "@/stores/offlineStore";
 import { clearLocalDraft, loadLocalDraft, saveLocalDraft } from "./draftStorage";
 import { parseIngredientBlock } from "./ingredientParser";
 import { PublishAndVersionsPanel } from "./PublishAndVersionsPanel";
+import { AudioRecorderWidget } from "../media/AudioRecorderWidget";
+import { MediaTabPanel } from "../media/MediaTabPanel";
 import {
   detectAllergensLocally,
   type BuilderIngredient,
@@ -937,19 +939,32 @@ export function RecipeBuilderClient({
                             : "No audio clip recorded yet."}
                         </div>
 
-                        {renderStepRecorderSlot
-                          ? renderStepRecorderSlot({
-                              recipe: draft,
-                              step,
-                              onAttachAudio: (mediaId) =>
-                                updateDraft((cur) => ({
-                                  ...cur,
-                                  steps: cur.steps.map((s, i) =>
-                                    i === idx ? { ...s, audio_media_id: mediaId } : s,
-                                  ),
-                                })),
-                            })
-                          : null}
+                        {renderStepRecorderSlot ? (
+                          renderStepRecorderSlot({
+                            recipe: draft,
+                            step,
+                            onAttachAudio: (mediaId) =>
+                              updateDraft((cur) => ({
+                                ...cur,
+                                steps: cur.steps.map((s, i) =>
+                                  i === idx ? { ...s, audio_media_id: mediaId } : s,
+                                ),
+                              })),
+                          })
+                        ) : (
+                          <AudioRecorderWidget
+                            stepId={step.id}
+                            stepLabel={`Step ${step.position}: ${step.title}`}
+                            onUploaded={(mediaId) =>
+                              updateDraft((cur) => ({
+                                ...cur,
+                                steps: cur.steps.map((s, i) =>
+                                  i === idx ? { ...s, audio_media_id: mediaId } : s,
+                                ),
+                              }))
+                            }
+                          />
+                        )}
                       </li>
                     );
                   })}
@@ -967,14 +982,11 @@ export function RecipeBuilderClient({
                 onRecipeRefresh: () => void recipeQuery.refetch(),
               })
             ) : (
-              <div className="space-y-3 border border-[var(--ui-border)] p-4">
-                <p>
-                  {`Steps with audio: ${draft.steps.filter((s) => Boolean(s.audio_media_id)).length}/${draft.steps.length}`}
-                </p>
-                <p className="text-xs text-[var(--ui-muted)]">
-                  Audio Quality Coach and photo timeline markers activate inside the Media & Recorder studio tools.
-                </p>
-              </div>
+              <MediaTabPanel
+                recipe={draft}
+                onJumpToSteps={(pos) => setUrlParams("steps", pos)}
+                onRecipeRefresh={() => void recipeQuery.refetch()}
+              />
             ),
           },
           {

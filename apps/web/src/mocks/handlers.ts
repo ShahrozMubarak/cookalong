@@ -410,9 +410,80 @@ function createInitialVersionsMap(recipes: MockRecipeDetail[]): Map<string, Mock
   return map;
 }
 
+interface MockMediaRecord {
+  id: string;
+  kind: "audio" | "image" | "video" | "sfx";
+  status: "pending" | "uploaded" | "processing" | "ready" | "failed" | "rejected";
+  mime: string;
+  bytes: number;
+  sha256: string;
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+  blurhash: string | null;
+  peaks: number[] | null;
+  loudness_lufs: number | null;
+  true_peak_db: number | null;
+  noise_score: number | null;
+  silence_ratio: number | null;
+  audio_fp: string | null;
+  variants: Array<{ role: string; key: string; bytes: number; mime: string; url?: string }>;
+  quality_report: { warnings: string[]; denoised?: boolean } | null;
+}
+
+const DEFAULT_PEAKS = Array.from({ length: 48 }, (_, i) =>
+  Number((0.25 + 0.65 * Math.abs(Math.sin(i * 0.45))).toFixed(2)),
+);
+
+function createInitialMediaLibrary(recipes: MockRecipeDetail[]): Map<string, MockMediaRecord> {
+  const map = new Map<string, MockMediaRecord>();
+  for (const r of recipes) {
+    for (const s of r.steps) {
+      if (s.audio_media_id) {
+        map.set(s.audio_media_id, {
+          id: s.audio_media_id,
+          kind: "audio",
+          status: "ready",
+          mime: "audio/wav",
+          bytes: 48_000,
+          sha256: `sha256-${s.audio_media_id}`,
+          duration_ms: s.audio_end_ms ?? 12_000,
+          width: null,
+          height: null,
+          blurhash: null,
+          peaks: DEFAULT_PEAKS,
+          loudness_lufs: s.position === 1 ? -24.5 : -16.2,
+          true_peak_db: -1.4,
+          noise_score: s.position === 1 ? 0.64 : 0.18,
+          silence_ratio: 0.14,
+          audio_fp: "fp-demo",
+          variants: [
+            {
+              role: "audio_aac",
+              key: "fixtures/step-sample.wav",
+              bytes: 48_000,
+              mime: "audio/wav",
+              url: "/fixtures/step-sample.wav",
+            },
+          ],
+          quality_report: {
+            warnings:
+              s.position === 1
+                ? ["Background noise detected — apply Denoise or re-record closer to mic."]
+                : [],
+          },
+        });
+      }
+    }
+  }
+  return map;
+}
+
 let mockRecipesStore: MockRecipeDetail[] = createInitialRecipesStore();
 let mockRecipeVersionHistory: Map<string, MockVersionEntry[]> =
   createInitialVersionsMap(mockRecipesStore);
+let mockMediaLibrary: Map<string, MockMediaRecord> =
+  createInitialMediaLibrary(mockRecipesStore);
 let mockCreatorProfile = {
   user_id: MOCK_USERS.creator.id,
   channel_name: "Chef Zainab Kitchen",
@@ -516,6 +587,7 @@ export function resetMockState() {
   mockOfflineDownloads = [];
   mockRecipesStore = createInitialRecipesStore();
   mockRecipeVersionHistory = createInitialVersionsMap(mockRecipesStore);
+  mockMediaLibrary = createInitialMediaLibrary(mockRecipesStore);
   mockCreatorProfile = {
     user_id: MOCK_USERS.creator.id,
     channel_name: "Chef Zainab Kitchen",
@@ -1360,7 +1432,44 @@ export const handlers = [
             rec.is_passive !== undefined ? Boolean(rec.is_passive) : existing?.is_passive ?? false,
           heat:
             rec.heat !== undefined ? ((rec.heat as string | null) ?? null) : existing?.heat ?? null,
-          media: existing?.media ?? [],
+          media: Array.isArray(rec.media)
+            ? rec.media.map((mItem, mIdx) => {
+                const mr = mItem as Record<string, unknown>;
+                const mId = String(mr.media_id ?? "");
+                const prev = existing?.media.find((x) => x.media_id === mId || x.id === mr.id);
+                const lib = mockMediaLibrary.get(mId);
+                return {
+                  id:
+                    (typeof mr.id === "string" && mr.id) ||
+                    prev?.id ||
+                    `20000000-0000-4000-8000-${String(9500 + mIdx + idx * 10).padStart(12, "0")}`,
+                  media_id: mId,
+                  position: typeof mr.position === "number" ? mr.position : mIdx + 1,
+                  show_at_ms: typeof mr.show_at_ms === "number" ? mr.show_at_ms : 0,
+                  hide_at_ms:
+                    mr.hide_at_ms !== undefined ? ((mr.hide_at_ms as number | null) ?? null) : null,
+                  source: prev?.source ?? ("creator" as const),
+                  alt_text: typeof mr.alt_text === "string" ? mr.alt_text : prev?.alt_text ?? "",
+                  approved: prev?.approved ?? true,
+                  media: prev?.media ?? (lib
+                    ? {
+                        id: lib.id,
+                        kind: lib.kind,
+                        status: lib.status,
+                        mime: lib.mime,
+                        blurhash: lib.blurhash,
+                        width: lib.width,
+                        height: lib.height,
+                        duration_ms: lib.duration_ms,
+                        ai_generated: false,
+                        ai_model: null,
+                        ai_prompt_hash: null,
+                        variants: lib.variants,
+                      }
+                    : null),
+                };
+              })
+            : existing?.media ?? [],
           cues: existing?.cues ?? [],
         };
       });
@@ -2489,18 +2598,107 @@ export const handlers = [
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
-    const body = (await request.json().catch(() => ({}))) as { kind?: string; mime?: string; bytes?: number };
+    const body = (await request.json().catch(() => ({}))) as {
+      kind?: "audio" | "image" | "video" | "sfx";
+      mime?: string;
+      bytes?: number;
+      sha256?: string;
+    };
+    const kind = body.kind ?? "image";
+    const mime = body.mime ?? (kind === "audio" ? "audio/webm" : "image/jpeg");
+    const bytes = Math.max(1, body.bytes ?? 1024);
+    const sha = body.sha256 ?? `sha-${Date.now()}`;
+
+    const existing = Array.from(mockMediaLibrary.values()).find((m) => m.sha256 === sha);
+    if (existing) {
+      return HttpResponse.json(
+        {
+          media_id: existing.id,
+          upload_mode: "deduped",
+          deduped: true,
+          kind: existing.kind,
+          expires_in: 900,
+        },
+        { status: 201 },
+      );
+    }
+
     const mediaId = `91000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`;
+    const isMultipart = bytes > 5 * 1024 * 1024;
+    const isAudio = kind === "audio";
+    mockMediaLibrary.set(mediaId, {
+      id: mediaId,
+      kind,
+      status: "pending",
+      mime,
+      bytes,
+      sha256: sha,
+      duration_ms: isAudio ? 9000 : null,
+      width: isAudio ? null : 1200,
+      height: isAudio ? null : 900,
+      blurhash: isAudio ? null : "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+      peaks: isAudio ? DEFAULT_PEAKS : null,
+      loudness_lufs: isAudio ? -21.0 : null,
+      true_peak_db: isAudio ? -1.8 : null,
+      noise_score: isAudio ? 0.55 : null,
+      silence_ratio: isAudio ? 0.12 : null,
+      audio_fp: isAudio ? `fp-${mediaId.slice(-6)}` : null,
+      variants: [
+        {
+          role: isAudio ? "audio_aac" : "hero_jpg",
+          key: `mock/${mediaId}`,
+          bytes,
+          mime,
+          url: isAudio ? "/fixtures/step-sample.wav" : undefined,
+        },
+      ],
+      quality_report: isAudio
+        ? {
+            warnings: ["Clip slightly quiet (-21 LUFS). Normalize or denoise for kitchen playback."],
+          }
+        : { warnings: [] },
+    });
+
+    if (isMultipart) {
+      return HttpResponse.json(
+        {
+          media_id: mediaId,
+          upload_mode: "multipart",
+          deduped: false,
+          upload_id: `upl-${mediaId.slice(-6)}`,
+          parts: [
+            { partNumber: 1, url: `/api/v1/mock-upload/${mediaId}?part=1` },
+            { partNumber: 2, url: `/api/v1/mock-upload/${mediaId}?part=2` },
+          ],
+          expires_in: 900,
+        },
+        { status: 201 },
+      );
+    }
+
     return HttpResponse.json(
       {
         media_id: mediaId,
-        upload_mode: "deduped",
-        deduped: true,
-        kind: body.kind ?? "image",
+        upload_mode: "single",
+        deduped: false,
+        put_url: `/api/v1/mock-upload/${mediaId}`,
         expires_in: 900,
       },
       { status: 201 },
     );
+  }),
+
+  http.put("*/v1/mock-upload/:id", ({ params, request }) => {
+    if (getScenarioMode(request) === "errors" || request.headers.get("x-mock-fail") === "1") {
+      return problemJson(500, "UPLOAD_ERROR", "Simulated upload error", "Try again.");
+    }
+    const id = String(params.id ?? "");
+    const rec = mockMediaLibrary.get(id);
+    if (rec) rec.status = "uploaded";
+    return new HttpResponse(null, {
+      status: 200,
+      headers: { ETag: `"etag-${id.slice(-6)}"` },
+    });
   }),
 
   http.post("*/v1/media/:id/complete", ({ params, request }) => {
@@ -2508,7 +2706,114 @@ export const handlers = [
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
-    return HttpResponse.json({ id: String(params.id ?? ""), status: "ready" });
+    const id = String(params.id ?? "");
+    const existing = mockMediaLibrary.get(id);
+    if (!existing) {
+      return HttpResponse.json({
+        id,
+        kind: "image",
+        status: "ready",
+        mime: "image/jpeg",
+        bytes: 1024,
+        sha256: `sha-${id}`,
+        duration_ms: null,
+        width: 800,
+        height: 600,
+        blurhash: null,
+        peaks: null,
+        loudness_lufs: null,
+        true_peak_db: null,
+        noise_score: null,
+        silence_ratio: null,
+        audio_fp: null,
+        variants: [],
+        quality_report: null,
+      });
+    }
+    existing.status = "ready";
+    return HttpResponse.json(existing);
+  }),
+
+  http.get("*/v1/media/:id", ({ params }) => {
+    const id = String(params.id ?? "");
+    const existing = mockMediaLibrary.get(id);
+    if (!existing) {
+      return problemJson(404, "MEDIA_NOT_FOUND", "Media not found", "Media item not found.");
+    }
+    return HttpResponse.json(existing);
+  }),
+
+  http.post("*/v1/media/:id/denoise", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    const existing = mockMediaLibrary.get(id);
+    if (!existing) {
+      return problemJson(404, "MEDIA_NOT_FOUND", "Media not found", "Media item not found.");
+    }
+    existing.noise_score = 0.08;
+    existing.loudness_lufs = -16.0;
+    existing.quality_report = { warnings: [], denoised: true };
+    return HttpResponse.json(existing);
+  }),
+
+  http.delete("*/v1/media/:id", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.id ?? "");
+    mockMediaLibrary.delete(id);
+    for (const r of mockRecipesStore) {
+      for (const s of r.steps) {
+        if (s.audio_media_id === id) {
+          s.audio_media_id = null;
+          s.audio_media = null;
+        }
+        s.media = s.media.filter((m) => m.media_id !== id);
+      }
+    }
+    return HttpResponse.json({ deleted: true, id });
+  }),
+
+  http.patch("*/v1/step-media/:id", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const id = String(params.id ?? "");
+    const body = (await request.json().catch(() => ({}))) as {
+      alt_text?: string;
+      show_at_ms?: number;
+      hide_at_ms?: number | null;
+    };
+    for (const r of mockRecipesStore) {
+      for (const s of r.steps) {
+        const sm = s.media.find((m) => m.id === id);
+        if (sm) {
+          if (typeof body.alt_text === "string") sm.alt_text = body.alt_text;
+          if (typeof body.show_at_ms === "number") sm.show_at_ms = Math.max(0, body.show_at_ms);
+          if (body.hide_at_ms !== undefined) sm.hide_at_ms = body.hide_at_ms;
+          return HttpResponse.json({
+            id: sm.id,
+            step_id: s.id,
+            media_id: sm.media_id,
+            position: sm.position,
+            show_at_ms: sm.show_at_ms,
+            hide_at_ms: sm.hide_at_ms,
+            source: sm.source,
+            alt_text: sm.alt_text,
+            approved: sm.approved,
+            ai_generated: sm.source === "ai",
+            ai_model: sm.media?.ai_model ?? null,
+            ai_prompt_hash: sm.media?.ai_prompt_hash ?? null,
+          });
+        }
+      }
+    }
+    return problemJson(404, "NOT_FOUND", "Step media not found", "Step media does not exist.");
   }),
 
   http.get("*/v1/shopping-lists", ({ request }) => {
