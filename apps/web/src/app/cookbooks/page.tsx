@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { AuthGuard } from "@/features/auth/components/AuthGuard";
+import { CookbooksListClient } from "@/features/social/CookbooksListClient";
 
 export const metadata: Metadata = {
-  title: "My Cookbooks · " + BRAND_NAME,
-  robots: { index: false, follow: false }
+  title: `My Cookbooks · ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="My Cookbooks" route="/cookbooks" access="authed" />;
+export default function CookbooksPage() {
+  return (
+    <AuthGuard>
+      <CookbooksListClient />
+    </AuthGuard>
+  );
 }

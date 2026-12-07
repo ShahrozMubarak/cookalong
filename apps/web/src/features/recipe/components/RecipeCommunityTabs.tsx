@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { copy } from "@cookalong/config";
 import { Badge, Button, EmptyState, Select } from "@cookalong/ui";
+import { CookPostComposer } from "@/features/social/CookPostComposer";
 import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
 
 interface CommentRow {
@@ -141,9 +142,13 @@ export function RecipeQaTab({
 }
 
 export function RecipeCookedTab({
+  recipeId,
+  recipeSlug,
   posts,
   ratingSummary,
 }: {
+  recipeId?: string;
+  recipeSlug?: string;
   posts: CookedRow[];
   ratingSummary?: { count: number; avg: number };
 }) {
@@ -154,6 +159,10 @@ export function RecipeCookedTab({
           ? `Average rating: ${ratingSummary.avg.toFixed(1)} ★ across ${ratingSummary.count} cooks`
           : "Be the first to finish a cook and share notes."}
       </div>
+
+      {recipeId && recipeSlug ? (
+        <CookPostComposer recipeId={recipeId} recipeSlug={recipeSlug} />
+      ) : null}
 
       {posts.length === 0 ? (
         <EmptyState title={copy.common.empty} />

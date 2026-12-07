@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { BRAND_NAME } from "@cookalong/config";
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { PublicCookbookClient } from "@/features/social/PublicCookbookClient";
 
 export const metadata: Metadata = {
-  title: "Public Cookbook · " + BRAND_NAME
+  title: `Cookbook · ${BRAND_NAME}`,
 };
 
-export default function Page() {
-  return <RoutePlaceholder title="Public Cookbook" route="/c/[cookbookId]" access="public" />;
+export default async function PublicCookbookPage({
+  params,
+}: {
+  params: Promise<{ cookbookId: string }>;
+}) {
+  const { cookbookId } = await params;
+  return <PublicCookbookClient cookbookId={cookbookId} />;
 }

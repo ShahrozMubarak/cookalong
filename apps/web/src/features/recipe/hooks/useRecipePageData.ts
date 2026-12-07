@@ -253,16 +253,19 @@ export function useRecipePageData(initialRecipe: MockRecipeDetail) {
 
   function onToggleSave() {
     if (!isAuthed) return requireAuthIntent("save");
+    if (toggleSaveMutation.isPending) return;
     toggleSaveMutation.mutate(!saved);
   }
 
   function onToggleLike() {
     if (!isAuthed) return requireAuthIntent("like");
+    if (toggleLikeMutation.isPending) return;
     toggleLikeMutation.mutate(!liked);
   }
 
   function onToggleFollow() {
     if (!isAuthed) return requireAuthIntent("follow", { creatorId: initialRecipe.creator.id });
+    if (toggleFollowMutation.isPending) return;
     toggleFollowMutation.mutate(!following);
   }
 

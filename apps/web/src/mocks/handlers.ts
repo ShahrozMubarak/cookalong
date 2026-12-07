@@ -221,7 +221,7 @@ export function setMockOfflineLatestVersion(
 
 export function resetMockState() {
   activeMockScenario = "normal";
-  mockCurrentUser = null;
+  setMockCurrentUser(null);
   failedAttemptsByEmail.clear();
   savedRecipeIds.clear();
   likedRecipeIds.clear();
@@ -1135,7 +1135,7 @@ export const handlers = [
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
-    return HttpResponse.json({ data: mockCookbooks });
+    return HttpResponse.json({ data: mockCookbooks.filter((c) => c.owner_id === user.id) });
   }),
 
   http.post("*/v1/cookbooks", async ({ request }) => {
@@ -1143,13 +1143,17 @@ export const handlers = [
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
-    const body = (await request.json()) as { title: string; visibility?: "private" | "public" };
-    const created = {
+    const body = (await request.json()) as {
+      title: string;
+      description?: string;
+      visibility?: "private" | "public" | "family";
+    };
+    const created: MockCookbookRecord = {
       id: `50000000-0000-4000-8000-${String(mockCookbooks.length + 1).padStart(12, "0")}`,
       owner_id: user.id,
       title: body.title,
       slug: body.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-      description: "",
+      description: body.description ?? "",
       visibility: body.visibility ?? "private",
       is_default_saved: false,
       recipes_count: 0,
@@ -1159,6 +1163,67 @@ export const handlers = [
     };
     mockCookbooks.push(created);
     return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.get("*/v1/cookbooks/:cookbookId", ({ params, request }) => {
+    const cookbookId = String(params.cookbookId ?? "");
+    const target = mockCookbooks.find((c) => c.id === cookbookId || c.slug === cookbookId);
+    if (!target) {
+      return problemJson(404, "NOT_FOUND", "Cookbook not found", "No cookbook matched.");
+    }
+    const user = getAuthenticatedUser(request);
+    if (target.visibility !== "public" && target.owner_id !== user?.id) {
+      return problemJson(403, "FORBIDDEN", "Private cookbook", "You do not have access to this cookbook.");
+    }
+    const items = target.recipeIds
+      .map((rid, idx) => {
+        const recipe = MOCK_RECIPES.find((r) => r.id === rid);
+        if (!recipe) return null;
+        return {
+          recipe: toRecipeSummary(recipe),
+          note: "",
+          position: idx + 1,
+          added_at: target.updated_at,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    return HttpResponse.json({ ...target, recipes_count: items.length, items });
+  }),
+
+  http.patch("*/v1/cookbooks/:cookbookId", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const cookbookId = String(params.cookbookId ?? "");
+    const target = mockCookbooks.find((c) => c.id === cookbookId);
+    if (!target || target.owner_id !== user.id) {
+      return problemJson(404, "NOT_FOUND", "Cookbook not found", "No cookbook matched.");
+    }
+    const body = (await request.json().catch(() => ({}))) as {
+      title?: string;
+      description?: string;
+      visibility?: "private" | "public" | "family";
+    };
+    if (body.title !== undefined) target.title = body.title;
+    if (body.description !== undefined) target.description = body.description;
+    if (body.visibility !== undefined) target.visibility = body.visibility;
+    target.updated_at = new Date().toISOString();
+    return HttpResponse.json(target);
+  }),
+
+  http.delete("*/v1/cookbooks/:cookbookId", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const cookbookId = String(params.cookbookId ?? "");
+    const target = mockCookbooks.find((c) => c.id === cookbookId);
+    if (!target || target.owner_id !== user.id) {
+      return problemJson(404, "NOT_FOUND", "Cookbook not found", "No cookbook matched.");
+    }
+    mockCookbooks = mockCookbooks.filter((c) => c.id !== cookbookId);
+    return HttpResponse.json({ deleted: true, id: cookbookId });
   }),
 
   http.post("*/v1/cookbooks/:cookbookId/recipes", async ({ params, request }) => {
@@ -1172,6 +1237,7 @@ export const handlers = [
     if (target && !target.recipeIds.includes(body.recipe_id)) {
       target.recipeIds.push(body.recipe_id);
       target.recipes_count = target.recipeIds.length;
+      target.updated_at = new Date().toISOString();
     }
     return HttpResponse.json(
       {
@@ -1184,6 +1250,69 @@ export const handlers = [
       },
       { status: 201 },
     );
+  }),
+
+  http.delete("*/v1/cookbooks/:cookbookId/recipes/:recipeId", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const cookbookId = String(params.cookbookId ?? "");
+    const recipeId = String(params.recipeId ?? "");
+    const target = mockCookbooks.find((c) => c.id === cookbookId && c.owner_id === user.id);
+    if (!target) {
+      return problemJson(404, "NOT_FOUND", "Cookbook not found", "No cookbook matched.");
+    }
+    target.recipeIds = target.recipeIds.filter((id) => id !== recipeId);
+    target.recipes_count = target.recipeIds.length;
+    target.updated_at = new Date().toISOString();
+    return HttpResponse.json({ removed: true, cookbook_id: cookbookId });
+  }),
+
+  http.patch("*/v1/cookbooks/:cookbookId/reorder", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const cookbookId = String(params.cookbookId ?? "");
+    const target = mockCookbooks.find((c) => c.id === cookbookId && c.owner_id === user.id);
+    if (!target) {
+      return problemJson(404, "NOT_FOUND", "Cookbook not found", "No cookbook matched.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { recipe_ids?: string[] };
+    if (Array.isArray(body.recipe_ids)) {
+      target.recipeIds = body.recipe_ids.filter((id) => target.recipeIds.includes(id));
+      target.recipes_count = target.recipeIds.length;
+      target.updated_at = new Date().toISOString();
+    }
+    return HttpResponse.json({ reordered: true, recipe_ids: target.recipeIds });
+  }),
+
+  http.post("*/v1/media/uploads", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { kind?: string; mime?: string; bytes?: number };
+    const mediaId = `91000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`;
+    return HttpResponse.json(
+      {
+        media_id: mediaId,
+        upload_mode: "deduped",
+        deduped: true,
+        kind: body.kind ?? "image",
+        expires_in: 900,
+      },
+      { status: 201 },
+    );
+  }),
+
+  http.post("*/v1/media/:id/complete", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    return HttpResponse.json({ id: String(params.id ?? ""), status: "ready" });
   }),
 
   http.get("*/v1/shopping-lists", ({ request }) => {

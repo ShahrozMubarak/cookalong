@@ -160,6 +160,8 @@ export function RecipePageClient({ initialRecipe }: { initialRecipe: MockRecipeD
                 label: copy.recipe.tabs.cookedIt,
                 content: (
                   <RecipeCookedTab
+                    recipeId={initialRecipe.id}
+                    recipeSlug={initialRecipe.slug}
                     posts={data.cookedQuery.data?.data ?? []}
                     ratingSummary={data.cookedQuery.data?.rating_summary}
                   />
