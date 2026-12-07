@@ -57,12 +57,25 @@ let mockOpenCookingSessions: Array<{
   current_step: number;
   servings: number;
 }> = [];
+interface MockStepCommentReply {
+  id: string;
+  body: string;
+  is_creator_answer?: boolean;
+  author: {
+    id?: string;
+    display_name: string;
+    handle: string;
+    role?: "viewer" | "creator" | "moderator" | "admin";
+  };
+  created_at?: string;
+}
+
 interface MockStepCommentRecord {
   id: string;
   recipe_id: string;
   step_id: string | null;
   parent_id: string | null;
-  kind: "comment" | "question" | "answer";
+  kind: "comment" | "question" | "answer" | "tip";
   body: string;
   status: "visible";
   pinned: boolean;
@@ -83,9 +96,74 @@ interface MockStepCommentRecord {
   };
   created_at: string;
   updated_at: string;
-  replies: Array<{ id: string; body: string; author: { display_name: string; handle: string } }>;
+  replies: MockStepCommentReply[];
 }
 let mockCustomComments: MockStepCommentRecord[] = [];
+const mockDeletedCommentIds = new Set<string>();
+const mockCommentEdits = new Map<string, string>();
+const mockCommentVotes = new Map<string, { voted: boolean; delta: number }>();
+const mockCommentPins = new Map<string, boolean>();
+const mockExtraReplies = new Map<string, MockStepCommentReply[]>();
+
+interface MockNotificationRecord {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string | null;
+  actor_id: string | null;
+  recipe_id: string | null;
+  data: Record<string, unknown>;
+  read_at: string | null;
+  created_at: string;
+}
+
+function createInitialNotifications(): MockNotificationRecord[] {
+  return [
+    {
+      id: "70000000-0000-4000-8000-000000000001",
+      kind: "answer",
+      title: "Chef Zainab replied to your step question",
+      body: "Simmer uncovered for the last 5 minutes.",
+      link: "/r/lahori-chicken-karahi",
+      actor_id: MOCK_USERS.creator.id,
+      recipe_id: MOCK_RECIPES[0]?.id ?? null,
+      data: {},
+      read_at: null,
+      created_at: "2026-12-07T18:00:00.000Z",
+    },
+    {
+      id: "70000000-0000-4000-8000-000000000002",
+      kind: "recipe_update",
+      title: "Lahori Chicken Karahi updated to v2",
+      body: "Added fresh ginger garnish note and refined simmer cue.",
+      link: "/r/lahori-chicken-karahi",
+      actor_id: MOCK_USERS.creator.id,
+      recipe_id: MOCK_RECIPES[0]?.id ?? null,
+      data: {},
+      read_at: null,
+      created_at: "2026-12-07T16:00:00.000Z",
+    },
+  ];
+}
+
+let mockNotifications: MockNotificationRecord[] = createInitialNotifications();
+let mockNotificationPrefs = {
+  in_app: true,
+  email: true,
+  push: false,
+  weekly_digest: true,
+  answers: true,
+  replies: true,
+  recipe_updates: true,
+  followers: false,
+};
+let mockPushSubscriptions: Array<{
+  id: string;
+  endpoint: string;
+  device_label: string;
+  created_at: string;
+}> = [];
 interface MockCookedPostRecord {
   id: string;
   recipe_id: string;
@@ -230,6 +308,23 @@ export function resetMockState() {
   mockForceMutationError = false;
   mockOpenCookingSessions = [];
   mockCustomComments = [];
+  mockDeletedCommentIds.clear();
+  mockCommentEdits.clear();
+  mockCommentVotes.clear();
+  mockCommentPins.clear();
+  mockExtraReplies.clear();
+  mockNotifications = createInitialNotifications();
+  mockNotificationPrefs = {
+    in_app: true,
+    email: true,
+    push: false,
+    weekly_digest: true,
+    answers: true,
+    replies: true,
+    recipe_updates: true,
+    followers: false,
+  };
+  mockPushSubscriptions = [];
   mockCustomCookedPosts = [];
   mockOfflineCorruptOnce = false;
   mockLatestVersionOverrides.clear();
@@ -281,10 +376,12 @@ export function setMockCurrentUser(user: MockUserProfile | null) {
 function getAuthenticatedUser(request: Request): MockUserProfile | null {
   if (mockCurrentUser) return mockCurrentUser;
   const cookieHeader = request.headers.get("cookie") ?? "";
-  if (cookieHeader.includes("rv_session=")) return MOCK_USERS.viewer;
-  if (typeof document !== "undefined" && document.cookie.includes("rv_session=mock-")) {
-    return MOCK_USERS.viewer;
-  }
+  const docCookie = typeof document !== "undefined" ? document.cookie : "";
+  const combined = `${cookieHeader}; ${docCookie}`;
+  if (combined.includes("rv_session=mock-creator")) return MOCK_USERS.creator;
+  if (combined.includes("rv_session=mock-moderator")) return MOCK_USERS.moderator;
+  if (combined.includes("rv_session=mock-admin")) return MOCK_USERS.admin;
+  if (combined.includes("rv_session=")) return MOCK_USERS.viewer;
   return null;
 }
 
@@ -704,9 +801,9 @@ export const handlers = [
         recipe_id: found.id,
         step_id: firstStepId,
         parent_id: null,
-        kind: "question" as const,
+        kind: "question",
         body: "Should the pan be smoking hot before adding aromatics?",
-        status: "visible" as const,
+        status: "visible",
         pinned: true,
         pinned_at: "2026-12-06T12:00:00.000Z",
         helpful_count: 14,
@@ -720,7 +817,7 @@ export const handlers = [
           id: MOCK_USERS.viewer.id,
           handle: MOCK_USERS.viewer.handle,
           display_name: MOCK_USERS.viewer.display_name,
-          role: "viewer" as const,
+          role: "viewer",
           trust_level: 1,
         },
         created_at: "2026-12-06T11:00:00.000Z",
@@ -729,12 +826,42 @@ export const handlers = [
           {
             id: "71000000-0000-4000-8000-000000000002",
             body: "Medium-high heat works best — warm enough for a crisp sizzle without scorching.",
-            author: { display_name: MOCK_USERS.creator.display_name, handle: MOCK_USERS.creator.handle },
+            is_creator_answer: true,
+            author: {
+              id: MOCK_USERS.creator.id,
+              display_name: MOCK_USERS.creator.display_name,
+              handle: MOCK_USERS.creator.handle,
+              role: "creator",
+            },
           },
         ],
       },
     ];
-    const allComments = [...mockCustomComments.filter((c) => c.recipe_id === found.id), ...seededComments];
+
+    const hydrate = (c: MockStepCommentRecord): MockStepCommentRecord => {
+      const vote = mockCommentVotes.get(c.id);
+      const pinOverride = mockCommentPins.get(c.id);
+      const editBody = mockCommentEdits.get(c.id);
+      const extraReplies = mockExtraReplies.get(c.id) ?? [];
+      const replies = [...c.replies, ...extraReplies];
+      const hasCreator = c.has_creator_answer || replies.some((r) => r.is_creator_answer);
+      const pinned = pinOverride ?? c.pinned;
+      return {
+        ...c,
+        body: editBody ?? c.body,
+        pinned,
+        has_pinned_answer: pinned || c.has_pinned_answer,
+        has_creator_answer: hasCreator,
+        helpful_count: Math.max(0, c.helpful_count + (vote?.delta ?? 0)),
+        viewer_voted_helpful: vote?.voted ?? c.viewer_voted_helpful,
+        replies,
+        reply_count: replies.length,
+      };
+    };
+
+    const allComments = [...mockCustomComments.filter((c) => c.recipe_id === found.id), ...seededComments]
+      .filter((c) => !mockDeletedCommentIds.has(c.id))
+      .map(hydrate);
     const filtered = allComments.filter(
       (c) => (!stepFilter || c.step_id === stepFilter) && (!kindFilter || c.kind === kindFilter),
     );
@@ -752,18 +879,70 @@ export const handlers = [
     const body = (await request.json().catch(() => ({}))) as {
       step_id?: string | null;
       parent_id?: string | null;
-      kind?: "comment" | "question";
+      kind?: "comment" | "question" | "answer" | "tip";
       body?: string;
     };
     const text = (body.body ?? "").trim();
     if (!text) {
       return problemJson(400, "INVALID_INPUT", "Comment required", "Enter a question or comment.");
     }
+    const authorRole = (user?.role as "viewer" | "creator" | "moderator" | "admin") ?? "viewer";
+    const isCreator = user?.id === found.creator.id || authorRole === "creator";
+
+    if (body.parent_id) {
+      const replyId = `71000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`;
+      const replyObj: MockStepCommentReply = {
+        id: replyId,
+        body: text,
+        is_creator_answer: isCreator,
+        author: {
+          id: user?.id ?? MOCK_USERS.viewer.id,
+          display_name: user?.display_name ?? MOCK_USERS.viewer.display_name,
+          handle: user?.handle ?? MOCK_USERS.viewer.handle,
+          role: authorRole,
+        },
+        created_at: new Date().toISOString(),
+      };
+      const existing = mockExtraReplies.get(body.parent_id) ?? [];
+      mockExtraReplies.set(body.parent_id, [...existing, replyObj]);
+      return HttpResponse.json(
+        {
+          id: replyId,
+          recipe_id: found.id,
+          step_id: body.step_id ?? null,
+          parent_id: body.parent_id,
+          kind: "answer",
+          body: text,
+          status: "visible",
+          pinned: false,
+          pinned_at: null,
+          helpful_count: 0,
+          reply_count: 0,
+          viewer_voted_helpful: false,
+          score: 1,
+          is_creator_answer: isCreator,
+          has_creator_answer: isCreator,
+          has_pinned_answer: false,
+          author: {
+            id: user?.id ?? MOCK_USERS.viewer.id,
+            handle: user?.handle ?? MOCK_USERS.viewer.handle,
+            display_name: user?.display_name ?? MOCK_USERS.viewer.display_name,
+            role: authorRole,
+            trust_level: 1,
+          },
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          replies: [],
+        },
+        { status: 201 },
+      );
+    }
+
     const created: MockStepCommentRecord = {
-      id: `71000000-0000-4000-8000-${Date.now().toString().slice(-12)}`,
+      id: `71000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`,
       recipe_id: found.id,
       step_id: body.step_id ?? null,
-      parent_id: body.parent_id ?? null,
+      parent_id: null,
       kind: body.kind ?? "question",
       body: text,
       status: "visible",
@@ -780,7 +959,7 @@ export const handlers = [
         id: user?.id ?? MOCK_USERS.viewer.id,
         handle: user?.handle ?? MOCK_USERS.viewer.handle,
         display_name: user?.display_name ?? MOCK_USERS.viewer.display_name,
-        role: (user?.role as "viewer" | "creator" | "moderator" | "admin") ?? "viewer",
+        role: authorRole,
         trust_level: 1,
       },
       created_at: new Date().toISOString(),
@@ -791,84 +970,195 @@ export const handlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
+  http.patch("*/v1/comments/:commentId", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.commentId ?? "");
+    const body = (await request.json().catch(() => ({}))) as { body?: string };
+    const text = (body.body ?? "").trim();
+    if (!text) {
+      return problemJson(400, "INVALID_INPUT", "Comment required", "Enter comment text.");
+    }
+    mockCommentEdits.set(id, text);
+    return HttpResponse.json({ id, body: text, updated_at: new Date().toISOString() });
+  }),
+
+  http.delete("*/v1/comments/:commentId", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.commentId ?? "");
+    mockDeletedCommentIds.add(id);
+    return HttpResponse.json({ deleted: true, id });
+  }),
+
+  http.post("*/v1/comments/:commentId/helpful", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.commentId ?? "");
+    mockCommentVotes.set(id, { voted: true, delta: 1 });
+    return HttpResponse.json({
+      comment_id: id,
+      helpful_count: 1,
+      viewer_voted_helpful: true,
+      author_trust_level: 1,
+    });
+  }),
+
+  http.delete("*/v1/comments/:commentId/helpful", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.commentId ?? "");
+    mockCommentVotes.set(id, { voted: false, delta: 0 });
+    return HttpResponse.json({
+      comment_id: id,
+      helpful_count: 0,
+      viewer_voted_helpful: false,
+      author_trust_level: 1,
+    });
+  }),
+
+  http.post("*/v1/comments/:commentId/pin", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.commentId ?? "");
+    mockCommentPins.set(id, true);
+    const custom = mockCustomComments.find((c) => c.id === id);
+    if (custom) {
+      custom.pinned = true;
+      custom.has_pinned_answer = true;
+      custom.pinned_at = new Date().toISOString();
+    }
+    return HttpResponse.json({
+      ...(custom ?? {
+        id,
+        recipe_id: MOCK_RECIPES[0]!.id,
+        step_id: null,
+        parent_id: null,
+        kind: "question",
+        body: "",
+        status: "visible",
+        helpful_count: 0,
+        reply_count: 0,
+        viewer_voted_helpful: false,
+        score: 1,
+        is_creator_answer: false,
+        has_creator_answer: false,
+        author: MOCK_USERS.viewer,
+        created_at: new Date().toISOString(),
+        replies: [],
+      }),
+      pinned: true,
+      has_pinned_answer: true,
+      pinned_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+  }),
+
+  http.delete("*/v1/comments/:commentId/pin", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.commentId ?? "");
+    mockCommentPins.set(id, false);
+    const custom = mockCustomComments.find((c) => c.id === id);
+    if (custom) {
+      custom.pinned = false;
+      custom.has_pinned_answer = false;
+      custom.pinned_at = null;
+    }
+    return HttpResponse.json({ id, pinned: false, has_pinned_answer: false, pinned_at: null });
+  }),
+
   http.get("*/v1/recipes/:idOrSlug/faq", ({ params }) => {
     const key = String(params.idOrSlug ?? "");
     const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key) ?? MOCK_RECIPES[0]!;
+    const pinnedCustom = mockCustomComments.filter(
+      (c) => c.recipe_id === found.id && !mockDeletedCommentIds.has(c.id) && (mockCommentPins.get(c.id) ?? c.pinned),
+    );
+    const stepsMap = new Map<string, Array<{ question: MockStepCommentRecord; answers: MockStepCommentReply[] }>>();
+
     const firstStep = found.steps[0];
+    if (firstStep && !mockDeletedCommentIds.has("71000000-0000-4000-8000-000000000001") && mockCommentPins.get("71000000-0000-4000-8000-000000000001") !== false) {
+      stepsMap.set(firstStep.id, [
+        {
+          question: {
+            id: "71000000-0000-4000-8000-000000000001",
+            recipe_id: found.id,
+            step_id: firstStep.id,
+            parent_id: null,
+            kind: "question",
+            body: "Should the pan be smoking hot before adding aromatics?",
+            status: "visible",
+            pinned: true,
+            pinned_at: "2026-12-06T12:00:00.000Z",
+            helpful_count: 14,
+            reply_count: 1,
+            viewer_voted_helpful: false,
+            score: 22,
+            is_creator_answer: false,
+            has_creator_answer: true,
+            has_pinned_answer: true,
+            author: {
+              id: MOCK_USERS.viewer.id,
+              handle: MOCK_USERS.viewer.handle,
+              display_name: MOCK_USERS.viewer.display_name,
+              role: "viewer",
+              trust_level: 1,
+            },
+            created_at: "2026-12-06T11:00:00.000Z",
+            updated_at: "2026-12-06T12:00:00.000Z",
+            replies: [],
+          },
+          answers: [
+            {
+              id: "71000000-0000-4000-8000-000000000002",
+              body: "Medium-high heat works best — warm enough for a crisp sizzle without scorching.",
+              is_creator_answer: true,
+              author: {
+                id: MOCK_USERS.creator.id,
+                handle: MOCK_USERS.creator.handle,
+                display_name: MOCK_USERS.creator.display_name,
+                role: "creator",
+              },
+            },
+          ],
+        },
+      ]);
+    }
+
+    for (const q of pinnedCustom) {
+      const sid = q.step_id ?? firstStep?.id ?? "general";
+      const existing = stepsMap.get(sid) ?? [];
+      const extra = mockExtraReplies.get(q.id) ?? [];
+      existing.push({ question: q, answers: [...q.replies, ...extra] });
+      stepsMap.set(sid, existing);
+    }
+
+    const steps = Array.from(stepsMap.entries()).map(([stepId, items]) => {
+      const stepObj = found.steps.find((s) => s.id === stepId);
+      return {
+        step_id: stepId,
+        step_position: stepObj?.position ?? 1,
+        step_title: stepObj?.title ?? "General",
+        items,
+      };
+    });
+    const totalFaqs = steps.reduce((acc, s) => acc + s.items.length, 0);
     return HttpResponse.json({
       recipe_id: found.id,
-      total_faqs: firstStep ? 1 : 0,
-      steps: firstStep
-        ? [
-            {
-              step_id: firstStep.id,
-              step_position: firstStep.position,
-              step_title: firstStep.title,
-              items: [
-                {
-                  question: {
-                    id: "71000000-0000-4000-8000-000000000001",
-                    recipe_id: found.id,
-                    step_id: firstStep.id,
-                    parent_id: null,
-                    kind: "question" as const,
-                    body: "Should the pan be smoking hot before adding aromatics?",
-                    status: "visible" as const,
-                    pinned: true,
-                    pinned_at: "2026-12-06T12:00:00.000Z",
-                    helpful_count: 14,
-                    reply_count: 1,
-                    viewer_voted_helpful: false,
-                    score: 22,
-                    is_creator_answer: false,
-                    has_creator_answer: true,
-                    has_pinned_answer: true,
-                    author: {
-                      id: MOCK_USERS.viewer.id,
-                      handle: MOCK_USERS.viewer.handle,
-                      display_name: MOCK_USERS.viewer.display_name,
-                      role: "viewer" as const,
-                      trust_level: 1,
-                    },
-                    created_at: "2026-12-06T11:00:00.000Z",
-                    updated_at: "2026-12-06T12:00:00.000Z",
-                    replies: [],
-                  },
-                  answers: [
-                    {
-                      id: "71000000-0000-4000-8000-000000000002",
-                      recipe_id: found.id,
-                      step_id: firstStep.id,
-                      parent_id: "71000000-0000-4000-8000-000000000001",
-                      kind: "answer" as const,
-                      body: "Medium-high heat works best — warm enough for a crisp sizzle without scorching.",
-                      status: "visible" as const,
-                      pinned: true,
-                      pinned_at: "2026-12-06T12:05:00.000Z",
-                      helpful_count: 18,
-                      reply_count: 0,
-                      viewer_voted_helpful: false,
-                      score: 30,
-                      is_creator_answer: true,
-                      has_creator_answer: true,
-                      has_pinned_answer: true,
-                      author: {
-                        id: MOCK_USERS.creator.id,
-                        handle: MOCK_USERS.creator.handle,
-                        display_name: MOCK_USERS.creator.display_name,
-                        role: "creator" as const,
-                        trust_level: 3,
-                      },
-                      created_at: "2026-12-06T12:05:00.000Z",
-                      updated_at: "2026-12-06T12:05:00.000Z",
-                      replies: [],
-                    },
-                  ],
-                },
-              ],
-            },
-          ]
-        : [],
+      total_faqs: totalFaqs,
+      steps,
     });
   }),
 
@@ -1983,23 +2273,140 @@ export const handlers = [
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }
+    const url = new URL(request.url);
+    const unreadOnly = url.searchParams.get("unread_only") === "true";
+    const items = unreadOnly ? mockNotifications.filter((n) => !n.read_at) : mockNotifications;
+    const unreadCount = mockNotifications.filter((n) => !n.read_at).length;
     return HttpResponse.json({
-      data: [
-        {
-          id: "70000000-0000-4000-8000-000000000001",
-          kind: "answer",
-          title: "Chef replied to your step question",
-          body: "Simmer uncovered for the last 5 minutes.",
-          link: "/r/chicken-biryani",
-          actor_id: MOCK_USERS.creator.id,
-          recipe_id: MOCK_RECIPES[0]?.id ?? null,
-          data: {},
-          read_at: null,
-          created_at: new Date().toISOString(),
-        },
-      ],
+      data: items,
       next_cursor: null,
-      unread_count: 2,
+      unread_count: unreadCount,
+    });
+  }),
+
+  http.post("*/v1/notifications/read-all", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const now = new Date().toISOString();
+    let marked = 0;
+    mockNotifications = mockNotifications.map((n) => {
+      if (!n.read_at) marked += 1;
+      return n.read_at ? n : { ...n, read_at: now };
+    });
+    return HttpResponse.json({ marked_read: marked });
+  }),
+
+  http.post("*/v1/notifications/:notificationId/read", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.notificationId ?? "");
+    const now = new Date().toISOString();
+    let updated: MockNotificationRecord | null = null;
+    mockNotifications = mockNotifications.map((n) => {
+      if (n.id === id) {
+        updated = { ...n, read_at: n.read_at ?? now };
+        return updated;
+      }
+      return n;
+    });
+    if (!updated) {
+      return problemJson(404, "NOT_FOUND", "Notification not found", "No notification matched.");
+    }
+    return HttpResponse.json(updated);
+  }),
+
+  http.get("*/v1/notifications/preferences", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    return HttpResponse.json(mockNotificationPrefs);
+  }),
+
+  http.put("*/v1/notifications/preferences", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as Partial<typeof mockNotificationPrefs>;
+    mockNotificationPrefs = { ...mockNotificationPrefs, ...body };
+    return HttpResponse.json(mockNotificationPrefs);
+  }),
+
+  http.get("*/v1/notifications/push-subscriptions", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    return HttpResponse.json({ data: mockPushSubscriptions });
+  }),
+
+  http.post("*/v1/notifications/push-subscriptions", async ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { endpoint?: string; device_label?: string };
+    const sub = {
+      id: `75000000-0000-4000-8000-${String(mockPushSubscriptions.length + 1).padStart(12, "0")}`,
+      endpoint: body.endpoint ?? "https://push.cookalong.test/sub",
+      device_label: body.device_label ?? "web",
+      created_at: new Date().toISOString(),
+    };
+    mockPushSubscriptions = [sub, ...mockPushSubscriptions];
+    return HttpResponse.json(sub, { status: 201 });
+  }),
+
+  http.delete("*/v1/notifications/push-subscriptions/:subscriptionId", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const id = String(params.subscriptionId ?? "");
+    mockPushSubscriptions = mockPushSubscriptions.filter((s) => s.id !== id);
+    return HttpResponse.json({ deleted: true, id });
+  }),
+
+  http.post("*/v1/notifications/test", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const testNotif: MockNotificationRecord = {
+      id: `70000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`,
+      kind: "system",
+      title: "Test notification delivered",
+      body: "Push and in-app delivery check succeeded.",
+      link: "/notifications",
+      actor_id: user.id,
+      recipe_id: null,
+      data: {},
+      read_at: null,
+      created_at: new Date().toISOString(),
+    };
+    mockNotifications = [testNotif, ...mockNotifications];
+    return HttpResponse.json(testNotif, { status: 201 });
+  }),
+
+  http.get("*/v1/stream", ({ request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user) {
+      return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
+    }
+    const lastId = request.headers.get("Last-Event-ID");
+    const payload = lastId
+      ? ""
+      : `id: evt-1\nevent: notification\ndata: ${JSON.stringify(mockNotifications[0] ?? { id: "evt-1" })}\n\n`;
+    return new HttpResponse(payload, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+      },
     });
   }),
 

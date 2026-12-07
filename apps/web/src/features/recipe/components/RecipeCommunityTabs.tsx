@@ -1,21 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { copy } from "@cookalong/config";
-import { Badge, Button, EmptyState, Select } from "@cookalong/ui";
+import { Badge, Button, EmptyState } from "@cookalong/ui";
+import { RecipeCommentsSection, type CommentThreadRecord } from "@/features/comments/RecipeCommentsSection";
 import { CookPostComposer } from "@/features/social/CookPostComposer";
 import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
-
-interface CommentRow {
-  id: string;
-  step_id: string | null;
-  body: string;
-  pinned: boolean;
-  helpful_count: number;
-  author: { display_name: string; handle: string };
-  replies: Array<{ id?: string; body?: string; author?: { display_name?: string } }>;
-}
 
 interface CookedRow {
   id: string;
@@ -81,63 +71,13 @@ export function RecipeQaTab({
   comments,
 }: {
   recipe: MockRecipeDetail;
-  comments: CommentRow[];
+  comments: unknown[];
 }) {
-  const [stepFilter, setStepFilter] = useState("all");
-  const filtered =
-    stepFilter === "all"
-      ? comments
-      : comments.filter((c) => c.step_id === stepFilter);
-
-  const sorted = [...filtered].sort((a, b) => Number(b.pinned) - Number(a.pinned));
-
   return (
-    <section aria-label={copy.recipe.tabs.qa} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Select
-          label="Filter by step"
-          value={stepFilter}
-          onValueChange={setStepFilter}
-          options={[
-            { value: "all", label: "All steps" },
-            ...recipe.steps.map((s) => ({
-              value: s.id,
-              label: `Step ${s.position}${s.title ? `: ${s.title}` : ""}`,
-            })),
-          ]}
-        />
-        <span className="text-xs text-[var(--ui-muted)]">{copy.recipe.askQuestionHint}</span>
-      </div>
-
-      {sorted.length === 0 ? (
-        <EmptyState title={copy.common.empty} />
-      ) : (
-        <ul className="space-y-3">
-          {sorted.map((item) => (
-            <li key={item.id} className="border border-[var(--ui-border)] p-3 space-y-2 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{item.author.display_name}</span>
-                <div className="flex items-center gap-2">
-                  {item.pinned ? <Badge tone="info">{copy.recipe.pinnedBadge}</Badge> : null}
-                  <span className="text-xs text-[var(--ui-muted)]">{`${item.helpful_count} helpful`}</span>
-                </div>
-              </div>
-              <p>{item.body}</p>
-              {item.replies.length > 0 ? (
-                <div className="border-l-2 border-[var(--ui-border)] pl-3 text-xs space-y-1">
-                  {item.replies.map((rep, idx) => (
-                    <div key={rep.id ?? idx}>
-                      <strong>{rep.author?.display_name ?? "Creator"}: </strong>
-                      <span>{rep.body}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <RecipeCommentsSection
+      recipe={recipe}
+      initialComments={comments as CommentThreadRecord[]}
+    />
   );
 }
 
