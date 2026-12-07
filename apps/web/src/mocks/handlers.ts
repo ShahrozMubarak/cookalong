@@ -348,7 +348,71 @@ function createInitialRecipesStore(): MockRecipeDetail[] {
   return firstDraft ? [...cloned, firstDraft] : cloned;
 }
 
+interface MockVersionEntry {
+  id: string;
+  recipe_id: string;
+  version_no: number;
+  changelog: string;
+  created_by: string;
+  created_at: string;
+  snapshot: MockRecipeDetail;
+}
+
+const ALLERGEN_RULES: Array<[string, RegExp]> = [
+  ["peanut", /\bpeanuts?\b|\bpeanut butter\b/i],
+  ["dairy", /\bmilk\b|\bcream\b|\bbutter\b|\bghee\b|\byogurt\b|\bpaneer\b|\bcheese\b/i],
+  ["gluten", /\bwheat\b|\bflour\b|\bmaida\b|\bnaan\b|\bbread\b|\bsoy sauce\b/i],
+  ["egg", /\beggs?\b|\bmayo\b/i],
+  ["soy", /\bsoy\b|\btofu\b|\bedamame\b/i],
+  ["sesame", /\bsesame\b|\btahini\b/i],
+  ["tree_nut", /\balmonds?\b|\bcashews?\b|\bpistachios?\b|\bwalnuts?\b/i],
+];
+
+function computeAutoAllergens(
+  ingredients: Array<{ raw_text: string }>,
+  mayContain: string[],
+): { auto: string[]; combined: string[] } {
+  const auto = new Set<string>();
+  for (const ing of ingredients) {
+    for (const [allergen, pattern] of ALLERGEN_RULES) {
+      if (pattern.test(ing.raw_text)) {
+        auto.add(allergen);
+      }
+    }
+  }
+  const combined = new Set<string>([...auto, ...mayContain]);
+  return { auto: [...auto], combined: [...combined] };
+}
+
+function createInitialVersionsMap(recipes: MockRecipeDetail[]): Map<string, MockVersionEntry[]> {
+  const map = new Map<string, MockVersionEntry[]>();
+  for (const r of recipes) {
+    if (r.status === "published" && (r.version_no ?? 0) >= 1) {
+      const maxV = r.version_no ?? 1;
+      const entries: MockVersionEntry[] = Array.from({ length: maxV }, (_, idx) => {
+        const v = maxV - idx;
+        return {
+          id: `80000000-0000-4000-8000-${String(v).padStart(12, "0")}`,
+          recipe_id: r.id,
+          version_no: v,
+          changelog:
+            v === 1
+              ? "Initial voice-guided recipe published."
+              : `Updated simmer timer and clarified spice bloom cue in v${v}.`,
+          created_by: MOCK_USERS.creator.id,
+          created_at: `2026-12-0${Math.min(7, v + 1)}T10:00:00.000Z`,
+          snapshot: structuredClone(r),
+        };
+      });
+      map.set(r.id, entries);
+    }
+  }
+  return map;
+}
+
 let mockRecipesStore: MockRecipeDetail[] = createInitialRecipesStore();
+let mockRecipeVersionHistory: Map<string, MockVersionEntry[]> =
+  createInitialVersionsMap(mockRecipesStore);
 let mockCreatorProfile = {
   user_id: MOCK_USERS.creator.id,
   channel_name: "Chef Zainab Kitchen",
@@ -451,6 +515,7 @@ export function resetMockState() {
   mockLatestVersionOverrides.clear();
   mockOfflineDownloads = [];
   mockRecipesStore = createInitialRecipesStore();
+  mockRecipeVersionHistory = createInitialVersionsMap(mockRecipesStore);
   mockCreatorProfile = {
     user_id: MOCK_USERS.creator.id,
     channel_name: "Chef Zainab Kitchen",
@@ -1185,9 +1250,192 @@ export const handlers = [
     return HttpResponse.json({ deleted: true, id: found.id });
   }),
 
+  http.patch("*/v1/recipes/:idOrSlug", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    if (!found || found.status === "removed") {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    if (
+      request.headers.get("x-mock-conflict") === "1" ||
+      (typeof body.title === "string" && body.title.includes("[CONFLICT]"))
+    ) {
+      return problemJson(
+        409,
+        "CONFLICT",
+        "Version conflict",
+        "Another edit was saved to the server. Reload or choose how to resolve.",
+      );
+    }
+
+    if (typeof body.title === "string") found.title = body.title.trim() || found.title;
+    if (typeof body.summary === "string") found.summary = body.summary;
+    if (body.cover_media_id !== undefined) {
+      found.cover_media_id = (body.cover_media_id as string | null) ?? null;
+    }
+    if (typeof body.visibility === "string") {
+      found.visibility = body.visibility as MockRecipeDetail["visibility"];
+    }
+    if (typeof body.difficulty === "string") {
+      found.difficulty = body.difficulty as MockRecipeDetail["difficulty"];
+    }
+    if (typeof body.servings_default === "number") {
+      found.servings_default = Math.max(1, body.servings_default);
+    }
+    if (typeof body.active_min === "number") found.active_min = Math.max(0, body.active_min);
+    if (typeof body.total_min === "number") found.total_min = Math.max(0, body.total_min);
+    if (typeof body.source === "string") {
+      found.source = body.source as MockRecipeDetail["source"];
+    }
+    if (typeof body.cuisine === "string") {
+      found.cuisine = body.cuisine.trim()
+        ? {
+            id: found.cuisine?.id ?? "20000000-0000-4000-8000-000000000901",
+            slug: body.cuisine.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+            name: body.cuisine.trim(),
+          }
+        : null;
+    }
+    if (Array.isArray(body.tags)) {
+      found.tags = body.tags.map((t, idx) => ({
+        id: `20000000-0000-4000-8000-${String(950 + idx).padStart(12, "0")}`,
+        slug: String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        name: String(t),
+      }));
+    }
+    if (Array.isArray(body.may_contain_allergens)) {
+      found.may_contain_allergens = body.may_contain_allergens.map(String);
+    }
+    if (Array.isArray(body.ingredients)) {
+      found.ingredients = body.ingredients.map((item, idx) => {
+        const rec = item as Record<string, unknown>;
+        return {
+          id:
+            (typeof rec.id === "string" && rec.id) ||
+            `20000000-0000-4000-8000-${String(9100 + idx).padStart(12, "0")}`,
+          group_name: typeof rec.group_name === "string" && rec.group_name ? rec.group_name : "Main",
+          position: typeof rec.position === "number" ? rec.position : idx + 1,
+          raw_text: String(rec.raw_text ?? ""),
+          quantity: typeof rec.quantity === "number" ? rec.quantity : null,
+          unit_code: typeof rec.unit_code === "string" ? rec.unit_code : null,
+          canonical_id: null,
+          canonical_name: null,
+          note: typeof rec.note === "string" ? rec.note : "",
+          optional: Boolean(rec.optional),
+        };
+      });
+    }
+    if (Array.isArray(body.steps)) {
+      found.steps = body.steps.map((item, idx) => {
+        const rec = item as Record<string, unknown>;
+        const existing = found.steps.find((s) => s.id === rec.id) ?? found.steps[idx];
+        const stepId =
+          (typeof rec.id === "string" && rec.id) ||
+          existing?.id ||
+          `20000000-0000-4000-8000-${String(9200 + idx).padStart(12, "0")}`;
+        return {
+          id: stepId,
+          position: typeof rec.position === "number" ? rec.position : idx + 1,
+          title: String(rec.title ?? `Step ${idx + 1}`),
+          text: typeof rec.text === "string" ? rec.text : "",
+          audio_media_id:
+            rec.audio_media_id !== undefined
+              ? ((rec.audio_media_id as string | null) ?? null)
+              : existing?.audio_media_id ?? null,
+          audio_media: existing?.audio_media ?? null,
+          audio_start_ms: existing?.audio_start_ms ?? null,
+          audio_end_ms: existing?.audio_end_ms ?? null,
+          timer_seconds:
+            rec.timer_seconds !== undefined
+              ? ((rec.timer_seconds as number | null) ?? null)
+              : existing?.timer_seconds ?? null,
+          timer_label: typeof rec.timer_label === "string" ? rec.timer_label : existing?.timer_label ?? "",
+          tip: typeof rec.tip === "string" ? rec.tip : existing?.tip ?? "",
+          is_passive:
+            rec.is_passive !== undefined ? Boolean(rec.is_passive) : existing?.is_passive ?? false,
+          heat:
+            rec.heat !== undefined ? ((rec.heat as string | null) ?? null) : existing?.heat ?? null,
+          media: existing?.media ?? [],
+          cues: existing?.cues ?? [],
+        };
+      });
+    }
+
+    const allergenSummary = computeAutoAllergens(found.ingredients, found.may_contain_allergens);
+    found.auto_allergens = allergenSummary.auto;
+    found.allergens = allergenSummary.combined;
+    found.allergen_warnings = allergenSummary.combined;
+    found.has_allergen_warning = allergenSummary.combined.length > 0;
+    if (found.status === "published") {
+      found.has_unpublished_changes = true;
+    }
+    found.updated_at = new Date().toISOString();
+    return HttpResponse.json(found);
+  }),
+
+  http.post("*/v1/recipes/:idOrSlug/publish", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const key = String(params.idOrSlug ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    if (!found || found.status === "removed") {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    const body = (await request.json().catch(() => ({}))) as { changelog?: string };
+    const changelog = body.changelog?.trim() ?? "";
+    if (found.status === "published" && !changelog) {
+      return problemJson(
+        400,
+        "CHANGELOG_REQUIRED",
+        "Changelog required",
+        "Add a short note explaining what changed in this published version.",
+      );
+    }
+    const hasUnapprovedAi = found.steps.some((s) =>
+      s.media.some((m) => m.source === "ai" && !m.approved),
+    );
+    if (hasUnapprovedAi) {
+      return problemJson(
+        400,
+        "UNAPPROVED_AI_MEDIA",
+        "Review pending AI images",
+        "Approve, replace, or remove unapproved AI images before publishing.",
+      );
+    }
+
+    const nextVersion = found.status === "published" ? (found.version_no ?? 1) + 1 : Math.max(1, found.version_no ?? 1);
+    found.status = "published";
+    if (found.visibility === "private") found.visibility = "public";
+    found.version_no = nextVersion;
+    found.has_unpublished_changes = false;
+    found.published_at = found.published_at ?? new Date().toISOString();
+    found.updated_at = new Date().toISOString();
+
+    const list = mockRecipeVersionHistory.get(found.id) ?? [];
+    list.unshift({
+      id: `80000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}`,
+      recipe_id: found.id,
+      version_no: nextVersion,
+      changelog: changelog || "Initial published version.",
+      created_by: user.id,
+      created_at: new Date().toISOString(),
+      snapshot: structuredClone(found),
+    });
+    mockRecipeVersionHistory.set(found.id, list);
+
+    return HttpResponse.json(found);
+  }),
+
   http.get("*/v1/recipes/:idOrSlug/scaled", ({ params, request }) => {
     const key = String(params.idOrSlug ?? "");
-    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
     if (!found || found.status === "removed") {
       return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
     }
@@ -1312,23 +1560,60 @@ export const handlers = [
 
   http.get("*/v1/recipes/:idOrSlug/versions", ({ params }) => {
     const key = String(params.idOrSlug ?? "");
-    const found = MOCK_RECIPES.find((r) => r.id === key || r.slug === key || r.short_id === key);
-    const maxV = found?.version_no ?? 1;
-    const versions = Array.from({ length: maxV }, (_, idx) => {
-      const v = maxV - idx;
-      return {
-        id: `80000000-0000-4000-8000-${String(v).padStart(12, "0")}`,
-        recipe_id: found?.id ?? key,
-        version_no: v,
-        changelog:
-          v === 1
-            ? "Initial voice-guided recipe published."
-            : `Updated simmer timer and clarified spice bloom cue in v${v}.`,
-        created_by: MOCK_USERS.creator.id,
-        created_at: `2026-12-0${Math.min(7, v + 1)}T10:00:00.000Z`,
-      };
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const list = found ? mockRecipeVersionHistory.get(found.id) ?? [] : [];
+    return HttpResponse.json({
+      versions: list.map((v) => ({
+        id: v.id,
+        recipe_id: v.recipe_id,
+        version_no: v.version_no,
+        changelog: v.changelog,
+        created_by: v.created_by,
+        created_at: v.created_at,
+      })),
     });
-    return HttpResponse.json({ versions });
+  }),
+
+  http.get("*/v1/recipes/:idOrSlug/versions/:versionRef", ({ params }) => {
+    const key = String(params.idOrSlug ?? "");
+    const versionRef = String(params.versionRef ?? "");
+    const found = mockRecipesStore.find((r) => r.id === key || r.slug === key || r.short_id === key);
+    const list = found ? mockRecipeVersionHistory.get(found.id) ?? [] : [];
+    const match = list.find(
+      (v) => String(v.version_no) === versionRef || v.id === versionRef,
+    );
+    if (!match) {
+      return problemJson(404, "VERSION_NOT_FOUND", "Version not found", "Recipe version not found.");
+    }
+    return HttpResponse.json(match.snapshot);
+  }),
+
+  http.post("*/v1/recipes/:idOrSlug/versions/:versionRef/restore", ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const key = String(params.idOrSlug ?? "");
+    const versionRef = String(params.versionRef ?? "");
+    const idx = mockRecipesStore.findIndex((r) => r.id === key || r.slug === key || r.short_id === key);
+    if (idx < 0) {
+      return problemJson(404, "RECIPE_NOT_FOUND", "Recipe not found", "Recipe does not exist.");
+    }
+    const current = mockRecipesStore[idx]!;
+    const list = mockRecipeVersionHistory.get(current.id) ?? [];
+    const match = list.find(
+      (v) => String(v.version_no) === versionRef || v.id === versionRef,
+    );
+    if (!match) {
+      return problemJson(404, "VERSION_NOT_FOUND", "Version not found", "Recipe version not found.");
+    }
+    const restored: MockRecipeDetail = {
+      ...structuredClone(match.snapshot),
+      has_unpublished_changes: true,
+      updated_at: new Date().toISOString(),
+    };
+    mockRecipesStore[idx] = restored;
+    return HttpResponse.json(restored);
   }),
 
   http.get("*/v1/recipes/:idOrSlug/comments", ({ params, request }) => {
@@ -1769,23 +2054,101 @@ export const handlers = [
     });
   }),
 
-  http.get("*/v1/sfx", () =>
-    HttpResponse.json({
-      data: [
-        {
-          id: "84000000-0000-4000-8000-000000000001",
-          slug: "pan-sizzle",
-          title: "Pan sizzle",
-          tags: ["sizzle", "fry"],
-          description: "Warm pan aromatics sizzle reference",
-          storage_key: "fixtures/step-sample.wav",
-          url: "/fixtures/step-sample.wav",
-          duration_ms: 2500,
-          license: "CC0",
-        },
-      ],
-    }),
-  ),
+  http.get("*/v1/sfx", ({ request }) => {
+    const url = new URL(request.url);
+    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+    const items = [
+      {
+        id: "84000000-0000-4000-8000-000000000001",
+        slug: "pan-sizzle",
+        title: "Pan sizzle",
+        tags: ["sizzle", "fry"],
+        description: "Warm pan aromatics sizzle reference",
+        storage_key: "fixtures/step-sample.wav",
+        url: "/fixtures/step-sample.wav",
+        duration_ms: 2500,
+        license: "CC0",
+      },
+      {
+        id: "84000000-0000-4000-8000-000000000002",
+        slug: "tempering-tadka",
+        title: "Cumin tadka crackle",
+        tags: ["tadka", "tempering", "spices"],
+        description: "Whole cumin seeds sputtering in hot ghee",
+        storage_key: "fixtures/step-sample.wav",
+        url: "/fixtures/step-sample.wav",
+        duration_ms: 3100,
+        license: "CC0",
+      },
+      {
+        id: "84000000-0000-4000-8000-000000000003",
+        slug: "gentle-simmer",
+        title: "Gentle simmer bubble",
+        tags: ["simmer", "curry"],
+        description: "Low-heat curry sauce bubbling steadily",
+        storage_key: "fixtures/step-sample.wav",
+        url: "/fixtures/step-sample.wav",
+        duration_ms: 4000,
+        license: "CC0",
+      },
+      {
+        id: "84000000-0000-4000-8000-000000000004",
+        slug: "crisp-onion-brown",
+        title: "Crisp golden onion fry",
+        tags: ["onion", "saute"],
+        description: "Sautéing sliced onions losing moisture",
+        storage_key: "fixtures/step-sample.wav",
+        url: "/fixtures/step-sample.wav",
+        duration_ms: 2800,
+        license: "CC0",
+      },
+    ];
+    const filtered = q
+      ? items.filter(
+          (s) =>
+            s.title.toLowerCase().includes(q) ||
+            s.description.toLowerCase().includes(q) ||
+            s.tags.some((t) => t.toLowerCase().includes(q)),
+        )
+      : items;
+    return HttpResponse.json({ data: filtered });
+  }),
+
+  http.put("*/v1/steps/:stepId/cues", async ({ params, request }) => {
+    const user = getAuthenticatedUser(request);
+    if (!user || (user.role !== "creator" && user.role !== "admin")) {
+      return problemJson(403, "FORBIDDEN", "Creator account required", "Creator access required.");
+    }
+    const stepId = String(params.stepId ?? "");
+    const body = (await request.json().catch(() => ({}))) as {
+      cues?: Array<{
+        kind: "sound" | "sight" | "smell" | "texture";
+        text: string;
+        at_ms?: number | null;
+        sfx_id?: string | null;
+        recorded_media_id?: string | null;
+      }>;
+    };
+    const nextCues = (body.cues ?? []).map((cue, idx) => ({
+      id: `85000000-0000-4000-8000-${String(idx + 1).padStart(12, "0")}`,
+      step_id: stepId,
+      kind: cue.kind,
+      text: cue.text,
+      at_ms: cue.at_ms ?? null,
+      sfx_id: cue.sfx_id ?? null,
+      recorded_media_id: cue.recorded_media_id ?? null,
+      source: "creator" as const,
+      audio_mix: { gain_db: -2, duck_db: -6 },
+      approved: true,
+    }));
+    for (const r of mockRecipesStore) {
+      const step = r.steps.find((s) => s.id === stepId);
+      if (step) {
+        step.cues = nextCues;
+      }
+    }
+    return HttpResponse.json({ data: nextCues });
+  }),
 
   http.get("*/v1/recipes/:idOrSlug/cooked", ({ params }) => {
     const key = String(params.idOrSlug ?? "");
