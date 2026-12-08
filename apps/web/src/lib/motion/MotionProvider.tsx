@@ -24,8 +24,8 @@ export function MotionProvider({ children }: { children: ReactNode }) {
     gsap.registerPlugin(ScrollTrigger);
     ScrollTrigger.config({ ignoreMobileResize: true });
 
-    // Do not mount a second Lenis on the legacy landing route `/` or when reduced motion is enabled
-    if (reducedMotion || pathname === "/") {
+    // Disable Lenis when reduced motion is enabled; enabled across app and native `/` landing
+    if (reducedMotion) {
       return;
     }
 
