@@ -33,6 +33,13 @@ import {
   useScrub,
 } from "@/lib/motion";
 import { useIsland } from "@/lib/island";
+import {
+  PolaroidDevelop,
+  ReceiptPrint,
+  SpiceJar,
+  StickerPeel,
+  triggerReceiptPrint,
+} from "@/components/delight";
 import { createMicLevelController, VoiceOrb, type VoiceOrbState } from "@/features/voice";
 import { resolveEffectiveTheme, useUiStore } from "@/stores/uiStore";
 
@@ -58,6 +65,11 @@ export function UiGalleryClient() {
   const [orbLevel, setOrbLevel] = useState(0);
   const [orbForceFallback, setOrbForceFallback] = useState(false);
   const micCtrlRef = useRef<ReturnType<typeof createMicLevelController> | null>(null);
+  const [receiptPlayKey, setReceiptPlayKey] = useState(0);
+  const [polaroidKey, setPolaroidKey] = useState(0);
+  const [spiceCooks, setSpiceCooks] = useState(9);
+  const [spicePinchKey, setSpicePinchKey] = useState(0);
+  const [stickerPeeled, setStickerPeeled] = useState(false);
 
   useEffect(() => {
     const timers = cycleTimersRef.current;
@@ -630,6 +642,110 @@ export function UiGalleryClient() {
               checked={orbForceFallback}
               onCheckedChange={setOrbForceFallback}
             />
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-6" data-testid="dev-ui-delight-section">
+        <div className="space-y-1">
+          <h2 className="type-h2 text-[color:var(--text)]">{copy.delight.sectionTitle}</h2>
+          <p className="text-sm text-[color:var(--text)]">{copy.delight.sectionSubtitle}</p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
+            <ReceiptPrint
+              listId="demo-list"
+              listTitle="Friday Karahi Shop"
+              playKey={receiptPlayKey}
+              items={[
+                { id: "1", quantity: "500", unit: "g", name: "Chicken" },
+                { id: "2", quantity: "4", unit: "pc", name: "Tomatoes" },
+                { id: "3", quantity: "2", unit: "tbsp", name: "Ginger paste" },
+                { id: "4", quantity: "1", unit: "tbsp", name: "Cumin seeds" },
+                { id: "5", quantity: "1", unit: "tsp", name: "Red chili" },
+                { id: "6", quantity: "3", unit: "pc", name: "Green chilies" },
+                { id: "7", quantity: "1", unit: "bunch", name: "Fresh coriander" },
+                { id: "8", quantity: "2", unit: "tbsp", name: "Ghee" },
+                { id: "9", quantity: "1", unit: "tsp", name: "Salt" },
+              ]}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setReceiptPlayKey((k) => k + 1);
+                triggerReceiptPrint({
+                  listId: "demo-list",
+                  listTitle: "Friday Karahi Shop",
+                  items: [
+                    { id: "1", quantity: "500", unit: "g", name: "Chicken" },
+                    { id: "2", quantity: "4", unit: "pc", name: "Tomatoes" },
+                    { id: "3", quantity: "2", unit: "tbsp", name: "Ginger paste" },
+                    { id: "4", quantity: "1", unit: "tbsp", name: "Cumin seeds" },
+                    { id: "5", quantity: "1", unit: "tsp", name: "Red chili" },
+                    { id: "6", quantity: "3", unit: "pc", name: "Green chilies" },
+                    { id: "7", quantity: "1", unit: "bunch", name: "Fresh coriander" },
+                    { id: "8", quantity: "2", unit: "tbsp", name: "Ghee" },
+                    { id: "9", quantity: "1", unit: "tsp", name: "Salt" },
+                  ],
+                });
+              }}
+            >
+              {copy.delight.demoReceiptCta}
+            </Button>
+          </div>
+
+          <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <PolaroidDevelop
+                src="/favicon.ico"
+                alt="Lahori Chicken Karahi"
+                caption="Lahori Chicken Karahi"
+                tiltDeg={-2}
+                draggable
+                developKey={polaroidKey}
+              />
+            </div>
+            <Button type="button" variant="secondary" onClick={() => setPolaroidKey((k) => k + 1)}>
+              {copy.delight.demoPolaroidCta}
+            </Button>
+          </div>
+
+          <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
+            <SpiceJar
+              totalCooks={spiceCooks}
+              playPinch={spicePinchKey > 0}
+              pinchKey={spicePinchKey}
+            />
+            <div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setSpiceCooks((c) => c + 1);
+                  setSpicePinchKey((k) => k + 1);
+                }}
+              >
+                {copy.delight.spiceJarPinchCta}
+              </Button>
+            </div>
+          </div>
+
+          <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
+            <StickerPeel
+              id="demo-milestone"
+              title="First 10 cooks"
+              subtitle={copy.delight.stickerPeeledLabel}
+              tone="sage"
+              peeled={stickerPeeled}
+              onPeel={() => setStickerPeeled(true)}
+            />
+            <div>
+              <Button type="button" variant="ghost" onClick={() => setStickerPeeled(false)}>
+                {copy.delight.demoStickerCta}
+              </Button>
+            </div>
           </div>
         </div>
       </section>

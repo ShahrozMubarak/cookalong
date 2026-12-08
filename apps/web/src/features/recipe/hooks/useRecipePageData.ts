@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { copy, ROUTES } from "@cookalong/config";
 import { useToast } from "@cookalong/ui";
+import { triggerReceiptPrint } from "@/components/delight";
 import { analyticsClient } from "@/lib/analytics";
 import { getApiClient } from "@/lib/api";
 import { getApiErrorResult } from "@/lib/errors";
@@ -314,7 +315,21 @@ export function useRecipePageData(initialRecipe: MockRecipeDetail) {
       notify({ title: err.message, tone: "error" });
       return;
     }
-    notify({ title: `Added ingredients to ${listTitle}`, tone: "success" });
+    const shownReceipt = triggerReceiptPrint({
+      listId,
+      listTitle,
+      items: initialRecipe.ingredients.map((ing) => ({
+        id: ing.id,
+        quantity: ing.quantity !== null && ing.quantity !== undefined ? String(ing.quantity) : undefined,
+        unit: ing.unit_code ?? undefined,
+        name: ing.canonical_name ?? ing.raw_text,
+      })),
+      onOpenList: (id) => router.push(`/lists/${id}`),
+      screenKey: `recipe:${initialRecipe.id}`,
+    });
+    if (!shownReceipt) {
+      notify({ title: `Added ingredients to ${listTitle}`, tone: "success" });
+    }
   }
 
   async function onDownloadOffline(tier: "lite" | "standard") {

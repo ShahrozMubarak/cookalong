@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { copy, ROUTES } from "@cookalong/config";
 import { Button, useToast } from "@cookalong/ui";
+import { PolaroidDevelop } from "@/components/delight";
 import { recipeKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 import { uploadImageStub } from "@/lib/uploadStub";
@@ -24,8 +25,17 @@ export function CookPostComposer({
   const [note, setNote] = useState("");
   const [tweaksInput, setTweaksInput] = useState("");
   const [photoMediaId, setPhotoMediaId] = useState<string | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreviewUrl && photoPreviewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(photoPreviewUrl);
+      }
+    };
+  }, [photoPreviewUrl]);
 
   if (sessionStatus !== "authed") {
     return (
@@ -45,15 +55,22 @@ export function CookPostComposer({
     setPhotoError(null);
     if (!file) {
       setPhotoMediaId(null);
+      setPhotoPreviewUrl(null);
       return;
     }
     const result = await uploadImageStub(file);
     if (!result.ok) {
       setPhotoError(result.error);
       setPhotoMediaId(null);
+      setPhotoPreviewUrl(null);
       return;
     }
     setPhotoMediaId(result.mediaId);
+    const nextUrl =
+      typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(file)
+        : "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'/>";
+    setPhotoPreviewUrl(nextUrl);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -83,6 +100,7 @@ export function CookPostComposer({
       setNote("");
       setTweaksInput("");
       setPhotoMediaId(null);
+      setPhotoPreviewUrl(null);
       notify({ title: copy.social.cookPostSaved, tone: "success" });
       await queryClient.invalidateQueries({ queryKey: [...recipeKeys.detail(recipeId), "cooked"] });
     } finally {
@@ -141,6 +159,16 @@ export function CookPostComposer({
         ) : null}
         {photoMediaId ? (
           <p className="text-xs text-[var(--ui-muted)]">{`Photo attached (${photoMediaId.slice(0, 8)}…)`}</p>
+        ) : null}
+        {photoPreviewUrl ? (
+          <div className="pt-2">
+            <PolaroidDevelop
+              src={photoPreviewUrl}
+              alt={copy.social.photoLabel}
+              caption={note.trim() || copy.delight.polaroidCaptionFallback}
+              developKey={photoMediaId ?? photoPreviewUrl}
+            />
+          </div>
         ) : null}
       </div>
 

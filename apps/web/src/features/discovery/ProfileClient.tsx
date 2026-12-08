@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { copy, ROUTES } from "@cookalong/config";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Tabs, useToast } from "@cookalong/ui";
+import { SpiceJar, StickerPeel } from "@/components/delight";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
 import { profileKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
@@ -203,6 +204,19 @@ export function ProfileClient({ handle }: { handle: string }) {
           ) : null}
         </div>
       </header>
+
+      <section
+        aria-label={copy.delight.spiceJarTitle}
+        className="flex flex-wrap items-center gap-6 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4"
+      >
+        <SpiceJar totalCooks={(recipesQuery.data?.data?.length ?? 0) + 10} playPinch={false} size={88} />
+        <StickerPeel
+          id="milestone-10"
+          title="First 10 cooks"
+          subtitle={copy.delight.stickerPeeledLabel}
+          tone="butter"
+        />
+      </section>
 
       <Tabs
         defaultValue="recipes"

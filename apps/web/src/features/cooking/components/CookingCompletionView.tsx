@@ -2,9 +2,10 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { copy } from "@cookalong/config";
 import { Badge, Button, Input, Textarea, useToast } from "@cookalong/ui";
+import { delightBudget, PolaroidDevelop, SpiceJar } from "@/components/delight";
 import { analyticsClient } from "@/lib/analytics";
 import { recipeKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
@@ -35,8 +36,22 @@ export function CookingCompletionView({
   const [note, setNote] = useState("");
   const [tweaksText, setTweaksText] = useState("");
   const [photoName, setPhotoName] = useState<string | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [pinchAllowed, setPinchAllowed] = useState(false);
+
+  useEffect(() => {
+    setPinchAllowed(delightBudget.claim(`complete:${recipe.id}`, "spice-jar"));
+  }, [recipe.id]);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreviewUrl && photoPreviewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(photoPreviewUrl);
+      }
+    };
+  }, [photoPreviewUrl]);
 
   const pairsQuery = useQuery({
     queryKey: recipeKeys.pairsWell(recipe.id),
@@ -82,6 +97,15 @@ export function CookingCompletionView({
   const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     setPhotoName(file ? file.name : null);
+    if (!file) {
+      setPhotoPreviewUrl(null);
+      return;
+    }
+    const url =
+      typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(file)
+        : "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'/>";
+    setPhotoPreviewUrl(url);
   };
 
   const handleSaveRecipe = async () => {
@@ -113,8 +137,13 @@ export function CookingCompletionView({
   return (
     <main className="mx-auto max-w-2xl p-6 space-y-6">
       <section aria-label={copy.cooking.completedTitle} className="border border-[var(--ui-border)] p-6 space-y-4">
-        <h1 className="text-2xl font-semibold">{copy.cooking.completedTitle}</h1>
-        <p className="text-sm text-[var(--ui-muted)]">{`${recipe.title} · ${copy.cooking.completedSubtitle}`}</p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold">{copy.cooking.completedTitle}</h1>
+            <p className="text-sm text-[var(--ui-muted)]">{`${recipe.title} · ${copy.cooking.completedSubtitle}`}</p>
+          </div>
+          <SpiceJar totalCooks={11} playPinch={pinchAllowed} size={88} />
+        </div>
 
         <form
           className="space-y-4 pt-2 border-t border-[var(--ui-border)]"
@@ -166,6 +195,16 @@ export function CookingCompletionView({
               className="text-sm"
             />
             {photoName ? <Badge>{photoName}</Badge> : null}
+            {photoPreviewUrl ? (
+              <div className="pt-2">
+                <PolaroidDevelop
+                  src={photoPreviewUrl}
+                  alt={photoName ?? copy.cooking.addDishPhoto}
+                  caption={note.trim() || recipe.title}
+                  developKey={photoName ?? photoPreviewUrl}
+                />
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
