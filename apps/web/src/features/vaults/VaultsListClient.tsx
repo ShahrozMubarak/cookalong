@@ -66,14 +66,14 @@ export function VaultsListClient() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-[var(--color-text)]">{copy.vaults.title}</h1>
-        <p className="text-sm text-[var(--color-muted)]">{copy.vaults.subtitle}</p>
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-6 text-[color:var(--text)]">
+      <header className="space-y-2 rounded-[var(--radius-card)] bg-[var(--cream)] p-6">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.vaults.title}</h1>
+        <p className="text-sm font-semibold text-[color:var(--text)]">{copy.vaults.subtitle}</p>
       </header>
 
-      <section className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-        <h2 className="text-base font-semibold text-[var(--color-text)] mb-3">
+      <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5">
+        <h2 className="text-base font-bold text-[color:var(--text)] mb-3">
           {copy.vaults.createSectionTitle}
         </h2>
         <form onSubmit={handleCreate} className="flex flex-col gap-3 sm:flex-row sm:items-end">

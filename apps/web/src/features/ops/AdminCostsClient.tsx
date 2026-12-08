@@ -45,26 +45,26 @@ export function AdminCostsClient() {
   const maxDayCost = Math.max(1, ...data.by_day.map((d) => d.cost_usd));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-[var(--color-text)]">{copy.admin.costsTitle}</h1>
-        <p className="text-sm text-[var(--color-muted)]">{copy.admin.costsSubtitle}</p>
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 text-[color:var(--text)] tabular-nums">
+      <header className="space-y-1 border-b border-[var(--border)] pb-4">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.admin.costsTitle}</h1>
+        <p className="text-sm font-medium text-[color:var(--text)]">{copy.admin.costsSubtitle}</p>
       </header>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <div className="text-xs uppercase text-[var(--color-muted)]">
+        <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <div className="text-xs font-bold uppercase text-[color:var(--text)]">
             {copy.admin.dailyBudgetLabel}
           </div>
-          <div className="mt-1 text-2xl font-bold text-[var(--color-text)]">
+          <div className="mt-1 text-2xl font-extrabold text-[color:var(--text)]">
             ${data.daily_budget_usd.toFixed(2)}
           </div>
         </div>
-        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <div className="text-xs uppercase text-[var(--color-muted)]">
+        <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <div className="text-xs font-bold uppercase text-[color:var(--text)]">
             {copy.admin.totalSpentLabel}
           </div>
-          <div className="mt-1 text-2xl font-bold text-[var(--color-text)]">
+          <div className="mt-1 text-2xl font-extrabold text-[color:var(--text)]">
             ${data.total_spent_usd.toFixed(2)}
           </div>
         </div>

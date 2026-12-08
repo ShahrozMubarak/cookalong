@@ -41,15 +41,15 @@ export function ModQueueClient() {
   });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-[var(--color-text)]">{copy.moderation.title}</h1>
-        <p className="text-sm text-[var(--color-muted)]">{copy.moderation.subtitle}</p>
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 text-[color:var(--text)]">
+      <header className="space-y-1 border-b border-[var(--border)] pb-4">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.moderation.title}</h1>
+        <p className="text-sm font-medium text-[color:var(--text)]">{copy.moderation.subtitle}</p>
       </header>
 
       <section
         aria-label="Queue filters"
-        className="grid grid-cols-1 gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:grid-cols-3"
+        className="grid grid-cols-1 gap-3 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:grid-cols-3"
       >
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium text-[var(--color-text)]">

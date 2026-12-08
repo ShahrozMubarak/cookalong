@@ -45,10 +45,10 @@ export function AdminMetricsClient() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-      <header className="flex flex-wrap items-center justify-between gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--color-text)]">{copy.admin.metricsTitle}</h1>
-          <p className="text-sm text-[var(--color-muted)]">{copy.admin.metricsSubtitle}</p>
+          <h1 className="type-h1 text-[color:var(--text)]">{copy.admin.metricsTitle}</h1>
+          <p className="text-sm font-medium text-[color:var(--text)]">{copy.admin.metricsSubtitle}</p>
         </div>
         <div className="flex items-center gap-2">
           <Badge tone={m.status === "healthy" ? "info" : "warn"}>{m.status}</Badge>

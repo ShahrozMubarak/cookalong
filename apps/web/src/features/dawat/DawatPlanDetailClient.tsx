@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { copy } from "@cookalong/config";
 import { Badge, Button, ErrorState, Skeleton } from "@cookalong/ui";
+import { TicketTear } from "@/components/delight";
 import { getApiClient } from "@/lib/api";
 import { mapApiError, type ApiProblem } from "@/lib/errors";
 import { dawatKeys } from "@/lib/query-keys";
@@ -14,6 +16,7 @@ interface DawatPlanDetailClientProps {
 }
 
 export function DawatPlanDetailClient({ planId }: DawatPlanDetailClientProps) {
+  const router = useRouter();
   const planQuery = useQuery({
     queryKey: dawatKeys.detail(planId),
     queryFn: async () => {
@@ -58,17 +61,17 @@ export function DawatPlanDetailClient({ planId }: DawatPlanDetailClientProps) {
   const plan = planQuery.data;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-6 text-[color:var(--text)]">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--border)] pb-4">
+        <div className="space-y-2">
           <Link
             href="/dawat"
-            className="text-xs font-medium text-[var(--color-muted)] hover:underline"
+            className="text-xs font-bold text-[color:var(--text)] hover:underline"
           >
             ← {copy.dawat.backToPlannerCta}
           </Link>
-          <h1 className="text-2xl font-bold text-[var(--color-text)]">{plan.title}</h1>
-          <div className="flex flex-wrap gap-2 text-xs text-[var(--color-muted)]">
+          <h1 className="type-h1 text-[color:var(--text)]">{plan.title}</h1>
+          <div className="flex flex-wrap gap-2 text-xs font-semibold tabular-nums">
             <Badge tone="neutral">{plan.dishes.length} dishes</Badge>
             <Badge tone="neutral">{plan.cooks} cook(s)</Badge>
             <Badge tone="neutral">{plan.burners} burner(s)</Badge>
@@ -79,6 +82,13 @@ export function DawatPlanDetailClient({ planId }: DawatPlanDetailClientProps) {
           <Button type="button">{copy.dawat.startRunModeCta}</Button>
         </Link>
       </header>
+
+      <TicketTear
+        title={plan.title}
+        subtitle={`${plan.dishes.length} dishes · ${plan.cooks} cook(s)`}
+        ctaLabel={copy.delight.ticketTearButton}
+        onTear={() => router.push(`/dawat/${plan.id}/run`)}
+      />
 
       <DawatTimelineView plan={plan} />
     </div>

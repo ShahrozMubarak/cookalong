@@ -204,14 +204,18 @@ export function DawatRunClient({ planId }: DawatRunClientProps) {
       <li
         key={entry.key}
         data-testid={`run-item-${bucket}`}
-        className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-3"
+        className={`rounded-[var(--radius-card)] bg-[var(--surface)] p-5 space-y-3 ${
+          bucket === "now"
+            ? "border-2 border-[var(--ink)]"
+            : "border border-[var(--border)]"
+        }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={bucket === "now" ? "info" : "neutral"}>
               {formatTMinus(entry.item.at_offset_min)}
             </Badge>
-            <span className="text-xs font-medium text-[var(--color-muted)]">
+            <span className="text-xs font-bold tabular-nums text-[color:var(--text)]">
               {formatClockTime(entry.effectiveAtMs)}
               {entry.snoozedMin > 0 ? ` (+${entry.snoozedMin}m)` : ""}
             </span>
@@ -219,16 +223,16 @@ export function DawatRunClient({ planId }: DawatRunClientProps) {
               {entry.item.action}
             </Badge>
           </div>
-          <span className="text-xs text-[var(--color-muted)]">
+          <span className="text-xs font-bold tabular-nums text-[color:var(--text)]">
             {Math.max(1, Math.round(entry.item.duration_sec / 60))} min
           </span>
         </div>
 
         <div>
-          <div className="text-base font-semibold text-[var(--color-text)]">
+          <div className="text-lg font-bold text-[color:var(--text)]">
             {entry.item.recipe_title}
           </div>
-          <div className="text-sm text-[var(--color-text)]">
+          <div className="text-sm font-medium text-[color:var(--text)]">
             Step {entry.item.step_position}: {entry.item.step_title}
           </div>
         </div>
@@ -266,14 +270,14 @@ export function DawatRunClient({ planId }: DawatRunClientProps) {
   }
 
   return (
-    <main className="min-h-screen bg-[var(--color-bg)] px-4 py-5">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] pb-4">
+    <main className="min-h-screen bg-[var(--canvas)] px-4 py-6 text-[color:var(--text)]">
+      <div className="mx-auto max-w-4xl space-y-8">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
           <div className="space-y-1">
-            <h1 className="text-xl font-bold text-[var(--color-text)]">
+            <h1 className="type-h1 text-[color:var(--text)]">
               {plan.title} · {copy.dawat.runModeTitle}
             </h1>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums text-[color:var(--text)]">
               <span data-testid="run-clock-readout">{formatClockTime(effectiveNowMs)}</span>
               {manualOffsetMin !== 0 && (
                 <span>
