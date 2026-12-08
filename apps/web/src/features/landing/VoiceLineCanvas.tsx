@@ -8,6 +8,7 @@ export interface VoiceLineCanvasProps {
   audioBinsRef?: { current: Uint8Array | null };
   audioActive?: boolean;
   audioLevel?: number;
+  dormant?: boolean;
   height?: number;
   className?: string;
   dataTestId?: string;
@@ -26,6 +27,7 @@ export function VoiceLineCanvas({
   audioBinsRef,
   audioActive = false,
   audioLevel = 0,
+  dormant = false,
   height = 176,
   className = "",
   dataTestId = "voice-line-canvas",
@@ -43,6 +45,8 @@ export function VoiceLineCanvas({
   audioActiveRef.current = audioActive;
   const audioLevelRef = useRef(audioLevel);
   audioLevelRef.current = audioLevel;
+  const dormantRef = useRef(dormant);
+  dormantRef.current = dormant;
   const halvedRef = useRef(halved);
   halvedRef.current = halved;
 
@@ -133,10 +137,9 @@ export function VoiceLineCanvas({
         const norm = (i / Math.max(1, count - 1)) * 2 - 1;
         const centerBell = Math.exp(-norm * norm * 2.4);
         const ripple = 0.5 + 0.5 * Math.sin(i * 0.55);
-        const barH = Math.max(
-          8,
-          height * (0.12 + 0.42 * centerBell * (0.55 + 0.45 * ripple)),
-        );
+        const barH = dormantRef.current
+          ? 6
+          : Math.max(8, height * (0.12 + 0.42 * centerBell * (0.55 + 0.45 * ripple)));
         const x = i * gap + (gap - barWidth) / 2;
         const y = (height - barH) / 2;
         const isCenterAccent = Math.abs(i - midIndex) <= accentRadius;
@@ -241,7 +244,9 @@ export function VoiceLineCanvas({
         const dome = Math.exp(-centered * centered * 2.1);
 
         let target = 0.08;
-        if (usingAudio && bins) {
+        if (dormantRef.current && !audioActiveRef.current) {
+          target = 0.055;
+        } else if (usingAudio && bins) {
           const binFloat = Math.pow(u, 1.35) * (bins.length - 1);
           const lo = Math.floor(binFloat);
           const hi = Math.min(bins.length - 1, lo + 1);
@@ -343,6 +348,7 @@ export function VoiceLineCanvas({
       data-testid={dataTestId}
       data-voice-bars={barCount}
       data-voice-mode={reducedMotion ? "reduced-motion" : halved ? "adaptive-half" : "full"}
+      data-voice-dormant={dormant ? "true" : "false"}
       data-voice-paused={isOffScreen ? "true" : "false"}
       className={`relative w-full select-none ${className}`}
       style={{ height: `${height}px` }}

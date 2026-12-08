@@ -107,6 +107,62 @@ export const copy = {
       { key: "done", label: "Checks settle calmly when saved", title: "Saved for offline" },
       { key: "offline", label: "Keep cooking even in dead Wi-Fi zones", title: "Offline — still playing" },
     ],
+    scale: {
+      heading: "Scale it. Plan a dawat.",
+      subtitle: "Slide servings for two or sixteen — timings align into one calm kitchen clock.",
+      servingsLabel: "Servings",
+      decreaseServings: "Decrease servings",
+      increaseServings: "Increase servings",
+      ingredients: [
+        { name: "Roma tomatoes", baseAmount: 250, unit: "g" },
+        { name: "Bone-in chicken", baseAmount: 400, unit: "g" },
+        { name: "Ginger-garlic paste", baseAmount: 1, unit: "tbsp" },
+        { name: "Fresh coriander", baseAmount: 15, unit: "g" },
+      ],
+      timelineLabel: "Sunday Dawat · 19:30 Dinner",
+      dishes: [
+        { tMinus: "T-01:15", dish: "Yakhni Pulao", cue: "Soak basmati and toast whole spices" },
+        { tMinus: "T-00:40", dish: "Lahori Karahi", cue: "High-flame tomato blister & ginger finish" },
+        { tMinus: "T-00:10", dish: "Mint Raita & Naan", cue: "Whisk chilled yogurt and plate warm" },
+      ],
+      ticketTitle: "Sunday Dawat Menu",
+      ticketAction: "Open Dawat planner",
+    },
+    studio: {
+      heading: "From voice to recipe.",
+      subtitle:
+        "Speak once in the Studio while you cook — your voice splits into step blocks, markers snap photos in time, and retention bars flag where cooks pause.",
+      ctaLabel: "Open Creator Studio",
+      segments: [
+        { label: "01 · Warm pan", duration: "0:24", dropPercent: 18, flagged: false },
+        { label: "02 · Blister tomatoes", duration: "0:48", dropPercent: 64, flagged: true },
+        { label: "03 · Coriander finish", duration: "0:32", dropPercent: 14, flagged: false },
+      ],
+      flaggedNote: "Most replays here — consider adding a timer or closer photo.",
+    },
+    family: {
+      heading: "Family voices.",
+      subtitle:
+        "Keep a grandmother's cadence, pauses, and little hints intact beside her handwritten card.",
+      playCta: "Listen to Dadi's note",
+      stopCta: "Stop voice note",
+      handwrittenAlt: "Handwritten family recipe card cutout",
+    },
+    finalCta: {
+      heading: "Put the phone down and cook.",
+      subtitle: "Open any recipe, press play, and follow by ear.",
+    },
+    footer: {
+      copyright: "Cookalong",
+      links: [
+        { label: "How it works", href: "/how-it-works" },
+        { label: "About", href: "/about" },
+        { label: "Guidelines", href: "/guidelines" },
+        { label: "Terms", href: "/terms" },
+        { label: "Privacy", href: "/privacy" },
+        { label: "Contact", href: "/contact" },
+      ],
+    },
   },
   common: {
     loading: "Loading...",
@@ -1042,6 +1098,10 @@ export const copy = {
     demoReceiptCta: "Print shopping receipt",
     demoPolaroidCta: "Develop Polaroid",
     demoStickerCta: "Reset sticker",
+    ticketLabel: "Kitchen ticket",
+    ticketTearHint: "Swipe across the dotted line to tear",
+    ticketTearButton: "Start",
+    ticketTornLabel: "Ticket torn — ready",
   },
   reorder: {
     sectionTitle: "Drag and reorder",
