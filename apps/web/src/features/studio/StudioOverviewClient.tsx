@@ -79,10 +79,10 @@ export function StudioOverviewClient() {
     <main className="mx-auto max-w-6xl p-6 space-y-6 text-sm">
       <UnverifiedGate actionLabel="publish recipes" />
 
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ui-border)] pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
         <div>
-          <h1 className="text-2xl font-semibold">{copy.studio.overviewTitle}</h1>
-          {data ? <p className="text-xs text-[var(--ui-muted)]">{data.channel_name}</p> : null}
+          <h1 className="type-h1 text-[color:var(--text)]">{copy.studio.overviewTitle}</h1>
+          {data ? <p className="text-xs font-semibold text-[color:var(--text)]">{data.channel_name}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Analytics range" className="flex gap-1">
@@ -100,7 +100,7 @@ export function StudioOverviewClient() {
           </div>
           <Link
             href={ROUTES.studioNewRecipe}
-            className="ui-touch-target inline-flex items-center border border-[var(--ui-fg)] bg-[var(--ui-fg)] px-4 font-medium text-[var(--ui-bg)]"
+            className="ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] bg-[var(--ink)] px-5 font-bold text-[color:var(--text-inverse)]"
           >
             {copy.studio.newRecipeCta}
           </Link>
@@ -153,26 +153,60 @@ export function StudioOverviewClient() {
               </div>
 
               {widget.id === "metrics" ? (
-                <section
-                  aria-label="Channel metrics"
-                  className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
-                >
-                  {[
-                    { label: "Views", value: data.totals.views.toLocaleString() },
-                    {
-                      label: "Listening time",
-                      value: `${Math.round(data.totals.listen_seconds / 60).toLocaleString()} min`,
-                    },
-                    { label: "Cooks completed", value: data.totals.cooks_completed.toLocaleString() },
-                    { label: "Followers gained", value: `+${data.totals.followers_gained}` },
-                    { label: "Saves", value: data.totals.saves.toLocaleString() },
-                    { label: "Downloads", value: data.totals.downloads.toLocaleString() },
-                  ].map((tile) => (
-                    <div key={tile.label} className="border border-[var(--ui-border)] p-3 space-y-1">
-                      <div className="text-xs text-[var(--ui-muted)]">{tile.label}</div>
-                      <div className="text-xl font-semibold tabular-nums">{tile.value}</div>
+                <section aria-label="Channel metrics" className="space-y-4">
+                  <div
+                    data-testid="studio-hero-metric"
+                    className="flex flex-wrap items-end justify-between gap-4 rounded-[var(--radius-control)] bg-[var(--surface-2)] p-4"
+                  >
+                    <div>
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-[color:var(--text)]">
+                        {`Views (${days}d)`}
+                      </div>
+                      <div className="mt-1 text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-[color:var(--text)]">
+                        {data.totals.views.toLocaleString()}
+                      </div>
                     </div>
-                  ))}
+                    <svg
+                      role="img"
+                      aria-label="Channel views trend sparkline"
+                      viewBox="0 0 120 36"
+                      className="h-9 w-32 shrink-0"
+                    >
+                      <polyline
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        points="4,28 24,22 44,25 68,14 92,16 114,6"
+                      />
+                      <circle cx="114" cy="6" r="4" fill="var(--accent)" />
+                    </svg>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    {[
+                      { label: "Views", value: data.totals.views.toLocaleString() },
+                      {
+                        label: "Listening time",
+                        value: `${Math.round(data.totals.listen_seconds / 60).toLocaleString()} min`,
+                      },
+                      { label: "Cooks completed", value: data.totals.cooks_completed.toLocaleString() },
+                      { label: "Followers gained", value: `+${data.totals.followers_gained}` },
+                      { label: "Saves", value: data.totals.saves.toLocaleString() },
+                      { label: "Downloads", value: data.totals.downloads.toLocaleString() },
+                    ].map((tile) => (
+                      <div
+                        key={tile.label}
+                        className="rounded-[var(--radius-control)] bg-[var(--surface-2)] p-3 space-y-1"
+                      >
+                        <div className="text-xs font-semibold text-[color:var(--text)]">{tile.label}</div>
+                        <div className="text-xl font-bold tabular-nums text-[color:var(--text)]">
+                          {tile.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </section>
               ) : null}
 

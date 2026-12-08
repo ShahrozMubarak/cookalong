@@ -399,22 +399,63 @@ export function RecipeAnalyticsClient({ recipeId }: { recipeId: string }) {
               value: "steps",
               label: copy.studioAnalytics.tabs.steps,
               content: (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  {(steps?.steps ?? []).length > 0 ? (
+                    <section
+                      data-testid="analytics-step-heatmap"
+                      aria-label="Step drop-off bar summary"
+                      className="rounded-[var(--radius-card)] bg-[var(--surface-2)] p-4 space-y-3"
+                    >
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-[color:var(--text)]">
+                        Step completion heatmap
+                      </div>
+                      <div className="flex h-20 items-end gap-2">
+                        {(steps?.steps ?? []).map((s) => {
+                          const flagged = Boolean(s.insight) || s.drop_off_pct >= 20;
+                          return (
+                            <div
+                              key={`heat-${s.step_id}`}
+                              className="flex flex-1 flex-col items-center gap-1"
+                            >
+                              <div className="flex h-14 w-full items-end rounded-[6px] bg-[var(--surface)] p-0.5">
+                                <span
+                                  data-flagged-heat={flagged ? "true" : "false"}
+                                  style={{ height: `${Math.max(12, s.completion_rate)}%` }}
+                                  className={`block w-full rounded-[4px] ${
+                                    flagged ? "bg-[var(--accent)]" : "bg-[var(--ink)]"
+                                  }`}
+                                />
+                              </div>
+                              <span className="text-[11px] font-bold tabular-nums text-[color:var(--text)]">
+                                {`S${s.position}`}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ) : null}
+
                   {(steps?.steps ?? []).map((s) => (
-                    <div key={s.step_id} className="border border-[var(--ui-border)] p-3 space-y-2">
+                    <div key={s.step_id} className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold">{`Step ${s.position}: ${s.title}`}</span>
+                        <span className="font-bold text-[color:var(--text)]">{`Step ${s.position}: ${s.title}`}</span>
                         <Link
                           href={`/studio/recipes/${recipeId}/edit?tab=steps&step=${s.position}`}
-                          className="underline text-xs font-medium"
+                          className="underline text-xs font-bold text-[color:var(--text)]"
                         >
                           {copy.studioAnalytics.editThisStep}
                         </Link>
                       </div>
-                      <div className="h-2 w-full border border-[var(--ui-border)] bg-[var(--ui-surface)]">
-                        <div className="h-full bg-[var(--ui-fg)]" style={{ width: `${s.completion_rate}%` }} />
+                      <div className="h-2.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--surface-2)]">
+                        <div
+                          className={`h-full rounded-[var(--radius-pill)] ${
+                            s.insight || s.drop_off_pct >= 20 ? "bg-[var(--accent)]" : "bg-[var(--ink)]"
+                          }`}
+                          style={{ width: `${s.completion_rate}%` }}
+                        />
                       </div>
-                      <div className="flex flex-wrap gap-3 text-xs text-[var(--ui-muted)]">
+                      <div className="flex flex-wrap gap-3 text-xs font-semibold tabular-nums text-[color:var(--text)]">
                         <span>{`Completion: ${s.completion_rate}%`}</span>
                         <span>{`Drop-off: ${s.drop_off_pct}%`}</span>
                         <span>{`Replays: ${s.seeks_and_replays}`}</span>

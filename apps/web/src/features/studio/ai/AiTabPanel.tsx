@@ -479,6 +479,42 @@ export function AiTabPanel({
             </div>
           </div>
 
+          {/* Visual waveform-splitting timeline mirroring real AI build job states (no pot) */}
+          <div
+            data-testid="ai-waveform-split"
+            className="grid grid-cols-2 gap-2 rounded-[var(--radius-control)] bg-[var(--surface-2)] p-3 sm:grid-cols-4"
+          >
+            {(activeJob.children ?? []).map((stage, idx) => {
+              const done = stage.status === "succeeded";
+              const running = stage.status === "running";
+              return (
+                <div
+                  key={`wave-block-${stage.id}`}
+                  data-stage-kind={stage.kind}
+                  data-stage-status={stage.status}
+                  className={`flex items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-xs font-bold ${
+                    done
+                      ? "bg-[var(--ink)] text-[color:var(--text-inverse)]"
+                      : "border border-[var(--border)] bg-[var(--surface)] text-[color:var(--text)]"
+                  }`}
+                >
+                  <span className="truncate">{`${idx + 1}. ${stage.kind}`}</span>
+                  <span aria-hidden="true" className="inline-flex items-center gap-[2px]">
+                    {[8, 14, 10].map((h, barIdx) => (
+                      <span
+                        key={barIdx}
+                        style={{ height: `${done ? h : Math.round(h * 0.5)}px` }}
+                        className={`w-[2.5px] rounded-full ${
+                          running || (done && barIdx === 1) ? "bg-[var(--accent)]" : "bg-current"
+                        }`}
+                      />
+                    ))}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
             {(activeJob.children ?? []).map((stage) => (
               <li key={stage.id} className="border border-[var(--ui-border)] p-2 flex items-center justify-between gap-1">

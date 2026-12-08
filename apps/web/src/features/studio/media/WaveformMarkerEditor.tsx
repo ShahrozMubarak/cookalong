@@ -59,11 +59,23 @@ export function WaveformMarkerEditor({
     });
   };
 
-  return (
-    <div className="space-y-3 border border-[var(--ui-border)] p-3">
-      <div className="text-xs font-semibold">{copy.uploads.waveformHeading}</div>
+  const updateTimingFromPointer = (id: string, clientX: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const nextMs = Math.round((ratio * safeDuration) / 100) * 100;
+    setTimings((cur) => ({ ...cur, [id]: nextMs }));
+  };
 
-      <div ref={trackRef} className="relative border border-[var(--ui-border)] bg-[var(--ui-surface)] p-2">
+  return (
+    <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="text-xs font-extrabold uppercase tracking-wider text-[color:var(--text)]">
+        {copy.uploads.waveformHeading}
+      </div>
+
+      <div ref={trackRef} className="relative rounded-[var(--radius-control)] bg-[var(--surface-2)] p-3">
         <svg
           role="img"
           aria-label="Audio waveform bars"
@@ -80,8 +92,9 @@ export function WaveformMarkerEditor({
                 y={Math.round((60 - h) / 2)}
                 width={6}
                 height={h}
+                rx={3}
                 fill="currentColor"
-                opacity={0.75}
+                opacity={0.78}
               />
             );
           })}
@@ -89,7 +102,7 @@ export function WaveformMarkerEditor({
 
         {mediaItems.map((item, idx) => {
           const ms = timings[item.id] ?? item.show_at_ms;
-          const pct = Math.max(0, Math.min(95, (ms / safeDuration) * 100));
+          const pct = Math.max(0, Math.min(92, (ms / safeDuration) * 100));
           return (
             <button
               key={item.id}
@@ -99,6 +112,21 @@ export function WaveformMarkerEditor({
               aria-valuemin={0}
               aria-valuemax={safeDuration}
               aria-valuenow={ms}
+              aria-valuetext={`${(ms / 1000).toFixed(1)}s`}
+              onPointerDown={(e) => {
+                if (typeof e.currentTarget.setPointerCapture === "function") {
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore in synthetic pointer events
+                  }
+                }
+              }}
+              onPointerMove={(e) => {
+                if (e.buttons === 1) {
+                  updateTimingFromPointer(item.id, e.clientX);
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === "ArrowRight") {
                   e.preventDefault();
@@ -115,8 +143,9 @@ export function WaveformMarkerEditor({
                 }
               }}
               style={{ left: `${pct}%` }}
-              className="mt-1 inline-flex items-center border border-[var(--ui-fg)] bg-[var(--ui-bg)] px-2 py-0.5 text-xs font-mono relative"
+              className="mt-2 inline-flex min-h-[36px] cursor-grab items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--ink)] px-3 py-1 text-xs font-bold tabular-nums text-[color:var(--text-inverse)] active:cursor-grabbing relative"
             >
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--accent)]" />
               {`#${idx + 1} ${(ms / 1000).toFixed(1)}s`}
             </button>
           );

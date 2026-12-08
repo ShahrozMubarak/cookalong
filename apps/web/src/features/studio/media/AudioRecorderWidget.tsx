@@ -141,7 +141,7 @@ export function AudioRecorderWidget({
           {copy.recorder.magicChecklistTitle}
         </button>
       </div>
-      <p className="text-[var(--ui-muted)]">{copy.recorder.micExplainerBody}</p>
+      <p className="text-[color:var(--text)]">{copy.recorder.micExplainerBody}</p>
 
       {showChecklist ? (
         <ul className="border border-[var(--ui-border)] bg-[var(--ui-surface)] p-2 space-y-1 list-disc pl-5">
@@ -192,15 +192,15 @@ export function AudioRecorderWidget({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(level * 100)}
-            className="h-2 w-full border border-[var(--ui-border)] bg-[var(--ui-surface)]"
+            className="h-2.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--surface-2)]"
           >
             <div
-              className="h-full bg-[var(--ui-fg)]"
+              className="h-full rounded-[var(--radius-pill)] bg-[var(--accent)]"
               style={{ width: `${Math.round(level * 100)}%` }}
             />
           </div>
           {silenceWarn ? (
-            <p role="status" className="text-amber-700">
+            <p role="status" className="font-bold text-[color:var(--text)]">
               {copy.recorder.silenceWarning}
             </p>
           ) : null}
@@ -231,7 +231,12 @@ export function AudioRecorderWidget({
       ) : (
         <div className="flex flex-wrap gap-2">
           {!showLiveControls ? (
-            <Button type="button" variant="secondary" onClick={() => void handleStart()}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void handleStart()}
+              className="!border-0 !bg-[var(--accent)] !text-[#000000] font-bold"
+            >
               {copy.recorder.startRecording}
             </Button>
           ) : (
@@ -254,7 +259,7 @@ export function AudioRecorderWidget({
       )}
 
       {error ? (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] p-2 font-bold text-[color:var(--text)]">
           {error}
         </p>
       ) : null}
