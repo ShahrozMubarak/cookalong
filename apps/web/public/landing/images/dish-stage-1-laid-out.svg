@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Stage 1: Whole ingredients laid out">
+<ellipse cx="600" cy="510" rx="410" ry="255" fill="#1C1D20" />
+      <ellipse cx="600" cy="495" rx="372" ry="222" fill="#2A2C30" />
+      <path d="M165 470 C130 470 130 535 170 535" stroke="#1C1D20" stroke-width="26" stroke-linecap="round" fill="none" />
+      <path d="M1035 470 C1070 470 1070 535 1030 535" stroke="#1C1D20" stroke-width="26" stroke-linecap="round" fill="none" />
+      <circle cx="435" cy="465" r="68" fill="#DE4E38" />
+      <circle cx="520" cy="555" r="56" fill="#C93F2B" />
+      <ellipse cx="675" cy="445" rx="84" ry="52" fill="#F2DCE8" stroke="#964272" stroke-width="14" />
+      <path d="M620 565 C700 545 775 565 820 535" stroke="#458547" stroke-width="24" stroke-linecap="round" fill="none" />
+      <circle cx="485" cy="395" r="24" fill="#F2E4CC" />
+      <circle cx="775" cy="500" r="22" fill="#D5B263" />
+</svg>

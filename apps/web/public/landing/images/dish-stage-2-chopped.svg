@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Stage 2: Chopped onions and cracked spices">
+<ellipse cx="600" cy="510" rx="410" ry="255" fill="#1C1D20" />
+      <ellipse cx="600" cy="495" rx="372" ry="222" fill="#2B2D31" />
+      <ellipse cx="600" cy="500" rx="320" ry="182" fill="#F2D993" opacity="0.88" />
+      <path d="M165 470 C130 470 130 535 170 535" stroke="#1C1D20" stroke-width="26" stroke-linecap="round" fill="none" />
+      <path d="M1035 470 C1070 470 1070 535 1030 535" stroke="#1C1D20" stroke-width="26" stroke-linecap="round" fill="none" />
+      <g fill="#C97C36">
+        <rect x="405" y="435" width="38" height="22" rx="10" transform="rotate(-18 424 446)" />
+        <rect x="530" y="510" width="44" height="20" rx="9" transform="rotate(14 552 520)" />
+        <rect x="665" y="425" width="42" height="24" rx="10" transform="rotate(-9 686 437)" />
+        <rect x="745" y="520" width="36" height="20" rx="8" transform="rotate(24 763 530)" />
+      </g>
+      <g fill="#6E4423">
+        <circle cx="485" cy="485" r="8" /><circle cx="600" cy="465" r="7" /><circle cx="645" cy="545" r="9" />
+        <circle cx="510" cy="575" r="7" /><circle cx="715" cy="480" r="8" />
+      </g>
+</svg>

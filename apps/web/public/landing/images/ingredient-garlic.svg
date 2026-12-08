@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="Garlic">
+<path d="M400 185 C430 235 555 290 555 435 C555 545 485 605 400 605 C315 605 245 545 245 435 C245 290 370 235 400 185 Z" fill="#F3E7D3" stroke="#D7C4A4" stroke-width="10" />
+      <path d="M400 215 C375 315 355 445 365 595" stroke="#DECBB0" stroke-width="10" fill="none" />
+      <path d="M400 215 C425 315 445 445 435 595" stroke="#DECBB0" stroke-width="10" fill="none" />
+      <path d="M510 515 C565 495 625 535 615 595 C605 630 530 635 495 590 Z" fill="#EFE0C6" stroke="#D5C09D" stroke-width="8" />
+</svg>

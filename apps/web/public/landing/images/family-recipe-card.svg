@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" width="960" height="720" role="img" aria-label="Handwritten family recipe note">
+<rect x="130" y="100" width="700" height="520" rx="22" fill="#FBF9F4" stroke="#DCCEB7" stroke-width="8" />
+      <line x1="185" y1="215" x2="775" y2="215" stroke="#F2705C" stroke-width="4" opacity="0.6" />
+      <line x1="185" y1="295" x2="775" y2="295" stroke="#D7C8B2" stroke-width="3" />
+      <line x1="185" y1="375" x2="775" y2="375" stroke="#D7C8B2" stroke-width="3" />
+      <line x1="185" y1="455" x2="775" y2="455" stroke="#D7C8B2" stroke-width="3" />
+      <path d="M210 185 C270 165 335 190 420 175" stroke="#18181A" stroke-width="10" stroke-linecap="round" fill="none" />
+      <path d="M210 270 C310 258 465 280 615 266" stroke="#18181A" stroke-width="7" stroke-linecap="round" fill="none" />
+      <path d="M210 350 C340 338 495 360 660 348" stroke="#18181A" stroke-width="7" stroke-linecap="round" fill="none" />
+      <path d="M210 430 C295 418 425 442 545 430" stroke="#18181A" stroke-width="7" stroke-linecap="round" fill="none" />
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="Onion">
+<path d="M180 455 C180 285 305 185 400 165 C495 185 620 285 620 455 C620 570 520 630 400 630 C280 630 180 570 180 455 Z" fill="#8C366C" />
+      <ellipse cx="400" cy="440" rx="185" ry="155" fill="#F9ECF4" />
+      <ellipse cx="400" cy="442" rx="145" ry="120" fill="none" stroke="#B65B94" stroke-width="14" />
+      <ellipse cx="400" cy="444" rx="100" ry="82" fill="none" stroke="#CA76AB" stroke-width="12" />
+      <ellipse cx="400" cy="446" rx="55" ry="45" fill="none" stroke="#8C366C" stroke-width="10" />
+</svg>

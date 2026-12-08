@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Stage 5: Garnished finished karahi">
+<ellipse cx="600" cy="510" rx="410" ry="255" fill="#1C1D20" />
+      <ellipse cx="600" cy="495" rx="372" ry="222" fill="#2B2D31" />
+      <ellipse cx="600" cy="500" rx="335" ry="190" fill="#C4442A" />
+      <path d="M165 470 C130 470 130 535 170 535" stroke="#1C1D20" stroke-width="26" stroke-linecap="round" fill="none" />
+      <path d="M1035 470 C1070 470 1070 535 1030 535" stroke="#1C1D20" stroke-width="26" stroke-linecap="round" fill="none" />
+      <ellipse cx="485" cy="480" rx="58" ry="42" fill="#9E2F1B" />
+      <ellipse cx="655" cy="500" rx="66" ry="46" fill="#A6341F" />
+      <path d="M510 435 L645 485 M545 495 L685 450" stroke="#F6E3A1" stroke-width="11" stroke-linecap="round" />
+      <circle cx="580" cy="470" r="22" fill="#468A47" />
+      <circle cx="620" cy="520" r="18" fill="#3A7C3D" />
+      <path d="M475 545 C525 545 555 570 595 555" stroke="#3E8242" stroke-width="14" stroke-linecap="round" fill="none" />
+</svg>

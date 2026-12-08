@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Stage 3: High-heat tomato sizzle">
+<ellipse cx="600" cy="510" rx="410" ry="255" fill="#1C1D20" />
+      <ellipse cx="600" cy="495" rx="372" ry="222" fill="#2B2D31" />
+      <ellipse cx="600" cy="500" rx="330" ry="188" fill="#E36243" />
+      <path d="M165 470 C130 470 130 535 170 535" stroke="#1C1D20" stroke-width="26" stroke-linecap="round" fill="none" />
+      <path d="M1035 470 C1070 470 1070 535 1030 535" stroke="#1C1D20" stroke-width="26" stroke-linecap="round" fill="none" />
+      <circle cx="465" cy="475" r="46" fill="#C93A25" />
+      <circle cx="620" cy="525" r="52" fill="#CF412B" />
+      <circle cx="735" cy="465" r="42" fill="#BA321F" />
+      <circle cx="545" cy="425" r="14" fill="#F9CE63" />
+      <circle cx="675" cy="560" r="12" fill="#F9CE63" />
+      <circle cx="430" cy="545" r="11" fill="#F9CE63" />
+</svg>

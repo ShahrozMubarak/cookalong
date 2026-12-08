@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="Tomato">
+<ellipse cx="400" cy="435" rx="225" ry="205" fill="#E34B36" />
+      <path d="M290 365 C305 305 360 285 385 305" stroke="#F68B79" stroke-width="26" stroke-linecap="round" fill="none" opacity="0.65" />
+      <path d="M400 225 C418 190 452 195 444 235 C488 228 505 262 465 280 C495 308 468 334 428 310 C408 345 372 342 365 305 C325 320 302 292 332 268 C298 242 325 212 370 232 Z" fill="#467A3C" />
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Signature plated hero dish">
+<ellipse cx="600" cy="510" rx="370" ry="230" fill="#F3E7D3" stroke="#D8C7AD" stroke-width="12" />
+      <ellipse cx="600" cy="495" rx="305" ry="185" fill="#C8462C" />
+      <ellipse cx="520" cy="475" rx="55" ry="38" fill="#9C2E1B" />
+      <ellipse cx="655" cy="500" rx="62" ry="42" fill="#A53520" />
+      <path d="M525 435 L640 480 M560 495 L665 445" stroke="#F6E3A1" stroke-width="10" stroke-linecap="round" />
+      <circle cx="595" cy="465" r="22" fill="#468A47" />
+</svg>
