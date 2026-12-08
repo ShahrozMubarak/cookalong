@@ -6,7 +6,10 @@ export async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
   if (!subtle) {
     throw new Error("SubtleCrypto is unavailable for integrity verification.");
   }
-  const digest = await subtle.digest("SHA-256", buffer);
+  const view = new Uint8Array(buffer);
+  const currentRealmBytes = new Uint8Array(view.length);
+  currentRealmBytes.set(view);
+  const digest = await subtle.digest("SHA-256", currentRealmBytes);
   const bytes = new Uint8Array(digest);
   let out = "";
   for (let i = 0; i < bytes.length; i++) {

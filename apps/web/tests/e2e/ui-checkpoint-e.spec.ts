@@ -125,7 +125,7 @@ test.describe("UI Checkpoint E — Complete Block D+E Visual, Motion, A11y & Cro
     await expect(page.getByTestId("cooking-photo-stage")).toBeVisible();
     await expect(page.getByTestId("cooking-waveform-scrubber")).toBeVisible();
 
-    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "Options" }).click();
     await page.getByRole("button", { name: "XL" }).click();
     await page.getByRole("switch", { name: "Kitchen mode" }).click();
     await page.getByRole("button", { name: "Close" }).click();

@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { copy, ROUTES } from "@cookalong/config";
 import { Badge, Button, useToast } from "@cookalong/ui";
 import { analyticsClient } from "@/lib/analytics";
-import { sharedElementStyle, SPRING, useReducedMotionPolicy } from "@/lib/motion";
+import { SPRING, useReducedMotionPolicy } from "@/lib/motion";
 import { useSession } from "@/lib/session";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -245,8 +245,12 @@ export function RecipeCard({
           <Link
             ref={coverRef}
             href={`/r/${recipe.slug}`}
-            onClick={onAfterClick}
-            style={sharedElementStyle(`recipe-cover-${recipe.slug}`, !reducedMotion)}
+            onClick={(e) => {
+              if (!reducedMotion) {
+                (e.currentTarget as HTMLElement).style.viewTransitionName = `recipe-cover-${recipe.slug}`;
+              }
+              onAfterClick?.();
+            }}
             className="cover-edge-fade relative block aspect-[4/3] overflow-hidden rounded-[24px] bg-[var(--surface-2)] p-3.5"
           >
             <span
