@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { copy } from "@cookalong/config";
 import {
   Badge,
@@ -14,6 +14,7 @@ import {
   Skeleton,
   useToast,
 } from "@cookalong/ui";
+import { ReorderList, usePersistedOrder } from "@/components/reorder";
 import { cookbookKeys } from "@/lib/query-keys";
 
 interface CookbookSummary {
@@ -112,7 +113,18 @@ export function CookbooksListClient() {
     notify({ title: copy.cookbooks.linkCopied, tone: "success" });
   };
 
-  const cookbooks = listQuery.data?.data ?? [];
+  const cookbooksRaw = listQuery.data?.data ?? [];
+  const cookbookIds = useMemo(() => cookbooksRaw.map((c) => c.id), [cookbooksRaw]);
+  const { orderedIds: orderedCookbookIds, setOrder: setCookbookOrder } = usePersistedOrder(
+    "cookalong.layout.cookbooks.v1",
+    cookbookIds,
+  );
+  const cookbooks = useMemo(() => {
+    const byId = new Map(cookbooksRaw.map((c) => [c.id, c]));
+    return orderedCookbookIds
+      .map((id) => byId.get(id))
+      .filter((c): c is CookbookSummary => c !== undefined);
+  }, [cookbooksRaw, orderedCookbookIds]);
 
   return (
     <main className="mx-auto max-w-5xl p-6 space-y-6">
@@ -141,9 +153,16 @@ export function CookbooksListClient() {
       ) : null}
 
       {cookbooks.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {cookbooks.map((cb) => (
-            <li key={cb.id} className="border border-[var(--ui-border)] p-4 space-y-3">
+        <ReorderList
+          dataTestId="cookbooks-list-reorder"
+          listLabel={copy.cookbooks.title}
+          items={cookbooks}
+          getId={(cb) => cb.id}
+          getLabel={(cb) => cb.title}
+          onReorder={(next) => setCookbookOrder(next.map((c) => c.id))}
+          itemClassName="border border-[var(--ui-border)] bg-[var(--surface)] p-4 space-y-3 rounded-[var(--radius-control)]"
+          renderItem={(cb, _idx, controls) => (
+            <>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <Link href={`/cookbooks/${cb.id}`} className="text-base font-semibold underline">
@@ -153,10 +172,15 @@ export function CookbooksListClient() {
                     {`${cb.recipes_count} recipes`}
                   </div>
                 </div>
-                <Badge>{copy.cookbooks.visibilityOptions[cb.visibility] ?? cb.visibility}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge>{copy.cookbooks.visibilityOptions[cb.visibility] ?? cb.visibility}</Badge>
+                  {controls.dragHandle}
+                </div>
               </div>
               {cb.description ? <p className="text-sm text-[var(--ui-muted)]">{cb.description}</p> : null}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {controls.moveUpButton}
+                {controls.moveDownButton}
                 <Button
                   type="button"
                   variant="secondary"
@@ -180,9 +204,9 @@ export function CookbooksListClient() {
                   </Button>
                 ) : null}
               </div>
-            </li>
-          ))}
-        </ul>
+            </>
+          )}
+        />
       ) : null}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen} title={copy.cookbooks.createTitle}>

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { copy } from "@cookalong/config";
 import { Badge, Button, Dialog, ErrorState, Input, Skeleton, Tabs, useToast } from "@cookalong/ui";
+import { ReorderList } from "@/components/reorder";
 import { UnverifiedGate } from "@/features/auth/components/UnverifiedGate";
 import { recipeKeys, studioKeys } from "@/lib/query-keys";
 import { uploadImageStub } from "@/lib/uploadStub";
@@ -113,8 +114,6 @@ export function RecipeBuilderClient({
   const hydratedRef = useRef<string | null>(null);
   const hydratedUpdatedAtRef = useRef<string | null>(null);
   const mutationSeqRef = useRef(0);
-  const dragIngIndexRef = useRef<number | null>(null);
-  const dragStepIndexRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!recipeQuery.data) return;
@@ -702,26 +701,27 @@ export function RecipeBuilderClient({
                   </Button>
                 </div>
 
-                <ul className="space-y-2">
-                  {draft.ingredients.map((ing, idx) => (
-                    <li
-                      key={ing.id}
-                      draggable
-                      onDragStart={() => {
-                        dragIngIndexRef.current = idx;
-                      }}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => {
-                        if (dragIngIndexRef.current === null) return;
-                        const from = dragIngIndexRef.current;
-                        dragIngIndexRef.current = null;
-                        updateDraft((cur) => ({
-                          ...cur,
-                          ingredients: arrayMove(cur.ingredients, from, idx),
-                        }));
-                      }}
-                      className="border border-[var(--ui-border)] p-3 flex flex-wrap items-end gap-2"
-                    >
+                <ReorderList
+                  as="ul"
+                  dataTestId="builder-ingredients-reorder"
+                  listLabel={copy.builder.tabs.ingredients}
+                  className="space-y-2"
+                  items={draft.ingredients}
+                  getId={(ing) => ing.id}
+                  getLabel={(ing, ) => ing.raw_text || "Ingredient"}
+                  onReorder={(nextIngredients) =>
+                    updateDraft((cur) => ({ ...cur, ingredients: nextIngredients }))
+                  }
+                  getMoveLabels={(_, idx) => ({
+                    upLabel: `${copy.builder.moveUp} #${idx + 1}`,
+                    downLabel: `${copy.builder.moveDown} #${idx + 1}`,
+                    upText: `${copy.builder.moveUp} #${idx + 1}`,
+                    downText: `${copy.builder.moveDown} #${idx + 1}`,
+                  })}
+                  itemClassName="border border-[var(--ui-border)] bg-[var(--surface)] p-3 flex flex-wrap items-end gap-2 rounded-[var(--radius-control)]"
+                  renderItem={(ing, idx, controls) => (
+                    <>
+                      {controls.dragHandle}
                       <div className="w-28">
                         <Input
                           label="Group"
@@ -765,33 +765,9 @@ export function RecipeBuilderClient({
                         />
                         <span>Optional</span>
                       </label>
-                      <div className="flex gap-1">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={idx === 0}
-                          onClick={() =>
-                            updateDraft((cur) => ({
-                              ...cur,
-                              ingredients: arrayMove(cur.ingredients, idx, idx - 1),
-                            }))
-                          }
-                        >
-                          {`${copy.builder.moveUp} #${idx + 1}`}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={idx === draft.ingredients.length - 1}
-                          onClick={() =>
-                            updateDraft((cur) => ({
-                              ...cur,
-                              ingredients: arrayMove(cur.ingredients, idx, idx + 1),
-                            }))
-                          }
-                        >
-                          {`${copy.builder.moveDown} #${idx + 1}`}
-                        </Button>
+                      <div className="flex flex-wrap gap-1">
+                        {controls.moveUpButton}
+                        {controls.moveDownButton}
                         <Button
                           type="button"
                           variant="ghost"
@@ -805,9 +781,9 @@ export function RecipeBuilderClient({
                           Remove
                         </Button>
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    </>
+                  )}
+                />
               </div>
             ),
           },
@@ -844,146 +820,96 @@ export function RecipeBuilderClient({
                   {copy.builder.addStep}
                 </Button>
 
-                <ol className="space-y-4">
-                  {draft.steps.map((step, idx) => {
+                <ReorderList
+                  as="ol"
+                  dataTestId="builder-steps-reorder"
+                  listLabel={copy.builder.tabs.steps}
+                  className="space-y-4"
+                  items={draft.steps}
+                  getId={(step) => step.id}
+                  getLabel={(step) => step.title || `Step ${step.position}`}
+                  onReorder={(nextSteps) =>
+                    updateDraft((cur) => ({
+                      ...cur,
+                      steps: nextSteps.map((s, p) => ({
+                        ...s,
+                        position: p + 1,
+                      })),
+                    }))
+                  }
+                  getMoveLabels={(_, idx) => ({
+                    upLabel: `${copy.builder.moveUp} step ${idx + 1}`,
+                    downLabel: `${copy.builder.moveDown} step ${idx + 1}`,
+                    upText: `${copy.builder.moveUp} step ${idx + 1}`,
+                    downText: `${copy.builder.moveDown} step ${idx + 1}`,
+                  })}
+                  itemClassName={(step) => {
                     const isHighlighted = highlightedStepPos === step.position;
-                    return (
-                      <li
-                        key={step.id}
-                        draggable
-                        onDragStart={() => {
-                          dragStepIndexRef.current = idx;
-                        }}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={() => {
-                          if (dragStepIndexRef.current === null) return;
-                          const from = dragStepIndexRef.current;
-                          dragStepIndexRef.current = null;
+                    return `border p-4 space-y-3 rounded-[var(--radius-control)] bg-[var(--surface)] ${
+                      isHighlighted ? "border-[var(--ui-fg)]" : "border-[var(--ui-border)]"
+                    }`;
+                  }}
+                  renderItem={(step, idx, controls) => (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold">{`Step ${idx + 1}`}</span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {controls.dragHandle}
+                          {controls.moveUpButton}
+                          {controls.moveDownButton}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() =>
+                              updateDraft((cur) => ({
+                                ...cur,
+                                steps: cur.steps
+                                  .filter((_, i) => i !== idx)
+                                  .map((s, p) => ({ ...s, position: p + 1 })),
+                              }))
+                            }
+                          >
+                            Remove step
+                          </Button>
+                        </div>
+                      </div>
+
+                      <Input
+                        label={`Step ${idx + 1} title`}
+                        value={step.title}
+                        onChange={(e) =>
                           updateDraft((cur) => ({
                             ...cur,
-                            steps: arrayMove(cur.steps, from, idx).map((s, p) => ({
-                              ...s,
-                              position: p + 1,
-                            })),
-                          }));
-                        }}
-                        className={`border p-4 space-y-3 ${isHighlighted ? "border-[var(--ui-fg)] bg-[var(--ui-surface)]" : "border-[var(--ui-border)]"}`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold">{`Step ${idx + 1}`}</span>
-                          <div className="flex flex-wrap gap-1">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              disabled={idx === 0}
-                              onClick={() =>
-                                updateDraft((cur) => ({
-                                  ...cur,
-                                  steps: arrayMove(cur.steps, idx, idx - 1).map((s, p) => ({
-                                    ...s,
-                                    position: p + 1,
-                                  })),
-                                }))
-                              }
-                            >
-                              {`${copy.builder.moveUp} step ${idx + 1}`}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              disabled={idx === draft.steps.length - 1}
-                              onClick={() =>
-                                updateDraft((cur) => ({
-                                  ...cur,
-                                  steps: arrayMove(cur.steps, idx, idx + 1).map((s, p) => ({
-                                    ...s,
-                                    position: p + 1,
-                                  })),
-                                }))
-                              }
-                            >
-                              {`${copy.builder.moveDown} step ${idx + 1}`}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() =>
-                                updateDraft((cur) => ({
-                                  ...cur,
-                                  steps: cur.steps
-                                    .filter((_, i) => i !== idx)
-                                    .map((s, p) => ({ ...s, position: p + 1 })),
-                                }))
-                              }
-                            >
-                              Remove step
-                            </Button>
-                          </div>
-                        </div>
+                            steps: cur.steps.map((s, i) =>
+                              i === idx ? { ...s, title: e.target.value } : s,
+                            ),
+                          }))
+                        }
+                      />
 
-                        <Input
-                          label={`Step ${idx + 1} title`}
-                          value={step.title}
+                      <label className="block space-y-1">
+                        <span className="font-medium">Instructions</span>
+                        <textarea
+                          rows={2}
+                          value={step.text}
                           onChange={(e) =>
                             updateDraft((cur) => ({
                               ...cur,
                               steps: cur.steps.map((s, i) =>
-                                i === idx ? { ...s, title: e.target.value } : s,
+                                i === idx ? { ...s, text: e.target.value } : s,
                               ),
                             }))
                           }
+                          className="w-full border border-[var(--ui-border)] bg-[var(--ui-bg)] p-2"
                         />
+                      </label>
 
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <label className="block space-y-1">
-                          <span className="font-medium">Instructions</span>
-                          <textarea
-                            rows={2}
-                            value={step.text}
-                            onChange={(e) =>
-                              updateDraft((cur) => ({
-                                ...cur,
-                                steps: cur.steps.map((s, i) =>
-                                  i === idx ? { ...s, text: e.target.value } : s,
-                                ),
-                              }))
-                            }
-                            className="w-full border border-[var(--ui-border)] bg-[var(--ui-bg)] p-2"
-                          />
-                        </label>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                          <label className="block space-y-1">
-                            <span className="font-medium">Heat</span>
-                            <select
-                              aria-label={`Step ${idx + 1} heat`}
-                              value={step.heat ?? "medium"}
-                              onChange={(e) =>
-                                updateDraft((cur) => ({
-                                  ...cur,
-                                  steps: cur.steps.map((s, i) =>
-                                    i === idx
-                                      ? {
-                                          ...s,
-                                          heat: (e.target.value || null) as BuilderStep["heat"],
-                                        }
-                                      : s,
-                                  ),
-                                }))
-                              }
-                              className="ui-touch-target w-full border border-[var(--ui-border)] bg-[var(--ui-bg)] px-2"
-                            >
-                              <option value="low">low</option>
-                              <option value="medium-low">medium-low</option>
-                              <option value="medium">medium</option>
-                              <option value="medium-high">medium-high</option>
-                              <option value="high">high</option>
-                            </select>
-                          </label>
-                          <Input
-                            label={`Step ${idx + 1} timer (sec)`}
-                            type="number"
-                            min={0}
-                            value={step.timer_seconds ? String(step.timer_seconds) : ""}
+                          <span className="font-medium">Heat</span>
+                          <select
+                            aria-label={`Step ${idx + 1} heat`}
+                            value={step.heat ?? "medium"}
                             onChange={(e) =>
                               updateDraft((cur) => ({
                                 ...cur,
@@ -991,63 +917,89 @@ export function RecipeBuilderClient({
                                   i === idx
                                     ? {
                                         ...s,
-                                        timer_seconds: e.target.value ? Number(e.target.value) : null,
+                                        heat: (e.target.value || null) as BuilderStep["heat"],
                                       }
                                     : s,
                                 ),
                               }))
                             }
-                          />
-                          <Input
-                            label={`Step ${idx + 1} tip`}
-                            value={step.tip}
-                            onChange={(e) =>
-                              updateDraft((cur) => ({
-                                ...cur,
-                                steps: cur.steps.map((s, i) =>
-                                  i === idx ? { ...s, tip: e.target.value } : s,
-                                ),
-                              }))
-                            }
-                          />
-                        </div>
+                            className="ui-touch-target w-full border border-[var(--ui-border)] bg-[var(--ui-bg)] px-2"
+                          >
+                            <option value="low">low</option>
+                            <option value="medium-low">medium-low</option>
+                            <option value="medium">medium</option>
+                            <option value="medium-high">medium-high</option>
+                            <option value="high">high</option>
+                          </select>
+                        </label>
+                        <Input
+                          label={`Step ${idx + 1} timer (sec)`}
+                          type="number"
+                          min={0}
+                          value={step.timer_seconds ? String(step.timer_seconds) : ""}
+                          onChange={(e) =>
+                            updateDraft((cur) => ({
+                              ...cur,
+                              steps: cur.steps.map((s, i) =>
+                                i === idx
+                                  ? {
+                                      ...s,
+                                      timer_seconds: e.target.value ? Number(e.target.value) : null,
+                                    }
+                                  : s,
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          label={`Step ${idx + 1} tip`}
+                          value={step.tip}
+                          onChange={(e) =>
+                            updateDraft((cur) => ({
+                              ...cur,
+                              steps: cur.steps.map((s, i) =>
+                                i === idx ? { ...s, tip: e.target.value } : s,
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
 
-                        <div className="text-xs text-[var(--ui-muted)]">
-                          {step.audio_media_id
-                            ? `Attached audio clip: ${step.audio_media_id.slice(0, 8)}…`
-                            : "No audio clip recorded yet."}
-                        </div>
+                      <div className="text-xs text-[var(--ui-muted)]">
+                        {step.audio_media_id
+                          ? `Attached audio clip: ${step.audio_media_id.slice(0, 8)}…`
+                          : "No audio clip recorded yet."}
+                      </div>
 
-                        {renderStepRecorderSlot ? (
-                          renderStepRecorderSlot({
-                            recipe: draft,
-                            step,
-                            onAttachAudio: (mediaId) =>
-                              updateDraft((cur) => ({
-                                ...cur,
-                                steps: cur.steps.map((s, i) =>
-                                  i === idx ? { ...s, audio_media_id: mediaId } : s,
-                                ),
-                              })),
-                          })
-                        ) : (
-                          <AudioRecorderWidget
-                            stepId={step.id}
-                            stepLabel={`Step ${step.position}: ${step.title}`}
-                            onUploaded={(mediaId) =>
-                              updateDraft((cur) => ({
-                                ...cur,
-                                steps: cur.steps.map((s, i) =>
-                                  i === idx ? { ...s, audio_media_id: mediaId } : s,
-                                ),
-                              }))
-                            }
-                          />
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
+                      {renderStepRecorderSlot ? (
+                        renderStepRecorderSlot({
+                          recipe: draft,
+                          step,
+                          onAttachAudio: (mediaId) =>
+                            updateDraft((cur) => ({
+                              ...cur,
+                              steps: cur.steps.map((s, i) =>
+                                i === idx ? { ...s, audio_media_id: mediaId } : s,
+                              ),
+                            })),
+                        })
+                      ) : (
+                        <AudioRecorderWidget
+                          stepId={step.id}
+                          stepLabel={`Step ${step.position}: ${step.title}`}
+                          onUploaded={(mediaId) =>
+                            updateDraft((cur) => ({
+                              ...cur,
+                              steps: cur.steps.map((s, i) =>
+                                i === idx ? { ...s, audio_media_id: mediaId } : s,
+                              ),
+                            }))
+                          }
+                        />
+                      )}
+                    </>
+                  )}
+                />
               </div>
             ),
           },

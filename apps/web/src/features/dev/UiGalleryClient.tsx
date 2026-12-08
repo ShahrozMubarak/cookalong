@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { copy } from "@cookalong/config";
 import {
@@ -40,8 +40,16 @@ import {
   StickerPeel,
   triggerReceiptPrint,
 } from "@/components/delight";
+import { ReorderList, usePersistedOrder } from "@/components/reorder";
 import { createMicLevelController, VoiceOrb, type VoiceOrbState } from "@/features/voice";
 import { resolveEffectiveTheme, useUiStore } from "@/stores/uiStore";
+
+const DEMO_REORDER_ITEMS = [
+  { id: "prep-onions", title: "Slice red onions", detail: "2 min · sharp blade" },
+  { id: "toast-spices", title: "Toast cumin & coriander", detail: "1 min · dry skillet" },
+  { id: "simmer-base", title: "Simmer tomato base", detail: "8 min · gentle boil" },
+  { id: "garnish-serve", title: "Finish with coriander & ginger", detail: "1 min · hot pan" },
+] as const;
 
 const COLOR_SWATCHES = [
   { name: "Canvas (60%)", token: "--canvas", bg: "var(--canvas)", fg: "var(--text)" },
@@ -70,6 +78,18 @@ export function UiGalleryClient() {
   const [spiceCooks, setSpiceCooks] = useState(9);
   const [spicePinchKey, setSpicePinchKey] = useState(0);
   const [stickerPeeled, setStickerPeeled] = useState(false);
+
+  const demoReorderIds = useMemo(() => DEMO_REORDER_ITEMS.map((item) => item.id), []);
+  const { orderedIds: demoOrderedIds, setOrder: setDemoOrder } = usePersistedOrder(
+    "cookalong.layout.demo.v1",
+    demoReorderIds,
+  );
+  const orderedDemoItems = useMemo(() => {
+    const byId = new Map(DEMO_REORDER_ITEMS.map((item) => [item.id, item]));
+    return demoOrderedIds
+      .map((id) => byId.get(id as (typeof DEMO_REORDER_ITEMS)[number]["id"]))
+      .filter((item): item is (typeof DEMO_REORDER_ITEMS)[number] => item !== undefined);
+  }, [demoOrderedIds]);
 
   useEffect(() => {
     const timers = cycleTimersRef.current;
@@ -748,6 +768,42 @@ export function UiGalleryClient() {
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="space-y-4" data-testid="dev-ui-reorder-section">
+        <div className="space-y-1">
+          <h2 className="type-h2 text-[color:var(--text)]">{copy.reorder.sectionTitle}</h2>
+          <p className="text-sm text-[color:var(--text)]">{copy.reorder.sectionSubtitle}</p>
+        </div>
+
+        <ReorderList
+          dataTestId="demo-reorder-list"
+          listLabel={copy.reorder.sectionTitle}
+          items={orderedDemoItems}
+          getId={(item) => item.id}
+          getLabel={(item) => item.title}
+          onReorder={(next) => setDemoOrder(next.map((item) => item.id))}
+          itemClassName="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-4"
+          renderItem={(item, idx, controls) => (
+            <>
+              <div className="flex items-center gap-3">
+                {controls.dragHandle}
+                <div>
+                  <div className="text-sm font-bold text-[color:var(--text)]">
+                    {`${idx + 1}. ${item.title}`}
+                  </div>
+                  <div className="text-xs font-medium text-[color:var(--text)]">
+                    {item.detail}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {controls.moveUpButton}
+                {controls.moveDownButton}
+              </div>
+            </>
+          )}
+        />
       </section>
 
       <DevFpsOverlay enabled={showFps} />

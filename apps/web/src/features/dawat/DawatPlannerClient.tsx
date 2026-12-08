@@ -14,6 +14,7 @@ import {
   Skeleton,
   useToast,
 } from "@cookalong/ui";
+import { ReorderList, writeStoredOrder } from "@/components/reorder";
 import { getApiClient } from "@/lib/api";
 import { mapApiError, type ApiProblem } from "@/lib/errors";
 import { dawatKeys } from "@/lib/query-keys";
@@ -300,16 +301,33 @@ export function DawatPlannerClient() {
             )}
 
             {selectedDishes.length > 0 && (
-              <ul className="space-y-2" data-testid="dawat-selected-dishes">
-                {selectedDishes.map((dish) => (
-                  <li
-                    key={dish.recipe_id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3"
-                  >
-                    <span className="font-medium text-sm text-[var(--color-text)]">
-                      {dish.title}
-                    </span>
+              <ReorderList
+                as="ul"
+                dataTestId="dawat-selected-dishes"
+                listLabel={copy.dawat.addDishTitle}
+                className="space-y-2"
+                items={selectedDishes}
+                getId={(d) => d.recipe_id}
+                getLabel={(d) => d.title}
+                onReorder={(nextDishes) => {
+                  setSelectedDishes(nextDishes);
+                  writeStoredOrder(
+                    "cookalong.layout.dawat.v1",
+                    nextDishes.map((d) => d.recipe_id),
+                  );
+                }}
+                itemClassName="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3"
+                renderItem={(dish, _idx, controls) => (
+                  <>
+                    <div className="flex items-center gap-2">
+                      {controls.dragHandle}
+                      <span className="font-medium text-sm text-[var(--color-text)]">
+                        {dish.title}
+                      </span>
+                    </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {controls.moveUpButton}
+                      {controls.moveDownButton}
                       <label className="text-xs text-[var(--color-muted)] flex items-center gap-1">
                         {copy.dawat.servingsLabel}
                         <input
@@ -359,9 +377,9 @@ export function DawatPlannerClient() {
                         {copy.dawat.removeDishCta}
                       </Button>
                     </div>
-                  </li>
-                ))}
-              </ul>
+                  </>
+                )}
+              />
             )}
           </div>
 

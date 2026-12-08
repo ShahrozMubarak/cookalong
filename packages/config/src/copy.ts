@@ -961,4 +961,21 @@ export const copy = {
     demoPolaroidCta: "Develop Polaroid",
     demoStickerCta: "Reset sticker",
   },
+  reorder: {
+    sectionTitle: "Drag and reorder",
+    sectionSubtitle:
+      "Long-press on touch, grab handle on mouse, or use Space + Arrow keys and Move buttons.",
+    handleLabelPrefix: "Reorder",
+    handleHint: "Press Space to pick up, arrow keys to move, Space to drop",
+    moveUp: "Move up",
+    moveDown: "Move down",
+    pickedUpPrefix: "Picked up",
+    movedPrefix: "Moved",
+    droppedPrefix: "Dropped",
+    toPositionWord: "to position",
+    atPositionWord: "at position",
+    ofWord: "of",
+    keyboardHint: "Use arrow keys to move, Space to drop.",
+    customizeOrderLabel: "Customize order",
+  },
 } as const;

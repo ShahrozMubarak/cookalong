@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { copy } from "@cookalong/config";
 import { Button, EmptyState, ErrorState, Input, Skeleton, useToast } from "@cookalong/ui";
+import { ReorderList, usePersistedOrder } from "@/components/reorder";
 import { listKeys } from "@/lib/query-keys";
 
 interface ShoppingListSummary {
@@ -46,7 +47,18 @@ export function ShoppingListsClient() {
     onError: () => notify({ title: copy.errors.unknown, tone: "error" }),
   });
 
-  const lists = listsQuery.data?.data ?? [];
+  const listsRaw = listsQuery.data?.data ?? [];
+  const listIds = useMemo(() => listsRaw.map((l) => l.id), [listsRaw]);
+  const { orderedIds: orderedListIds, setOrder: setListsOrder } = usePersistedOrder(
+    "cookalong.layout.lists.v1",
+    listIds,
+  );
+  const lists = useMemo(() => {
+    const byId = new Map(listsRaw.map((l) => [l.id, l]));
+    return orderedListIds
+      .map((id) => byId.get(id))
+      .filter((l): l is ShoppingListSummary => l !== undefined);
+  }, [listsRaw, orderedListIds]);
 
   return (
     <main className="mx-auto max-w-4xl p-6 space-y-6">
@@ -84,14 +96,18 @@ export function ShoppingListsClient() {
       ) : null}
 
       {lists.length > 0 ? (
-        <ul className="space-y-3">
-          {lists.map((list) => {
+        <ReorderList
+          dataTestId="shopping-lists-reorder"
+          listLabel={copy.library.listsTitle}
+          items={lists}
+          getId={(list) => list.id}
+          getLabel={(list) => list.title}
+          onReorder={(next) => setListsOrder(next.map((l) => l.id))}
+          itemClassName="border border-[var(--ui-border)] bg-[var(--surface)] p-4 flex flex-wrap items-center justify-between gap-2 text-sm rounded-[var(--radius-control)]"
+          renderItem={(list, _idx, controls) => {
             const unchecked = list.items.filter((i) => !i.checked).length;
             return (
-              <li
-                key={list.id}
-                className="border border-[var(--ui-border)] p-4 flex flex-wrap items-center justify-between gap-2 text-sm"
-              >
+              <>
                 <div>
                   <Link href={`/lists/${list.id}`} className="font-semibold underline">
                     {list.title}
@@ -100,16 +116,21 @@ export function ShoppingListsClient() {
                     {`${list.items.length} items · ${unchecked} remaining`}
                   </div>
                 </div>
-                <Link
-                  href={`/lists/${list.id}`}
-                  className="ui-touch-target inline-flex items-center border border-[var(--ui-border)] px-3"
-                >
-                  Open
-                </Link>
-              </li>
+                <div className="flex flex-wrap items-center gap-2">
+                  {controls.dragHandle}
+                  {controls.moveUpButton}
+                  {controls.moveDownButton}
+                  <Link
+                    href={`/lists/${list.id}`}
+                    className="ui-touch-target inline-flex items-center border border-[var(--ui-border)] px-3"
+                  >
+                    Open
+                  </Link>
+                </div>
+              </>
             );
-          })}
-        </ul>
+          }}
+        />
       ) : null}
     </main>
   );

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { copy, ROUTES } from "@cookalong/config";
 import { Badge, Button, EmptyState, ErrorState, InfiniteList, Skeleton } from "@cookalong/ui";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
+import { ReorderList, usePersistedOrder } from "@/components/reorder";
 import { feedKeys } from "@/lib/query-keys";
 
 interface FeedContinueSession {
@@ -70,6 +71,42 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
   const followingEntries = allEntries.filter((e) => e.reason === "followed_creator");
   const firstCookedTitle = allEntries[0]?.recipe.title;
 
+  type FeedSectionId = "continue_cooking" | "for_you" | "from_following" | "because_you_cooked";
+  const availableSections = useMemo(() => {
+    const sections: Array<{ id: FeedSectionId; label: string }> = [];
+    if (continueSessions.length > 0) {
+      sections.push({ id: "continue_cooking", label: copy.discovery.continueCooking });
+    }
+    if (allEntries.length > 0) {
+      sections.push({ id: "for_you", label: copy.discovery.forYou });
+    }
+    if (followingEntries.length > 0) {
+      sections.push({ id: "from_following", label: copy.discovery.fromFollowing });
+    }
+    if (firstCookedTitle && allEntries.length > 1) {
+      sections.push({
+        id: "because_you_cooked",
+        label: `${copy.discovery.becauseYouCooked} ${firstCookedTitle}`,
+      });
+    }
+    return sections;
+  }, [allEntries.length, continueSessions.length, firstCookedTitle, followingEntries.length]);
+
+  const availableSectionIds = useMemo(
+    () => availableSections.map((s) => s.id),
+    [availableSections],
+  );
+  const { orderedIds: orderedSectionIds, setOrder: setSectionOrder } = usePersistedOrder(
+    "cookalong.layout.feed.v1",
+    availableSectionIds,
+  );
+  const orderedSections = useMemo(() => {
+    const byId = new Map(availableSections.map((s) => [s.id, s]));
+    return orderedSectionIds
+      .map((id) => byId.get(id as FeedSectionId))
+      .filter((s): s is { id: FeedSectionId; label: string } => s !== undefined);
+  }, [availableSections, orderedSectionIds]);
+
   return (
     <main
       className="mx-auto max-w-6xl p-6 space-y-8"
@@ -119,32 +156,6 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
         <ErrorState message={copy.errors.unknown} onRetry={() => void feedQuery.refetch()} />
       ) : null}
 
-      {continueSessions.length > 0 ? (
-        <section aria-label={copy.discovery.continueCooking} className="space-y-3">
-          <h2 className="text-lg font-semibold">{copy.discovery.continueCooking}</h2>
-          <div className="flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3">
-            {continueSessions.map((sess) => (
-              <article
-                key={sess.session_id}
-                className="min-w-[260px] border border-[var(--ui-border)] p-4 flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <Badge tone="info">{`Step ${sess.current_step} / ${sess.total_steps}`}</Badge>
-                  <h3 className="font-semibold">{sess.recipe.title}</h3>
-                  <div className="text-xs text-[var(--ui-muted)]">{sess.recipe.creator.display_name}</div>
-                </div>
-                <Link
-                  href={`/cook/${sess.recipe.id}?step=${sess.current_step}`}
-                  className="ui-touch-target inline-flex items-center justify-center border border-[var(--ui-border)] px-3 text-sm font-medium"
-                >
-                  {copy.discovery.resumeCook}
-                </Link>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
       {!feedQuery.isPending && !feedQuery.isError && allEntries.length === 0 ? (
         <EmptyState
           title={copy.discovery.emptyFeedTitle}
@@ -160,56 +171,102 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
         />
       ) : null}
 
-      {allEntries.length > 0 ? (
-        <section aria-label={copy.discovery.forYou} className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">{copy.discovery.forYou}</h2>
-            <Link href={ROUTES.trending} className="text-sm underline">
-              {copy.discovery.trendingTitle}
-            </Link>
-          </div>
-          <InfiniteList
-            items={allEntries}
-            hasNextPage={feedQuery.hasNextPage}
-            isFetchingNextPage={feedQuery.isFetchingNextPage}
-            fetchNextPage={() => void feedQuery.fetchNextPage()}
-            renderItem={(entry) => (
-              <RecipeCard
-                key={entry.recipe.id}
-                recipe={entry.recipe}
-                reasonLabel={
-                  entry.reason === "followed_creator"
-                    ? copy.discovery.fromFollowing
-                    : entry.reason === "trending_discovery"
-                      ? copy.discovery.trendingDiet
-                      : undefined
-                }
-              />
-            )}
-          />
-        </section>
-      ) : null}
+      {orderedSections.length > 0 ? (
+        <ReorderList
+          dataTestId="feed-sections-reorder"
+          listLabel={copy.reorder.customizeOrderLabel}
+          className="space-y-8"
+          items={orderedSections}
+          getId={(s) => s.id}
+          getLabel={(s) => s.label}
+          onReorder={(next) => setSectionOrder(next.map((s) => s.id))}
+          renderItem={(sec, _idx, controls) => (
+            <section
+              aria-label={sec.label}
+              data-feed-section={sec.id}
+              className="space-y-3 rounded-[var(--radius-card)] bg-[var(--surface)]/70 p-4 border border-[var(--border)]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-[color:var(--text)]">{sec.label}</h2>
+                  {sec.id === "for_you" ? (
+                    <Link href={ROUTES.trending} className="text-sm underline text-[color:var(--text)]">
+                      {copy.discovery.trendingTitle}
+                    </Link>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {controls.moveUpButton}
+                  {controls.moveDownButton}
+                  {controls.dragHandle}
+                </div>
+              </div>
 
-      {followingEntries.length > 0 ? (
-        <section aria-label={copy.discovery.fromFollowing} className="space-y-3">
-          <h2 className="text-lg font-semibold">{copy.discovery.fromFollowing}</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-            {followingEntries.slice(0, 3).map((entry) => (
-              <RecipeCard key={`follow-${entry.recipe.id}`} recipe={entry.recipe} />
-            ))}
-          </div>
-        </section>
-      ) : null}
+              {sec.id === "continue_cooking" ? (
+                <div className="flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3">
+                  {continueSessions.map((sess) => (
+                    <article
+                      key={sess.session_id}
+                      className="min-w-[260px] border border-[var(--ui-border)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-3 rounded-[var(--radius-control)]"
+                    >
+                      <div className="space-y-1">
+                        <Badge tone="info">{`Step ${sess.current_step} / ${sess.total_steps}`}</Badge>
+                        <h3 className="font-semibold">{sess.recipe.title}</h3>
+                        <div className="text-xs text-[var(--ui-muted)]">
+                          {sess.recipe.creator.display_name}
+                        </div>
+                      </div>
+                      <Link
+                        href={`/cook/${sess.recipe.id}?step=${sess.current_step}`}
+                        className="ui-touch-target inline-flex items-center justify-center border border-[var(--ui-border)] px-3 text-sm font-medium"
+                      >
+                        {copy.discovery.resumeCook}
+                      </Link>
+                    </article>
+                  ))}
+                </div>
+              ) : null}
 
-      {firstCookedTitle && allEntries.length > 1 ? (
-        <section aria-label={copy.discovery.becauseYouCooked} className="space-y-3">
-          <h2 className="text-lg font-semibold">{`${copy.discovery.becauseYouCooked} ${firstCookedTitle}`}</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-            {allEntries.slice(1, 4).map((entry) => (
-              <RecipeCard key={`because-${entry.recipe.id}`} recipe={entry.recipe} />
-            ))}
-          </div>
-        </section>
+              {sec.id === "for_you" ? (
+                <InfiniteList
+                  items={allEntries}
+                  hasNextPage={feedQuery.hasNextPage}
+                  isFetchingNextPage={feedQuery.isFetchingNextPage}
+                  fetchNextPage={() => void feedQuery.fetchNextPage()}
+                  renderItem={(entry) => (
+                    <RecipeCard
+                      key={entry.recipe.id}
+                      recipe={entry.recipe}
+                      reasonLabel={
+                        entry.reason === "followed_creator"
+                          ? copy.discovery.fromFollowing
+                          : entry.reason === "trending_discovery"
+                            ? copy.discovery.trendingDiet
+                            : undefined
+                      }
+                    />
+                  )}
+                />
+              ) : null}
+
+              {sec.id === "from_following" ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                  {followingEntries.slice(0, 3).map((entry) => (
+                    <RecipeCard key={`follow-${entry.recipe.id}`} recipe={entry.recipe} />
+                  ))}
+                </div>
+              ) : null}
+
+              {sec.id === "because_you_cooked" ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                  {allEntries.slice(1, 4).map((entry) => (
+                    <RecipeCard key={`because-${entry.recipe.id}`} recipe={entry.recipe} />
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          )}
+        />
       ) : null}
     </main>
   );

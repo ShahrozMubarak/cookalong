@@ -14,6 +14,7 @@ import {
   useToast,
 } from "@cookalong/ui";
 import type { RecipeCardItem } from "@/components/RecipeCard";
+import { ReorderList } from "@/components/reorder";
 import { cookbookKeys } from "@/lib/query-keys";
 
 interface CookbookDetail {
@@ -36,7 +37,6 @@ export function CookbookDetailClient({ id }: { id: string }) {
   const { notify } = useToast();
 
   const [addOpen, setAddOpen] = useState(false);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
 
   const detailQuery = useQuery({
     queryKey: cookbookKeys.detail(id),
@@ -123,16 +123,6 @@ export function CookbookDetailClient({ id }: { id: string }) {
       void queryClient.invalidateQueries({ queryKey: cookbookKeys.detail(id) });
     },
   });
-
-  const handleMove = (fromIdx: number, toIdx: number) => {
-    const items = detailQuery.data?.items ?? [];
-    if (toIdx < 0 || toIdx >= items.length || fromIdx === toIdx) return;
-    const nextIds = items.map((i) => i.recipe.id);
-    const [moved] = nextIds.splice(fromIdx, 1);
-    if (!moved) return;
-    nextIds.splice(toIdx, 0, moved);
-    reorderMutation.mutate(nextIds);
-  };
 
   const handleShare = async () => {
     const sharePath = `/c/${id}`;
@@ -221,19 +211,24 @@ export function CookbookDetailClient({ id }: { id: string }) {
           }
         />
       ) : (
-        <ol className="space-y-3">
-          {cookbook.items.map((item, idx) => (
-            <li
-              key={item.recipe.id}
-              draggable
-              onDragStart={() => setDragIndex(idx)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => {
-                if (dragIndex !== null) handleMove(dragIndex, idx);
-                setDragIndex(null);
-              }}
-              className="border border-[var(--ui-border)] p-4 flex flex-wrap items-center justify-between gap-3"
-            >
+        <ReorderList
+          as="ol"
+          dataTestId="cookbook-items-reorder"
+          listLabel={cookbook.title}
+          items={cookbook.items}
+          getId={(item) => item.recipe.id}
+          getLabel={(item) => item.recipe.title}
+          disabled={reorderMutation.isPending}
+          onReorder={(nextItems) => reorderMutation.mutate(nextItems.map((i) => i.recipe.id))}
+          getMoveLabels={(item) => ({
+            upLabel: `${copy.cookbooks.moveUp} ${item.recipe.title}`,
+            downLabel: `${copy.cookbooks.moveDown} ${item.recipe.title}`,
+            upText: copy.cookbooks.moveUp,
+            downText: copy.cookbooks.moveDown,
+          })}
+          itemClassName="border border-[var(--ui-border)] bg-[var(--surface)] p-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)]"
+          renderItem={(item, idx, controls) => (
+            <>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-mono text-[var(--ui-muted)]">{`#${idx + 1}`}</span>
@@ -245,25 +240,10 @@ export function CookbookDetailClient({ id }: { id: string }) {
                   {`${item.recipe.total_min} min · ${item.recipe.difficulty}`}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  aria-label={`${copy.cookbooks.moveUp} ${item.recipe.title}`}
-                  disabled={idx === 0 || reorderMutation.isPending}
-                  onClick={() => handleMove(idx, idx - 1)}
-                >
-                  {copy.cookbooks.moveUp}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  aria-label={`${copy.cookbooks.moveDown} ${item.recipe.title}`}
-                  disabled={idx === cookbook.items.length - 1 || reorderMutation.isPending}
-                  onClick={() => handleMove(idx, idx + 1)}
-                >
-                  {copy.cookbooks.moveDown}
-                </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {controls.dragHandle}
+                {controls.moveUpButton}
+                {controls.moveDownButton}
                 <Button
                   type="button"
                   variant="ghost"
@@ -272,9 +252,9 @@ export function CookbookDetailClient({ id }: { id: string }) {
                   {copy.cookbooks.removeRecipe}
                 </Button>
               </div>
-            </li>
-          ))}
-        </ol>
+            </>
+          )}
+        />
       )}
 
       <Dialog open={addOpen} onOpenChange={setAddOpen} title={copy.cookbooks.addRecipes}>
