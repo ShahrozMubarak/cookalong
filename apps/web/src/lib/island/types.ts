@@ -68,6 +68,8 @@ export interface IslandActivityData {
   onView?: () => void;
   onUndo?: () => void;
   onDismiss?: () => void;
+  onPipToggle?: () => void;
+  pipActive?: boolean;
 }
 
 export interface IslandActivity {

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { copy } from "@cookalong/config";
 import { Badge, Button, Dialog, Input, useToast } from "@cookalong/ui";
 import { uploadStudioMedia } from "@/lib/studio/uploadManager";
+import { island } from "@/lib/island";
 import { recipeKeys, studioKeys } from "@/lib/query-keys";
 import type { BuilderRecipe, BuilderTab } from "../builder/types";
 
@@ -163,6 +164,35 @@ export function AiTabPanel({
       return (await res.json()) as ReviewResponse;
     },
   });
+
+  useEffect(() => {
+    if (!activeJob) return;
+    const activityId = `ai-build:${activeJob.id}`;
+    if (activeJob.status === "queued" || activeJob.status === "running") {
+      const runningChild = activeJob.children?.find((c) => c.status === "running");
+      const stageLabel = runningChild?.kind ?? activeJob.kind;
+      island.show({
+        id: activityId,
+        kind: "progress",
+        data: {
+          title: copy.island.aiBuildTitle,
+          subtitle: stageLabel,
+          progress: Math.round(activeJob.progress),
+        },
+      });
+      return;
+    }
+    island.end(activityId);
+  }, [activeJob]);
+
+  useEffect(() => {
+    const jobId = activeJob?.id;
+    return () => {
+      if (jobId) {
+        island.end(`ai-build:${jobId}`);
+      }
+    };
+  }, [activeJob?.id]);
 
   useEffect(() => {
     if (activeJob?.status === "succeeded" && refreshedJobRef.current !== activeJob.id) {

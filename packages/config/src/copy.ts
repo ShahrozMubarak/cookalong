@@ -914,5 +914,11 @@ export const copy = {
     idleLabel: "Active",
     demoTitle: "Island Engine",
     demoSubtitle: "Morphing top-center activity pill with priority queue, split view, and toast routing.",
+    backgroundTimerNotice: "Timers run while Cookalong is open. Enable notifications to alert you if you leave the app.",
+    pipOpenLabel: "Pop out timer",
+    pipCloseLabel: "Close floating timer",
+    aiBuildTitle: "AI Build",
+    downloadReadyTitle: "Saved for offline",
+    backOnlineNotice: "Back online",
   },
 } as const;

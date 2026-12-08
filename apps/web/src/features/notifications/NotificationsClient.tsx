@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { copy } from "@cookalong/config";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@cookalong/ui";
 import { notificationsKeys } from "@/lib/query-keys";
+import { island } from "@/lib/island";
 import { ReconnectableSseClient } from "@/lib/sseClient";
 
 export interface NotificationItem {
@@ -55,6 +56,16 @@ export function NotificationsClient() {
               };
             },
           );
+          island.show({
+            id: `notif:${incoming.id}`,
+            kind: "notification",
+            data: {
+              title: incoming.title,
+              subtitle: incoming.body,
+              avatarText: incoming.kind.slice(0, 2).toUpperCase(),
+              onView: incoming.link ? () => router.push(incoming.link!) : undefined,
+            },
+          });
         } catch {
           // ignore non-notification frames
         }
@@ -62,7 +73,7 @@ export function NotificationsClient() {
     });
     client.start();
     return () => client.close();
-  }, [queryClient]);
+  }, [queryClient, router]);
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {

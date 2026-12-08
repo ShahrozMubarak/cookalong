@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Pause,
+  PictureInPicture2,
   Play,
   SkipBack,
   SkipForward,
@@ -40,7 +41,49 @@ function WaveformGlyph({ accentCenter = true, count = 3 }: { accentCenter?: bool
   );
 }
 
-function ActivityIcon({ kind, tone }: { kind: IslandKind; tone?: "info" | "success" | "error" }) {
+function ProgressRing({ progress }: { progress: number }) {
+  const clamped = Math.max(0, Math.min(100, progress));
+  const radius = 7;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (clamped / 100) * circumference;
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 18 18"
+      className="h-4 w-4 shrink-0 -rotate-90"
+    >
+      <circle
+        cx="9"
+        cy="9"
+        r={radius}
+        fill="none"
+        stroke="rgba(255,255,255,0.22)"
+        strokeWidth="2.2"
+      />
+      <circle
+        cx="9"
+        cy="9"
+        r={radius}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={dashOffset}
+      />
+    </svg>
+  );
+}
+
+function ActivityIcon({
+  kind,
+  tone,
+  progress,
+}: {
+  kind: IslandKind;
+  tone?: "info" | "success" | "error";
+  progress?: number;
+}) {
   if (kind === "audio-playing" || kind === "voice-listening" || kind === "idle") {
     return <WaveformGlyph count={3} />;
   }
@@ -48,6 +91,9 @@ function ActivityIcon({ kind, tone }: { kind: IslandKind; tone?: "info" | "succe
     return <Timer aria-hidden="true" strokeWidth={2} className="h-4 w-4 text-[var(--accent)] shrink-0" />;
   }
   if (kind === "progress") {
+    if (progress !== undefined) {
+      return <ProgressRing progress={progress} />;
+    }
     return <Upload aria-hidden="true" strokeWidth={2} className="h-4 w-4 text-[var(--accent)] shrink-0" />;
   }
   if (kind === "notification") {
@@ -298,13 +344,28 @@ export function Island() {
                     aria-label={`${primary.data.title} (${copy.island.expandHint})`}
                     className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left text-[#FFFFFF] focus-visible:outline-2 focus-visible:outline-[#FFFFFF] focus-visible:outline-offset-2 rounded-full"
                   >
-                    <ActivityIcon kind={primary.kind} tone={primary.data.tone} />
+                    <ActivityIcon kind={primary.kind} tone={primary.data.tone} progress={primary.data.progress} />
                     <span className="truncate tabular-nums">
                       {primary.data.remainingText ??
                         (primary.data.progress !== undefined
                           ? `${Math.round(primary.data.progress)}%`
                           : primary.data.title)}
                     </span>
+                    {primary.data.onPipToggle ? (
+                      <button
+                        type="button"
+                        onClick={primary.data.onPipToggle}
+                        aria-label={
+                          primary.data.pipActive
+                            ? copy.island.pipCloseLabel
+                            : copy.island.pipOpenLabel
+                        }
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#FFFFFF]/12 text-[#FFFFFF] hover:bg-[#FFFFFF]/22 focus-visible:outline-2 focus-visible:outline-[#FFFFFF]"
+                      >
+                        <PictureInPicture2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+
                     {overflowCount > 0 ? (
                       <span
                         data-testid="island-overflow-badge"
@@ -340,7 +401,7 @@ export function Island() {
                     aria-label={`${primary.data.title} (${copy.island.expandHint})`}
                     className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full py-1 text-left text-[#FFFFFF] focus-visible:outline-2 focus-visible:outline-[#FFFFFF]"
                   >
-                    <ActivityIcon kind={primary.kind} tone={primary.data.tone} />
+                    <ActivityIcon kind={primary.kind} tone={primary.data.tone} progress={primary.data.progress} />
                     <span className="truncate tabular-nums">
                       {primary.data.remainingText ?? primary.data.title}
                     </span>
@@ -357,7 +418,7 @@ export function Island() {
                     aria-label={`${secondary.data.title} (${copy.island.expandHint})`}
                     className="flex min-w-0 max-w-[116px] items-center justify-end gap-1.5 rounded-full py-1 text-right text-[#FFFFFF] focus-visible:outline-2 focus-visible:outline-[#FFFFFF]"
                   >
-                    <ActivityIcon kind={secondary.kind} tone={secondary.data.tone} />
+                    <ActivityIcon kind={secondary.kind} tone={secondary.data.tone} progress={secondary.data.progress} />
                     <span className="truncate tabular-nums">
                       {secondary.data.remainingText ??
                         (secondary.data.progress !== undefined
@@ -375,7 +436,7 @@ export function Island() {
                       {primary.data.avatarText ? (
                         <span className="text-xs font-bold">{primary.data.avatarText}</span>
                       ) : (
-                        <ActivityIcon kind={primary.kind} tone={primary.data.tone} />
+                        <ActivityIcon kind={primary.kind} tone={primary.data.tone} progress={primary.data.progress} />
                       )}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -471,6 +532,21 @@ export function Island() {
                       </button>
                     ) : null}
 
+                    {primary.data.onPipToggle ? (
+                      <button
+                        type="button"
+                        onClick={primary.data.onPipToggle}
+                        aria-label={
+                          primary.data.pipActive
+                            ? copy.island.pipCloseLabel
+                            : copy.island.pipOpenLabel
+                        }
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#FFFFFF]/12 text-[#FFFFFF] hover:bg-[#FFFFFF]/22 focus-visible:outline-2 focus-visible:outline-[#FFFFFF]"
+                      >
+                        <PictureInPicture2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+
                     {overflowCount > 0 ? (
                       <button
                         type="button"
@@ -502,7 +578,7 @@ export function Island() {
                 <div className="flex h-full w-full flex-col justify-between px-1 py-3">
                   <div className="flex items-center justify-between gap-2 border-b border-[#FFFFFF]/15 pb-1.5">
                     <div className="flex min-w-0 items-center gap-2">
-                      <ActivityIcon kind={primary.kind} tone={primary.data.tone} />
+                      <ActivityIcon kind={primary.kind} tone={primary.data.tone} progress={primary.data.progress} />
                       <span className="truncate text-xs font-bold uppercase tracking-wide text-[#FFFFFF]">
                         {primary.data.title}
                       </span>
@@ -535,7 +611,7 @@ export function Island() {
                           className="flex items-center justify-between gap-2 rounded-[14px] bg-[#FFFFFF]/8 px-2.5 py-1.5"
                         >
                           <div className="flex min-w-0 items-center gap-2">
-                            <ActivityIcon kind={item.kind} tone={item.data.tone} />
+                            <ActivityIcon kind={item.kind} tone={item.data.tone} progress={item.data.progress} />
                             <span className="truncate text-xs font-semibold text-[#FFFFFF]">
                               {item.data.title}
                             </span>
