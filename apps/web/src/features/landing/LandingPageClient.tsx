@@ -2,6 +2,7 @@
 
 import { LandingHero } from "./LandingHero";
 import { LandingIngredientsRise } from "./LandingIngredientsRise";
+import { LandingScrollToCook } from "./LandingScrollToCook";
 
 export interface LandingPageClientProps {
   isAuthed?: boolean;
@@ -15,6 +16,7 @@ export function LandingPageClient({ isAuthed = false }: LandingPageClientProps) 
     >
       <LandingHero isAuthed={isAuthed} />
       <LandingIngredientsRise />
+      <LandingScrollToCook />
     </main>
   );
 }
