@@ -1,3 +1,4 @@
+import "@fontsource-variable/inter";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { BRAND_NAME } from "@cookalong/config";
@@ -10,6 +11,8 @@ import { getClientEnv } from "@/lib/env";
 import { QueryProvider } from "@/lib/query";
 import "./globals.css";
 
+const THEME_PREPAINT_SCRIPT = `(()=>{try{var t=localStorage.getItem("cookalong.theme.v1");if(t!=="light"&&t!=="dark"){var s=localStorage.getItem("cookalong.ui.v1");if(s){var p=JSON.parse(s);t=p&&p.state&&p.state.themePreference||t}}var d=t==="dark"||((!t||t==="system")&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=d?"dark":"light";document.documentElement.dataset.theme=r;document.documentElement.style.colorScheme=r;}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";}})();`;
+
 export const metadata: Metadata = {
   title: BRAND_NAME,
   description: "Cook along step by step with creator voice guidance.",
@@ -20,13 +23,19 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#111827",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F7F4EE" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0B0C" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   const env = getClientEnv();
   return (
-    <html lang="en">
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head>
+        <script id="cookalong-theme-init">{THEME_PREPAINT_SCRIPT}</script>
+      </head>
       <body>
         <ErrorBoundary>
           <QueryProvider>

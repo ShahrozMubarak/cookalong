@@ -6,7 +6,11 @@ import { offlineManager } from "@/lib/offline";
 import { useCookingStore } from "@/stores/cookingStore";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { useRecorderStore } from "@/stores/recorderStore";
-import { useUiStore } from "@/stores/uiStore";
+import {
+  resolveEffectiveTheme,
+  THEME_STORAGE_KEY,
+  useUiStore,
+} from "@/stores/uiStore";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -53,12 +57,36 @@ export function applyWaitingServiceWorkerUpdate(): boolean {
 export function PwaRuntime({ apiMode }: { apiMode: "mock" | "live" }) {
   const textSize = useUiStore((s) => s.textSize);
   const reducedMotionOverride = useUiStore((s) => s.reducedMotionOverride);
+  const themePreference = useUiStore((s) => s.themePreference);
+  const kitchenMode = useUiStore((s) => s.kitchenMode);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.dataset.textSize = textSize;
     document.documentElement.dataset.reducedMotion = String(Boolean(reducedMotionOverride));
-  }, [textSize, reducedMotionOverride]);
+    document.documentElement.dataset.kitchenMode = String(kitchenMode);
+  }, [textSize, reducedMotionOverride, kitchenMode]);
+
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    const apply = () => {
+      const mql = window.matchMedia?.("(prefers-color-scheme: dark)");
+      const resolved = resolveEffectiveTheme(themePreference, Boolean(mql?.matches));
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.style.colorScheme = kitchenMode ? "dark" : resolved;
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, themePreference);
+      } catch {
+        // ignore private mode storage error
+      }
+    };
+    apply();
+    if (themePreference !== "system" || !window.matchMedia) return;
+    const mql = window.matchMedia("(prefers-color-scheme: dark)");
+    const listener = () => apply();
+    mql.addEventListener?.("change", listener);
+    return () => mql.removeEventListener?.("change", listener);
+  }, [themePreference, kitchenMode]);
 
   useEffect(() => {
     const stopAnalytics = analyticsClient.start();

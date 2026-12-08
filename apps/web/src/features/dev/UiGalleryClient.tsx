@@ -1,0 +1,235 @@
+"use client";
+
+import { useState } from "react";
+import { copy } from "@cookalong/config";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Checkbox,
+  Chip,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  Select,
+  Sheet,
+  Skeleton,
+  Slider,
+  Switch,
+  Tabs,
+  Textarea,
+  useToast,
+} from "@cookalong/ui";
+import { resolveEffectiveTheme, useUiStore } from "@/stores/uiStore";
+
+const COLOR_SWATCHES = [
+  { name: "Canvas (60%)", token: "--canvas", bg: "var(--canvas)", fg: "var(--text)" },
+  { name: "Surface (60%)", token: "--surface", bg: "var(--surface)", fg: "var(--text)" },
+  { name: "Surface 2 (60%)", token: "--surface-2", bg: "var(--surface-2)", fg: "var(--text)" },
+  { name: "Ink (30%)", token: "--ink", bg: "var(--ink)", fg: "var(--text-inverse)" },
+  { name: "Butter (30%)", token: "--butter", bg: "var(--butter)", fg: "var(--text)" },
+  { name: "Sage (30%)", token: "--sage", bg: "var(--sage)", fg: "var(--text)" },
+  { name: "Blush (30%)", token: "--blush", bg: "var(--blush)", fg: "var(--text)" },
+  { name: "Cream (30%)", token: "--cream", bg: "var(--cream)", fg: "var(--text)" },
+  { name: "Accent (10%)", token: "--accent", bg: "var(--accent)", fg: "#000000" },
+  { name: "Island", token: "--island", bg: "var(--island)", fg: "#FFFFFF" },
+];
+
+export function UiGalleryClient() {
+  const { notify } = useToast();
+  const themePreference = useUiStore((s) => s.themePreference);
+  const setThemePreference = useUiStore((s) => s.setThemePreference);
+  const resolvedTheme = resolveEffectiveTheme(themePreference, false);
+
+  const [sampleInput, setSampleInput] = useState("");
+  const [sampleSelect, setSampleSelect] = useState("metric");
+  const [checked, setChecked] = useState(true);
+  const [switched, setSwitched] = useState(false);
+  const [sliderVal, setSliderVal] = useState(4);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  return (
+    <main
+      className="mx-auto max-w-[1200px] px-[20px] py-8 space-y-12 md:px-[32px] lg:px-[48px]"
+      data-testid="dev-ui-gallery"
+    >
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-[var(--border)] pb-6">
+        <div className="space-y-2">
+          <h1 className="type-h1 text-[var(--text)]">{copy.uiGallery.title}</h1>
+          <p className="text-[var(--text)]">{copy.uiGallery.subtitle}</p>
+        </div>
+
+        <div className="flex flex-wrap gap-2" role="group" aria-label={copy.theme.themeLabel}>
+          <Button
+            type="button"
+            variant={themePreference === "light" ? "primary" : "secondary"}
+            onClick={() => setThemePreference("light")}
+          >
+            {copy.theme.lightOption}
+          </Button>
+          <Button
+            type="button"
+            variant={themePreference === "dark" ? "primary" : "secondary"}
+            onClick={() => setThemePreference("dark")}
+          >
+            {copy.theme.darkOption}
+          </Button>
+          <Button
+            type="button"
+            variant={themePreference === "system" ? "primary" : "secondary"}
+            onClick={() => setThemePreference("system")}
+          >
+            {copy.theme.systemOption}
+          </Button>
+          <span className="sr-only" data-testid="gallery-theme-state">
+            {resolvedTheme}
+          </span>
+        </div>
+      </header>
+
+      <section aria-labelledby="gallery-colors" className="space-y-4">
+        <h2 id="gallery-colors" className="type-h2 text-[var(--text)]">
+          {copy.uiGallery.colorsTitle}
+        </h2>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {COLOR_SWATCHES.map((swatch) => (
+            <div
+              key={swatch.token}
+              className="rounded-[var(--radius-control)] border border-[var(--border)] p-4 space-y-1"
+              style={{ backgroundColor: swatch.bg, color: swatch.fg }}
+            >
+              <div className="font-bold text-sm">{swatch.name}</div>
+              <div className="text-xs font-mono">{swatch.token}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-type" className="space-y-4">
+        <h2 id="gallery-type" className="type-h2 text-[var(--text)]">
+          {copy.uiGallery.typographyTitle}
+        </h2>
+        <div className="rounded-[var(--radius-card)] bg-[var(--surface)] p-6 space-y-4 border border-[var(--border)]">
+          <div className="type-display">Cook it by ear.</div>
+          <div className="type-h1">Heading 1 · Voice-led recipes</div>
+          <div className="type-h2">Heading 2 · Step timeline</div>
+          <div className="type-h3">Heading 3 · Ingredients & cues</div>
+          <div className="type-step">Step Text · Sear chicken on high flame</div>
+          <p className="text-[var(--text-body)]">
+            Body copy in Inter Variable with pure black on warm paper light or pure white on obsidian dark.
+          </p>
+          <div className="tabular-nums text-2xl font-bold" data-testid="tabular-nums-sample">
+            04:32 · 250 g · 100%
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-spacing" className="space-y-4">
+        <h2 id="gallery-spacing" className="type-h2 text-[var(--text)]">
+          {copy.uiGallery.spacingMotionTitle}
+        </h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-4">
+            Control radius: 14px
+          </div>
+          <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--butter)] p-4">
+            Card radius: 32px
+          </div>
+          <div className="rounded-t-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--sage)] p-4">
+            Sheet top radius: 28px
+          </div>
+          <div
+            className="rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--cream)] px-5 py-4"
+            style={{ boxShadow: "var(--shadow-float)" }}
+          >
+            Pill 999px · Float shadow
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-primitives" className="space-y-6">
+        <h2 id="gallery-primitives" className="type-h2 text-[var(--text)]">
+          {copy.uiGallery.primitivesTitle}
+        </h2>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" onClick={() => notify({ title: "Primary pressed" })}>
+            Primary pill
+          </Button>
+          <Button variant="secondary">Secondary 2px</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="danger">Danger</Button>
+          <Badge tone="neutral">Neutral</Badge>
+          <Badge tone="info">Sage / Info</Badge>
+          <Badge tone="warn">Butter / Warn</Badge>
+          <Chip selected>Selected chip</Chip>
+          <Chip>Default chip</Chip>
+          <Avatar name="Chef Zainab" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input
+            label="Recipe title"
+            placeholder="Lahori Karahi"
+            value={sampleInput}
+            onChange={(e) => setSampleInput(e.target.value)}
+          />
+          <Select
+            label="Units"
+            value={sampleSelect}
+            onValueChange={setSampleSelect}
+            options={[
+              { value: "metric", label: "Metric (g, ml)" },
+              { value: "desi", label: "Desi (katori, spoon)" },
+            ]}
+          />
+          <Textarea label="Story note" placeholder="Grandmother's Sunday pot technique" />
+          <div className="space-y-3 pt-2">
+            <Checkbox label="Always show transcript" checked={checked} onCheckedChange={setChecked} />
+            <Switch label="Hands-free cues" checked={switched} onCheckedChange={setSwitched} />
+            <Slider
+              label="Servings multiplier"
+              min={1}
+              max={8}
+              value={[sliderVal]}
+              onValueChange={(vals) => setSliderVal(vals[0] ?? 4)}
+            />
+          </div>
+        </div>
+
+        <Tabs
+          defaultValue="overview"
+          items={[
+            { value: "overview", label: "Overview", content: <p>Tab panel content cleanly aligned.</p> },
+            { value: "states", label: "Empty & Error", content: <EmptyState description="Flat waveform preview" /> },
+          ]}
+        />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Skeleton className="h-24 w-full" />
+          <EmptyState title="No saved recipes" description="Recipes you bookmark appear here." />
+          <ErrorState message="Could not load feed" onRetry={() => notify({ title: "Retried" })} />
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={() => setDialogOpen(true)}>
+            Open Dialog
+          </Button>
+          <Button variant="secondary" onClick={() => setSheetOpen(true)}>
+            Open Sheet
+          </Button>
+        </div>
+
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen} title="Dialog primitive">
+          <p>Focus-trapped accessible modal.</p>
+        </Dialog>
+
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen} title="Sheet primitive">
+          <p>Side panel on desktop, 28px rounded sheet on mobile.</p>
+        </Sheet>
+      </section>
+    </main>
+  );
+}

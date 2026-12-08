@@ -1,17 +1,131 @@
-:root {
-  --ui-bg: #ffffff;
-  --ui-fg: #111111;
-  --ui-muted: #555555;
-  --ui-surface: #f5f5f5;
-  --ui-border: #d4d4d4;
-  --ui-focus: #111111;
-  --ui-radius: 6px;
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* 60% Canvas & Neutral Surfaces */
+  --canvas: #F7F4EE;
+  --canvas-translucent: rgba(247, 244, 238, 0.84);
+  --surface: #FFFFFF;
+  --surface-2: #FBF9F4;
+
+  /* 30% Ink & Pastels */
+  --ink: #0B0B0C;
+  --butter: #F6E3A1;
+  --butter-deep: #EED47C;
+  --sage: #CFE0C3;
+  --sage-deep: #BBD3AC;
+  --blush: #F4D3C9;
+  --blush-deep: #EBBDB0;
+  --cream: #F3E7D3;
+  --cream-deep: #E8D5B8;
+
+  /* 10% Accent & Island */
+  --accent: #F2705C;
+  --accent-press: #E25A46;
+  --island: #000000;
+  --island-border: transparent;
+
+  /* Strict Pure Black / White Text Rules */
+  --text: #000000;
+  --text-inverse: #FFFFFF;
+
+  /* Borders & Hairlines */
+  --border: rgba(11, 11, 12, 0.14);
+  --border-strong: #0B0B0C;
+
+  /* Legacy & App Token Bindings */
+  --ui-bg: var(--canvas);
+  --ui-fg: var(--text);
+  --ui-muted: var(--text);
+  --ui-surface: var(--surface);
+  --ui-border: var(--border);
+  --ui-focus: var(--text);
+  --bg: var(--canvas);
+  --fg: var(--text);
+  --muted: var(--text);
+  --focus: var(--text);
+  --color-bg: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text);
+  --color-danger: var(--text);
+
+  /* Font Family & Scale */
+  --font-sans: "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --text-display: clamp(4rem, 8vw, 7.5rem);
+  --text-h1: clamp(2.5rem, 4.5vw, 4rem);
+  --text-h2: clamp(1.75rem, 3vw, 2.5rem);
+  --text-h3: clamp(1.375rem, 2.2vw, 1.75rem);
+  --text-body: clamp(1.0625rem, 1.2vw, 1.125rem);
+  --text-ui: 1rem;
+  --text-step: clamp(1.75rem, 3.2vw, 3rem);
+
+  /* Radii & Spacing (8px base grid) */
+  --radius-control: 14px;
+  --radius-card: 32px;
+  --radius-sheet: 28px;
+  --radius-pill: 999px;
+  --ui-radius: var(--radius-control);
   --ui-touch-min: 44px;
+  --touch-min: 44px;
   --ui-space-1: 4px;
   --ui-space-2: 8px;
   --ui-space-3: 12px;
   --ui-space-4: 16px;
   --ui-space-6: 24px;
+  --gutter-mobile: 20px;
+  --gutter-tablet: 32px;
+  --gutter-desktop: 48px;
+  --content-max: 1200px;
+
+  /* Minimal Floating Elevation (no glow) */
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.08);
+  --shadow-contact: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0) 70%);
+
+  /* Motion Tokens */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-fast: 200ms;
+  --dur-base: 360ms;
+  --dur-slow: 600ms;
+  --dur-scene: 900ms;
+}
+
+:root[data-theme="dark"],
+:root[data-kitchen-mode="true"] {
+  color-scheme: dark;
+
+  --canvas: #0B0B0C;
+  --canvas-translucent: rgba(11, 11, 12, 0.84);
+  --surface: #151516;
+  --surface-2: #1E1E20;
+
+  --ink: #FFFFFF;
+  --butter: #2B2713;
+  --butter-deep: #3A341A;
+  --sage: #1B2418;
+  --sage-deep: #263322;
+  --blush: #2A1A16;
+  --blush-deep: #3B241F;
+  --cream: #221E17;
+  --cream-deep: #302A20;
+
+  --accent: #F2705C;
+  --accent-press: #E25A46;
+  --island: #000000;
+  --island-border: rgba(255, 255, 255, 0.14);
+
+  --text: #FFFFFF;
+  --text-inverse: #000000;
+
+  --border: rgba(255, 255, 255, 0.16);
+  --border-strong: #FFFFFF;
+
+  --shadow-float: none;
+  --shadow-contact: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 70%);
 }
 
 .ui-sr-only {
@@ -36,10 +150,12 @@
   top: 8px;
   left: 8px;
   z-index: 100;
-  padding: 8px 12px;
-  background: var(--ui-bg);
-  color: var(--ui-fg);
-  border: 2px solid var(--ui-focus);
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--text-inverse);
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
 }
 
 .ui-touch-target {
