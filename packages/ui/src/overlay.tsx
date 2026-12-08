@@ -227,13 +227,34 @@ export interface ToastItem {
 
 const ToastContext = createContext<{ notify: (toast: Omit<ToastItem, "id">) => void } | null>(null);
 
-export function ToastProvider({ children }: { children: ReactNode }) {
+export interface ToastProviderProps {
+  children: ReactNode;
+  onNotify?: (toast: ToastItem) => void;
+  suppressDefaultRenderer?: boolean;
+}
+
+export function ToastProvider({
+  children,
+  onNotify,
+  suppressDefaultRenderer = false,
+}: ToastProviderProps) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
-  const notify = useCallback((toast: Omit<ToastItem, "id">) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setItems((prev) => [...prev.slice(-3), { ...toast, id }]);
-  }, []);
+  const notify = useCallback(
+    (toast: Omit<ToastItem, "id">) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const nextItem: ToastItem = { ...toast, id };
+      onNotify?.(nextItem);
+      if (!suppressDefaultRenderer) {
+        setItems((prev) => [...prev.slice(-3), nextItem]);
+      }
+    },
+    [onNotify, suppressDefaultRenderer],
+  );
+
+  if (suppressDefaultRenderer) {
+    return <ToastContext.Provider value={{ notify }}>{children}</ToastContext.Provider>;
+  }
 
   return (
     <ToastContext.Provider value={{ notify }}>

@@ -2,12 +2,12 @@ import "@fontsource-variable/inter";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { BRAND_NAME } from "@cookalong/config";
-import { ToastProvider } from "@cookalong/ui";
 import { AppShell } from "@/components/AppShell";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { MockProvider } from "@/components/MockProvider";
 import { PwaRuntime } from "@/components/PwaRuntime";
 import { getClientEnv } from "@/lib/env";
+import { IslandProvider } from "@/lib/island";
 import { MotionProvider } from "@/lib/motion";
 import { QueryProvider } from "@/lib/query";
 import "./globals.css";
@@ -41,12 +41,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ErrorBoundary>
           <QueryProvider>
             <MotionProvider>
-              <ToastProvider>
+              <IslandProvider>
                 <MockProvider enabled={env.NEXT_PUBLIC_API_MODE === "mock"}>
                   <PwaRuntime apiMode={env.NEXT_PUBLIC_API_MODE} />
                   <AppShell>{children}</AppShell>
                 </MockProvider>
-              </ToastProvider>
+              </IslandProvider>
             </MotionProvider>
           </QueryProvider>
         </ErrorBoundary>

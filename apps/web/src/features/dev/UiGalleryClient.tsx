@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { copy } from "@cookalong/config";
 import {
@@ -32,6 +32,7 @@ import {
   useReveal,
   useScrub,
 } from "@/lib/motion";
+import { useIsland } from "@/lib/island";
 import { resolveEffectiveTheme, useUiStore } from "@/stores/uiStore";
 
 const COLOR_SWATCHES = [
@@ -49,6 +50,15 @@ const COLOR_SWATCHES = [
 
 export function UiGalleryClient() {
   const { notify } = useToast();
+  const islandApi = useIsland();
+  const cycleTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  useEffect(() => {
+    const timers = cycleTimersRef.current;
+    return () => {
+      for (const t of timers) clearTimeout(t);
+    };
+  }, []);
   const themePreference = useUiStore((s) => s.themePreference);
   const setThemePreference = useUiStore((s) => s.setThemePreference);
   const setReducedMotionOverride = useUiStore((s) => s.setReducedMotionOverride);
@@ -338,6 +348,186 @@ export function UiGalleryClient() {
               {morphExpanded ? "Morph expanded (tap to compact)" : "Morph pill"}
             </motion.span>
           </motion.button>
+        </div>
+      </section>
+
+      <section className="space-y-6" data-testid="dev-ui-island-section">
+        <div className="space-y-1">
+          <h2 className="type-h2 text-[color:var(--text)]">{copy.island.demoTitle}</h2>
+          <p className="text-sm text-[color:var(--text)]">{copy.island.demoSubtitle}</p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              islandApi.clearAll();
+              islandApi.show({
+                id: "demo-idle",
+                kind: "idle",
+                data: { title: "Listening ready", badge: "Live" },
+              });
+            }}
+          >
+            Island Idle
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              islandApi.clearAll();
+              islandApi.show({
+                id: "demo-timer",
+                kind: "timer-running",
+                data: {
+                  title: "Simmer karahi",
+                  remainingText: "04:32",
+                  onPauseToggle: () => {},
+                  onCancel: () => islandApi.end("demo-timer"),
+                },
+              });
+            }}
+          >
+            Island Compact
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              islandApi.clearAll();
+              islandApi.show({
+                id: "demo-audio",
+                kind: "audio-playing",
+                data: {
+                  title: "Step 2 · Brown onions",
+                  remainingText: "Step 2",
+                  onPlayToggle: () => {},
+                  onPrev: () => {},
+                  onNext: () => {},
+                },
+              });
+              islandApi.show({
+                id: "demo-timer",
+                kind: "timer-running",
+                data: { title: "Onions", remainingText: "02:15", onPauseToggle: () => {} },
+              });
+            }}
+          >
+            Island Split
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              islandApi.clearAll();
+              islandApi.show({
+                id: "demo-timer",
+                kind: "timer-running",
+                data: {
+                  title: "Simmer karahi",
+                  subtitle: "Medium flame",
+                  remainingText: "04:32",
+                  preferredSize: "medium",
+                  onPauseToggle: () => {},
+                  onCancel: () => islandApi.end("demo-timer"),
+                },
+              });
+            }}
+          >
+            Island Medium
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              islandApi.clearAll();
+              islandApi.show({
+                id: "demo-upload",
+                kind: "progress",
+                data: { title: "Uploading audio", progress: 68 },
+              });
+              islandApi.show({
+                id: "demo-timer-2",
+                kind: "timer-running",
+                data: { title: "Garlic toast", remainingText: "01:45", onPauseToggle: () => {} },
+              });
+              islandApi.show({
+                id: "demo-timer-1",
+                kind: "timer-running",
+                data: { title: "Tomatoes", remainingText: "04:10", preferredSize: "large", onPauseToggle: () => {} },
+              });
+            }}
+          >
+            Island Large
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              islandApi.clearAll();
+              islandApi.show({
+                id: "demo-alert",
+                kind: "alert",
+                data: {
+                  title: copy.island.timerDoneLabel,
+                  subtitle: "Simmer karahi finished",
+                  onDismiss: () => {},
+                },
+              });
+            }}
+          >
+            Island Alert
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              notify({
+                title: "Saved to Cookbook",
+                description: "Lahori Chicken Karahi",
+                tone: "success",
+                undoLabel: "Undo",
+                onUndo: () => {},
+              })
+            }
+          >
+            Toast via useToast
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => {
+              for (const t of cycleTimersRef.current) clearTimeout(t);
+              cycleTimersRef.current = [];
+              islandApi.clearAll();
+              islandApi.show({ id: "cyc-1", kind: "idle", data: { title: "Active", badge: "Live" } });
+              cycleTimersRef.current.push(
+                setTimeout(() => {
+                  islandApi.clearAll();
+                  islandApi.show({ id: "cyc-2", kind: "timer-running", data: { title: "Simmer", remainingText: "04:32" } });
+                }, 120),
+                setTimeout(() => {
+                  islandApi.show({ id: "cyc-3", kind: "audio-playing", data: { title: "Voice guide", remainingText: "Step 2" } });
+                }, 240),
+                setTimeout(() => {
+                  islandApi.expand("medium");
+                }, 360),
+                setTimeout(() => {
+                  islandApi.expand("large");
+                }, 480),
+                setTimeout(() => {
+                  islandApi.collapse();
+                  islandApi.show({ id: "cyc-4", kind: "alert", data: { title: copy.island.timerDoneLabel, subtitle: "Simmer finished" } });
+                }, 600),
+              );
+            }}
+          >
+            Cycle Island states
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => islandApi.clearAll()}>
+            Clear Island
+          </Button>
         </div>
       </section>
 
