@@ -8,6 +8,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { MockProvider } from "@/components/MockProvider";
 import { PwaRuntime } from "@/components/PwaRuntime";
 import { getClientEnv } from "@/lib/env";
+import { MotionProvider } from "@/lib/motion";
 import { QueryProvider } from "@/lib/query";
 import "./globals.css";
 
@@ -39,12 +40,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <ErrorBoundary>
           <QueryProvider>
-            <ToastProvider>
-              <MockProvider enabled={env.NEXT_PUBLIC_API_MODE === "mock"}>
-                <PwaRuntime apiMode={env.NEXT_PUBLIC_API_MODE} />
-                <AppShell>{children}</AppShell>
-              </MockProvider>
-            </ToastProvider>
+            <MotionProvider>
+              <ToastProvider>
+                <MockProvider enabled={env.NEXT_PUBLIC_API_MODE === "mock"}>
+                  <PwaRuntime apiMode={env.NEXT_PUBLIC_API_MODE} />
+                  <AppShell>{children}</AppShell>
+                </MockProvider>
+              </ToastProvider>
+            </MotionProvider>
           </QueryProvider>
         </ErrorBoundary>
       </body>

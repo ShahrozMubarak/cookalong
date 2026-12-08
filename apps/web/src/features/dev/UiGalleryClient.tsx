@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { motion } from "motion/react";
 import { copy } from "@cookalong/config";
 import {
   Avatar,
@@ -23,6 +24,14 @@ import {
   Textarea,
   useToast,
 } from "@cookalong/ui";
+import {
+  DevFpsOverlay,
+  SPRING,
+  usePressable,
+  useReducedMotionPolicy,
+  useReveal,
+  useScrub,
+} from "@/lib/motion";
 import { resolveEffectiveTheme, useUiStore } from "@/stores/uiStore";
 
 const COLOR_SWATCHES = [
@@ -42,6 +51,8 @@ export function UiGalleryClient() {
   const { notify } = useToast();
   const themePreference = useUiStore((s) => s.themePreference);
   const setThemePreference = useUiStore((s) => s.setThemePreference);
+  const setReducedMotionOverride = useUiStore((s) => s.setReducedMotionOverride);
+  const effectiveReducedMotion = useReducedMotionPolicy();
   const resolvedTheme = resolveEffectiveTheme(themePreference, false);
 
   const [sampleInput, setSampleInput] = useState("");
@@ -51,6 +62,16 @@ export function UiGalleryClient() {
   const [sliderVal, setSliderVal] = useState(4);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [morphExpanded, setMorphExpanded] = useState(false);
+  const [showFps, setShowFps] = useState(false);
+  const [scrubProgress, setScrubProgress] = useState(0);
+
+  const scrubRef = useRef<HTMLDivElement | null>(null);
+  useScrub(scrubRef, { onProgress: setScrubProgress });
+  const pressable = usePressable();
+  const reveal0 = useReveal(0);
+  const reveal1 = useReveal(1);
+  const reveal2 = useReveal(2);
 
   return (
     <main
@@ -250,6 +271,77 @@ export function UiGalleryClient() {
           <p>Side panel on desktop, 28px rounded sheet on mobile.</p>
         </Sheet>
       </section>
+
+      <section aria-labelledby="gallery-motion" className="space-y-5" data-testid="motion-demo-section">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 id="gallery-motion" className="type-h2 text-[color:var(--text)]">
+            Motion System (Reveal · Scrub · Morph)
+          </h2>
+          <div className="flex flex-wrap items-center gap-4">
+            <Switch
+              label="Reduce motion preview"
+              checked={effectiveReducedMotion}
+              onCheckedChange={(v) => setReducedMotionOverride(v)}
+            />
+            <Switch label="Show FPS overlay" checked={showFps} onCheckedChange={setShowFps} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[reveal0, reveal1, reveal2].map((rev, idx) => (
+            <motion.div
+              key={idx}
+              initial={rev.initial}
+              whileInView={rev.whileInView}
+              viewport={rev.viewport}
+              transition={rev.transition}
+              className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--cream)] p-5"
+            >
+              <div className="font-bold">Reveal item #{idx + 1}</div>
+              <p className="text-sm font-medium mt-1">Stagger +{idx * 40}ms</p>
+            </motion.div>
+          ))}
+        </div>
+
+        <div
+          ref={scrubRef}
+          className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3"
+        >
+          <div className="flex items-center justify-between text-sm font-semibold">
+            <span>Scrub progress</span>
+            <span className="tabular-nums">{Math.round(scrubProgress * 100)}%</span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
+            <div
+              className="h-full origin-left rounded-full bg-[var(--accent)]"
+              style={{ transform: `scaleX(${Math.max(0.05, scrubProgress)})` }}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <motion.button
+            type="button"
+            whileTap={pressable.whileTap}
+            transition={pressable.transition}
+            onClick={() => {
+              pressable.triggerHaptic();
+              setMorphExpanded((v) => !v);
+            }}
+            data-testid="motion-morph-pill"
+            layout
+            className={`ui-touch-target inline-flex items-center justify-center rounded-[var(--radius-pill)] border border-[var(--island-border)] bg-[var(--island)] text-[#FFFFFF] font-semibold ${
+              morphExpanded ? "px-8 py-4 text-base" : "px-5 py-2.5 text-sm"
+            }`}
+          >
+            <motion.span layout="position" transition={SPRING.island}>
+              {morphExpanded ? "Morph expanded (tap to compact)" : "Morph pill"}
+            </motion.span>
+          </motion.button>
+        </div>
+      </section>
+
+      <DevFpsOverlay enabled={showFps} />
     </main>
   );
 }
