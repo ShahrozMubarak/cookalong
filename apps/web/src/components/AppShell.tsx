@@ -22,6 +22,7 @@ import {
   promptInstallApp,
 } from "@/components/PwaRuntime";
 import { UploadManagerSheet } from "@/components/UploadManagerSheet";
+import { LightSwitchCord } from "@/components/LightSwitchCord";
 import { getApiClient } from "@/lib/api";
 import { computeRemainingMs, formatTimerMs } from "@/lib/cooking/timers";
 import { mapApiError } from "@/lib/errors";
@@ -466,7 +467,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             ) : null}
 
-            <div data-testid="desktop-cord-slot" className="hidden md:flex items-center" />
+            <div data-testid="desktop-cord-slot" className="hidden md:flex items-center">
+              <LightSwitchCord />
+            </div>
           </div>
         </div>
       </header>

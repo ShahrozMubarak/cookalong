@@ -85,6 +85,12 @@ export function CookingModeClient({
   const speed = usePlayerStore((s) => s.speed);
   const setSpeed = usePlayerStore((s) => s.setSpeed);
 
+  useEffect(() => {
+    return () => {
+      useUiStore.getState().setKitchenMode(false);
+    };
+  }, []);
+
   const program = useMemo(() => buildAudioProgramFromRecipe(recipe), [recipe]);
   const initialIndex = Math.max(0, Math.min(recipe.steps.length - 1, initialStep - 1));
 

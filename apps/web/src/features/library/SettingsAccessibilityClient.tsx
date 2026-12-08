@@ -1,8 +1,9 @@
 "use client";
 
 import { copy } from "@cookalong/config";
-import { Button, useToast } from "@cookalong/ui";
-import { useUiStore } from "@/stores/uiStore";
+import { Button, Switch, useToast } from "@cookalong/ui";
+import { LightSwitchCord } from "@/components/LightSwitchCord";
+import { useUiStore, type ThemePreference } from "@/stores/uiStore";
 
 export function SettingsAccessibilityClient() {
   const { notify } = useToast();
@@ -16,6 +17,10 @@ export function SettingsAccessibilityClient() {
   const setHapticsEnabled = useUiStore((s) => s.setHapticsEnabled);
   const chimeVolume = useUiStore((s) => s.chimeVolume);
   const setChimeVolume = useUiStore((s) => s.setChimeVolume);
+  const themePreference = useUiStore((s) => s.themePreference);
+  const setThemePreference = useUiStore((s) => s.setThemePreference);
+  const cordSoundEnabled = useUiStore((s) => s.cordSoundEnabled);
+  const setCordSoundEnabled = useUiStore((s) => s.setCordSoundEnabled);
 
   const handleSizeChange = (next: "normal" | "large" | "xl") => {
     setTextSize(next);
@@ -32,12 +37,50 @@ export function SettingsAccessibilityClient() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl p-6 space-y-6 text-sm">
-      <header className="border-b border-[var(--ui-border)] pb-4">
-        <h1 className="text-2xl font-semibold">{copy.settings.accessibilityTitle}</h1>
+    <main className="mx-auto max-w-3xl p-6 space-y-6 text-sm text-[color:var(--text)]">
+      <header className="border-b border-[var(--border)] pb-4">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.settings.accessibilityTitle}</h1>
       </header>
 
-      <section className="space-y-4 border border-[var(--ui-border)] p-4">
+      <section className="space-y-4 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="font-semibold text-[color:var(--text)]">{copy.theme.themeLabel}</div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={copy.theme.themeLabel}>
+              {(
+                [
+                  { id: "system", label: copy.theme.systemOption },
+                  { id: "light", label: copy.theme.lightOption },
+                  { id: "dark", label: copy.theme.darkOption },
+                ] as const satisfies ReadonlyArray<{ id: ThemePreference; label: string }>
+              ).map((option) => (
+                <Button
+                  key={option.id}
+                  type="button"
+                  variant={themePreference === option.id ? "primary" : "secondary"}
+                  aria-pressed={themePreference === option.id}
+                  onClick={() => setThemePreference(option.id)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 md:hidden">
+            <span className="text-xs font-medium text-[color:var(--text)]">{copy.theme.pullHint}</span>
+            <LightSwitchCord variant="inline" testId="settings-light-switch-cord" />
+          </div>
+        </div>
+
+        <Switch
+          label={copy.theme.cordSoundLabel}
+          checked={cordSoundEnabled}
+          onCheckedChange={setCordSoundEnabled}
+        />
+      </section>
+
+      <section className="space-y-4 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5">
         <div className="space-y-2">
           <div className="font-medium">{copy.settings.textSizeLabel}</div>
           <div className="flex gap-2" role="group" aria-label={copy.settings.textSizeLabel}>

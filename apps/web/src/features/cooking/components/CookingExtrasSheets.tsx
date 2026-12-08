@@ -122,6 +122,8 @@ export function CookingExtrasSheets({
   const setTextSize = useUiStore((s) => s.setTextSize);
   const alwaysShowTranscript = useUiStore((s) => s.alwaysShowTranscript);
   const setAlwaysShowTranscript = useUiStore((s) => s.setAlwaysShowTranscript);
+  const kitchenMode = useUiStore((s) => s.kitchenMode);
+  const setKitchenMode = useUiStore((s) => s.setKitchenMode);
 
   const [selectedProblem, setSelectedProblem] = useState<string | null>(null);
   const [rescueResult, setRescueResult] = useState<{
@@ -501,6 +503,15 @@ export function CookingExtrasSheets({
             checked={alwaysShowTranscript}
             onCheckedChange={setAlwaysShowTranscript}
           />
+
+          <div className="space-y-1">
+            <Switch
+              label={copy.theme.kitchenModeLabel}
+              checked={kitchenMode}
+              onCheckedChange={setKitchenMode}
+            />
+            <p className="text-xs text-[color:var(--text)]">{copy.theme.kitchenModeHint}</p>
+          </div>
 
           <div className="space-y-2">
             <span className="block text-sm font-medium">{copy.cooking.textSizeLabel}</span>
