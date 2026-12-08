@@ -113,7 +113,7 @@ export function CookbooksListClient() {
     notify({ title: copy.cookbooks.linkCopied, tone: "success" });
   };
 
-  const cookbooksRaw = listQuery.data?.data ?? [];
+  const cookbooksRaw = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
   const cookbookIds = useMemo(() => cookbooksRaw.map((c) => c.id), [cookbooksRaw]);
   const { orderedIds: orderedCookbookIds, setOrder: setCookbookOrder } = usePersistedOrder(
     "cookalong.layout.cookbooks.v1",

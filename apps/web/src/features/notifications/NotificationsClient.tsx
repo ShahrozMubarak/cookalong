@@ -56,16 +56,19 @@ export function NotificationsClient() {
               };
             },
           );
-          island.show({
-            id: `notif:${incoming.id}`,
-            kind: "notification",
-            data: {
-              title: incoming.title,
-              subtitle: incoming.body,
-              avatarText: incoming.kind.slice(0, 2).toUpperCase(),
-              onView: incoming.link ? () => router.push(incoming.link!) : undefined,
-            },
-          });
+          // Avoid duplicating inbox rows into a floating banner while already viewing /notifications
+          if (typeof window !== "undefined" && !window.location.pathname.startsWith("/notifications")) {
+            island.show({
+              id: `notif:${incoming.id}`,
+              kind: "notification",
+              data: {
+                title: incoming.title,
+                subtitle: incoming.body,
+                avatarText: incoming.kind.slice(0, 2).toUpperCase(),
+                onView: incoming.link ? () => router.push(incoming.link!) : undefined,
+              },
+            });
+          }
         } catch {
           // ignore non-notification frames
         }

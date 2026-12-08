@@ -266,17 +266,21 @@ export function Island() {
         },
       };
 
+  const isExpandedCard = size === "medium" || size === "large" || size === "alert";
+
   return (
     <>
-      <div
-        role="status"
-        aria-live={isAlert ? "assertive" : "polite"}
-        aria-atomic="true"
-        className="ui-sr-only"
-        data-testid="island-live-region"
-      >
-        {announcement}
-      </div>
+      {!isExpandedCard ? (
+        <div
+          role="status"
+          aria-live={isAlert ? "assertive" : "polite"}
+          aria-atomic="true"
+          className="ui-sr-only"
+          data-testid="island-live-region"
+        >
+          {announcement}
+        </div>
+      ) : null}
 
       <div
         ref={containerRef}
@@ -296,6 +300,10 @@ export function Island() {
         className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+8px)] z-[60] -translate-x-1/2 outline-none"
       >
         <motion.div
+          role={isExpandedCard ? "status" : undefined}
+          aria-live={isExpandedCard ? (isAlert ? "assertive" : "polite") : undefined}
+          aria-atomic={isExpandedCard ? "true" : undefined}
+          data-testid={isExpandedCard ? "island-live-region" : undefined}
           initial={false}
           animate={{
             width: dims.width,

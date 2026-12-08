@@ -47,7 +47,7 @@ export function ShoppingListsClient() {
     onError: () => notify({ title: copy.errors.unknown, tone: "error" }),
   });
 
-  const listsRaw = listsQuery.data?.data ?? [];
+  const listsRaw = useMemo(() => listsQuery.data?.data ?? [], [listsQuery.data]);
   const listIds = useMemo(() => listsRaw.map((l) => l.id), [listsRaw]);
   const { orderedIds: orderedListIds, setOrder: setListsOrder } = usePersistedOrder(
     "cookalong.layout.lists.v1",

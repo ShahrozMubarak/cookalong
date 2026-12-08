@@ -42,14 +42,6 @@ function parseTab(val: string | null): BuilderTab {
   return VALID_TABS.includes(val as BuilderTab) ? (val as BuilderTab) : "details";
 }
 
-function arrayMove<T>(arr: T[], from: number, to: number): T[] {
-  if (to < 0 || to >= arr.length || from === to) return arr;
-  const next = [...arr];
-  const [moved] = next.splice(from, 1);
-  if (moved !== undefined) next.splice(to, 0, moved);
-  return next;
-}
-
 export function RecipeBuilderClient({
   recipeId,
   renderStepRecorderSlot,
