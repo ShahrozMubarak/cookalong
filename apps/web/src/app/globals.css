@@ -190,3 +190,59 @@ html[data-reduced-motion="true"] *::after {
     animation: none !important;
   }
 }
+
+/* Stage 17 & 18: Edge-merged cover photography, ambient wash, save-fly bump, & liquid wipe */
+.cover-edge-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000000 66%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000000 66%, transparent 100%);
+}
+
+.ambient-tint-layer {
+  opacity: 0.08;
+  pointer-events: none;
+}
+
+@keyframes saved-tab-bump {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.saved-tab-bump {
+  animation: saved-tab-bump 320ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes liquid-wipe-in {
+  0% {
+    opacity: 0.65;
+    clip-path: inset(0 0 18% 0 round 20px);
+    transform: scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 20px);
+    transform: scale(1);
+  }
+}
+
+.liquid-wipe-in {
+  animation: liquid-wipe-in 360ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+[data-reduced-motion="true"] .saved-tab-bump,
+[data-reduced-motion="true"] .liquid-wipe-in {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saved-tab-bump,
+  .liquid-wipe-in {
+    animation: none !important;
+  }
+}

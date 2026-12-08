@@ -54,9 +54,9 @@ export function TrendingClient() {
 
   return (
     <main className="mx-auto max-w-6xl p-6 space-y-6">
-      <header className="space-y-4 border-b border-[var(--ui-border)] pb-4">
+      <header className="space-y-4 pb-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">{copy.discovery.trendingTitle}</h1>
+          <h1 className="type-h1 text-[color:var(--text)]">{copy.discovery.trendingTitle}</h1>
           <div role="group" aria-label="Time window" className="flex flex-wrap gap-1">
             {(["24h", "7d", "30d", "all"] as TrendingWindow[]).map((w) => (
               <Button

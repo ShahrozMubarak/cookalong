@@ -39,12 +39,12 @@ export function ExploreClient() {
   });
 
   return (
-    <main className="mx-auto max-w-6xl p-6 space-y-8">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ui-border)] pb-4">
-        <h1 className="text-2xl font-semibold">{copy.discovery.exploreTitle}</h1>
+    <main className="mx-auto max-w-6xl space-y-10 p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.discovery.exploreTitle}</h1>
         <Link
           href={ROUTES.fridge}
-          className="ui-touch-target inline-flex items-center border border-[var(--ui-border)] px-4 text-sm font-medium"
+          className="ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] px-4 text-sm font-bold text-[color:var(--text)]"
         >
           {copy.discovery.fridgeShortcut}
         </Link>

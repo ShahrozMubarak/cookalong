@@ -83,11 +83,17 @@ export function RecipePageClient({ initialRecipe }: { initialRecipe: MockRecipeD
     );
   }
 
+  const downloadStatus = data.downloadEntry?.status;
+  const downloadProgress = data.downloadEntry?.progress ?? 0;
   const downloadLabel =
-    data.downloadEntry?.status === "ready" ? copy.recipe.downloaded : copy.recipe.download;
+    downloadStatus === "ready"
+      ? copy.recipe.downloaded
+      : downloadStatus === "downloading"
+        ? `${Math.round(downloadProgress)}%`
+        : copy.recipe.download;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 pb-28 md:pb-8">
+    <main className="mx-auto max-w-6xl px-5 py-8 pb-32 md:px-8 md:pb-12">
       {!online && !data.downloadEntry ? (
         <div role="status" className="mb-4 border border-[var(--ui-border)] bg-[var(--ui-surface)] p-3 text-sm">
           {copy.common.offlineNotice}
@@ -178,7 +184,7 @@ export function RecipePageClient({ initialRecipe }: { initialRecipe: MockRecipeD
 
         <aside
           aria-label="Recipe actions"
-          className="hidden md:block space-y-4 border border-[var(--ui-border)] p-4 self-start sticky top-4"
+          className="hidden md:block space-y-4 rounded-[var(--radius-card)] bg-[var(--surface-2)] p-6 self-start sticky top-20"
         >
           <Button type="button" onClick={() => void handleStartCooking()} className="w-full">
             {copy.recipe.startCooking}
@@ -223,6 +229,21 @@ export function RecipePageClient({ initialRecipe }: { initialRecipe: MockRecipeD
             className="w-full"
             onClick={() => setDownloadOpen(true)}
           >
+            {downloadStatus === "downloading" ? (
+              <svg aria-hidden="true" viewBox="0 0 18 18" className="mr-2 h-4 w-4 -rotate-90">
+                <circle cx="9" cy="9" r="7" fill="none" stroke="var(--border)" strokeWidth="2.5" />
+                <circle
+                  cx="9"
+                  cy="9"
+                  r="7"
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeWidth="2.5"
+                  strokeDasharray={2 * Math.PI * 7}
+                  strokeDashoffset={2 * Math.PI * 7 * (1 - Math.min(1, downloadProgress / 100))}
+                />
+              </svg>
+            ) : null}
             {downloadLabel}
           </Button>
           <Button
@@ -233,9 +254,9 @@ export function RecipePageClient({ initialRecipe }: { initialRecipe: MockRecipeD
           >
             {copy.recipe.share}
           </Button>
-          <div className="border-t border-[var(--ui-border)] pt-3 text-sm space-y-1">
-            <div className="font-medium">{initialRecipe.creator.display_name}</div>
-            <Link href={`/u/${initialRecipe.creator.handle}`} className="text-xs underline">
+          <div className="border-t border-[var(--border)] pt-3 text-sm space-y-1">
+            <div className="font-bold text-[color:var(--text)]">{initialRecipe.creator.display_name}</div>
+            <Link href={`/u/${initialRecipe.creator.handle}`} className="text-xs font-semibold underline">
               {`@${initialRecipe.creator.handle}`}
             </Link>
           </div>
@@ -244,7 +265,7 @@ export function RecipePageClient({ initialRecipe }: { initialRecipe: MockRecipeD
 
       <div
         aria-label="Mobile recipe actions"
-        className="fixed bottom-12 left-0 right-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--ui-border)] bg-[var(--ui-bg)] px-4 py-2 md:hidden"
+        className="fixed bottom-12 left-0 right-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--canvas)]/90 px-4 py-2.5 backdrop-blur-md md:hidden"
       >
         <Button type="button" onClick={() => void handleStartCooking()} className="flex-1">
           {copy.recipe.startCooking}

@@ -126,8 +126,8 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
         touchStartYRef.current = null;
       }}
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ui-border)] pb-4">
-        <h1 className="text-2xl font-semibold">{copy.discovery.feedTitle}</h1>
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.discovery.feedTitle}</h1>
         <Button
           type="button"
           variant="secondary"
@@ -139,8 +139,17 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
       </header>
 
       {pullHint ? (
-        <div role="status" className="text-xs text-[var(--ui-muted)]">
-          Release to refresh feed...
+        <div role="status" className="flex items-center gap-2 text-xs font-bold text-[color:var(--text)]">
+          <span aria-hidden="true" className="inline-flex items-end gap-[2px]">
+            {[8, 14, 10, 14, 8].map((h, idx) => (
+              <span
+                key={idx}
+                style={{ height: `${h}px` }}
+                className={`w-[2px] rounded-full ${idx === 2 ? "bg-[var(--accent)]" : "bg-[var(--ink)]"}`}
+              />
+            ))}
+          </span>
+          <span>Release to refresh feed...</span>
         </div>
       ) : null}
 
@@ -184,7 +193,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
             <section
               aria-label={sec.label}
               data-feed-section={sec.id}
-              className="space-y-3 rounded-[var(--radius-card)] bg-[var(--surface)]/70 p-4 border border-[var(--border)]"
+              className="space-y-4 py-2"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

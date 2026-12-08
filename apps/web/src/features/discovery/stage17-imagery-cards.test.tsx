@@ -1,0 +1,80 @@
+import "@testing-library/jest-dom/vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { RecipeCard, type RecipeCardItem, triggerSaveFly } from "@/components/RecipeCard";
+import { usePlayerStore } from "@/stores/playerStore";
+import { useUiStore } from "@/stores/uiStore";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+vi.mock("@/lib/session", () => ({
+  useSession: () => ({ status: "authed", user: { id: "u-1" } }),
+}));
+
+vi.mock("@cookalong/ui", async () => {
+  const actual = await vi.importActual<typeof import("@cookalong/ui")>("@cookalong/ui");
+  return {
+    ...actual,
+    useToast: () => ({ notify: vi.fn() }),
+  };
+});
+
+const SAMPLE_RECIPE: RecipeCardItem = {
+  id: "r-1",
+  slug: "lahori-karahi",
+  title: "Lahori Chicken Karahi",
+  summary: "High-flame wok karahi with ginger finish.",
+  difficulty: "medium",
+  total_min: 35,
+  cover_is_ai: true,
+  creator: { id: "c-1", handle: "zainab", display_name: "Chef Zainab" },
+  cuisine: { slug: "pakistani", name: "Pakistani" },
+};
+
+describe("UI Stage 17 — Edge-merged RecipeCard, voice preview, and save-fly", () => {
+  beforeEach(() => {
+    usePlayerStore.setState({ recipeId: null, playing: false });
+    useUiStore.setState({ reducedMotionOverride: null });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("renders photo-first edge-fade cover without heavy card border and keeps AI flag visible", () => {
+    const { container } = render(<RecipeCard recipe={SAMPLE_RECIPE} />);
+
+    const card = screen.getByTestId("recipe-card");
+    expect(card.className).not.toContain("border border-[var(--ui-border)]");
+    expect(container.querySelector(".cover-edge-fade")).toBeInTheDocument();
+    expect(screen.getByText("AI generated")).toBeInTheDocument();
+  });
+
+  it("toggles inline 3-bar voice preview directly from the card", () => {
+    render(<RecipeCard recipe={SAMPLE_RECIPE} />);
+
+    const previewBtn = screen.getByTestId("recipe-card-preview");
+    expect(previewBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(previewBtn);
+    expect(usePlayerStore.getState().recipeId).toBe("r-1");
+    expect(usePlayerStore.getState().playing).toBe(true);
+    expect(previewBtn).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(previewBtn);
+    expect(usePlayerStore.getState().playing).toBe(false);
+  });
+
+  it("bumps the Saved tab target cleanly on triggerSaveFly including under reduced motion", () => {
+    const tab = document.createElement("a");
+    tab.setAttribute("data-saved-tab", "true");
+    document.body.appendChild(tab);
+
+    triggerSaveFly(null, true);
+    expect(tab.classList.contains("saved-tab-bump")).toBe(true);
+    tab.remove();
+  });
+});

@@ -689,6 +689,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               key={tab.label}
               href={tab.href}
               prefetch={tab.prefetch}
+              data-saved-tab={tab.href === ROUTES.saved ? "true" : undefined}
               aria-current={tab.active ? "page" : undefined}
               className="ui-touch-target flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-semibold text-[color:var(--text)]"
             >
