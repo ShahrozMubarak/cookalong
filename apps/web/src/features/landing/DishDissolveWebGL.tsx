@@ -221,12 +221,14 @@ export function DishDissolveWebGL({
         const startAt = performance.now();
         const renderLoop = (now: number) => {
           if (disposed) return;
-          const { stageIndex: cur, nextStageIndex: next, blend: b } = stageRef.current;
-          uniforms.uTexA.value = loadedTextures[cur] ?? loadedTextures[0];
-          uniforms.uTexB.value = loadedTextures[next] ?? loadedTextures[cur] ?? loadedTextures[0];
-          uniforms.uProgress.value = b;
-          uniforms.uTime.value = (now - startAt) * 0.001;
-          renderer.render(scene, camera);
+          if (!document.hidden) {
+            const { stageIndex: cur, nextStageIndex: next, blend: b } = stageRef.current;
+            uniforms.uTexA.value = loadedTextures[cur] ?? loadedTextures[0];
+            uniforms.uTexB.value = loadedTextures[next] ?? loadedTextures[cur] ?? loadedTextures[0];
+            uniforms.uProgress.value = b;
+            uniforms.uTime.value = (now - startAt) * 0.001;
+            renderer.render(scene, camera);
+          }
           rafId = requestAnimationFrame(renderLoop);
         };
 

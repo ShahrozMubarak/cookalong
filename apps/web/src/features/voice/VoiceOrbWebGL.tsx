@@ -188,16 +188,18 @@ export function VoiceOrbWebGL({
 
         const renderFrame = (now: number) => {
           if (cancelled || !renderer || !material) return;
-          const elapsed = (now - start) / 1000;
-          smoothedLevel += (levelRef.current - smoothedLevel) * 0.25;
+          if (!document.hidden) {
+            const elapsed = (now - start) / 1000;
+            smoothedLevel += (levelRef.current - smoothedLevel) * 0.25;
 
-          material.uniforms.uTime!.value = elapsed;
-          material.uniforms.uLevel!.value = smoothedLevel;
-          material.uniforms.uState!.value = STATE_CODE[stateRef.current];
-          material.uniforms.uDarkMode!.value = darkRef.current ? 1 : 0;
+            material.uniforms.uTime!.value = elapsed;
+            material.uniforms.uLevel!.value = smoothedLevel;
+            material.uniforms.uState!.value = STATE_CODE[stateRef.current];
+            material.uniforms.uDarkMode!.value = darkRef.current ? 1 : 0;
 
-          mesh.rotation.y = elapsed * 0.22;
-          renderer.render(scene, camera);
+            mesh.rotation.y = elapsed * 0.22;
+            renderer.render(scene, camera);
+          }
           rafId = requestAnimationFrame(renderFrame);
         };
 

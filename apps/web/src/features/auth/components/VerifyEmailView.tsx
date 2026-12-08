@@ -18,6 +18,7 @@ export function VerifyEmailView() {
   const session = useSession();
   const { notify } = useToast();
   const tokenFromUrl = searchParams.get("token") ?? "";
+  const onboardingMode = searchParams.get("onboarding") === "1";
   const [token, setToken] = useState(tokenFromUrl);
   const [status, setStatus] = useState<"idle" | "verifying" | "verified" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -47,11 +48,11 @@ export function VerifyEmailView() {
         window.sessionStorage.setItem("cookalong.welcome_onboarding", "1");
       }
       notify({ title: "Email verified", tone: "success" });
-      if (searchParams.get("onboarding") !== "1") {
+      if (!onboardingMode) {
         router.replace(ROUTES.feed);
       }
     },
-    [notify, router, session],
+    [notify, onboardingMode, router, session],
   );
 
   useEffect(() => {
