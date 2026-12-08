@@ -1,12 +1,15 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { copy } from "@cookalong/config";
 import { Badge, Button, Input, Textarea, useToast } from "@cookalong/ui";
 import { delightBudget, PolaroidDevelop, SpiceJar } from "@/components/delight";
 import { analyticsClient } from "@/lib/analytics";
+import { island } from "@/lib/island";
+import { SPRING, useReducedMotionPolicy } from "@/lib/motion";
 import { recipeKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
@@ -31,6 +34,7 @@ export function CookingCompletionView({
 }) {
   const { notify } = useToast();
   const { status: sessionStatus } = useSession();
+  const reducedMotion = useReducedMotionPolicy();
 
   const [rating, setRating] = useState(5);
   const [note, setNote] = useState("");
@@ -43,7 +47,17 @@ export function CookingCompletionView({
 
   useEffect(() => {
     setPinchAllowed(delightBudget.claim(`complete:${recipe.id}`, "spice-jar"));
-  }, [recipe.id]);
+    island.show({
+      id: `cook-complete-${recipe.id}`,
+      kind: "toast",
+      data: {
+        title: copy.cooking.completedTitle,
+        subtitle: recipe.title,
+        tone: "success",
+        autoDismissMs: 3600,
+      },
+    });
+  }, [recipe.id, recipe.title]);
 
   useEffect(() => {
     return () => {
@@ -135,37 +149,55 @@ export function CookingCompletionView({
   };
 
   return (
-    <main className="mx-auto max-w-2xl p-6 space-y-6">
-      <section aria-label={copy.cooking.completedTitle} className="border border-[var(--ui-border)] p-6 space-y-4">
+    <main className="mx-auto max-w-2xl p-6 space-y-8 bg-[var(--canvas)] text-[color:var(--text)]">
+      <section
+        aria-label={copy.cooking.completedTitle}
+        className="rounded-[var(--radius-card)] bg-[var(--surface)] p-6 space-y-6"
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold">{copy.cooking.completedTitle}</h1>
-            <p className="text-sm text-[var(--ui-muted)]">{`${recipe.title} · ${copy.cooking.completedSubtitle}`}</p>
+            <h1 className="type-h1 text-[color:var(--text)]">{copy.cooking.completedTitle}</h1>
+            <p className="text-sm font-semibold text-[color:var(--text)]">{`${recipe.title} · ${copy.cooking.completedSubtitle}`}</p>
           </div>
           <SpiceJar totalCooks={11} playPinch={pinchAllowed} size={88} />
         </div>
 
         <form
-          className="space-y-4 pt-2 border-t border-[var(--ui-border)]"
+          className="space-y-4 pt-4 border-t border-[var(--border)]"
           onSubmit={(e) => {
             e.preventDefault();
             postCookMutation.mutate();
           }}
         >
           <div className="space-y-2">
-            <span className="block text-sm font-medium">{copy.cooking.ratingLabel}</span>
+            <span className="block text-sm font-bold">{copy.cooking.ratingLabel}</span>
             <div role="group" aria-label={copy.cooking.ratingLabel} className="flex flex-wrap gap-2">
-              {[1, 2, 3, 4, 5].map((stars) => (
-                <Button
-                  key={stars}
-                  type="button"
-                  variant={rating === stars ? "primary" : "secondary"}
-                  aria-pressed={rating === stars}
-                  onClick={() => setRating(stars)}
-                >
-                  {`${stars} ★`}
-                </Button>
-              ))}
+              {[1, 2, 3, 4, 5].map((stars) => {
+                const filled = stars <= rating;
+                return (
+                  <Button
+                    key={stars}
+                    type="button"
+                    variant={rating === stars ? "primary" : "secondary"}
+                    aria-pressed={rating === stars}
+                    onClick={() => setRating(stars)}
+                  >
+                    <motion.span
+                      animate={
+                        reducedMotion
+                          ? undefined
+                          : filled
+                            ? { scale: 1.06 }
+                            : { scale: 0.96 }
+                      }
+                      transition={SPRING.snappy}
+                      className="inline-flex items-center gap-1 tabular-nums"
+                    >
+                      {`${stars} ★`}
+                    </motion.span>
+                  </Button>
+                );
+              })}
             </div>
           </div>
 

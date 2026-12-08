@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import { copy, DEFAULT_FEATURE_FLAGS } from "@cookalong/config";
@@ -8,7 +9,9 @@ import { Badge, Button, Chip, LiveRegion, useToast } from "@cookalong/ui";
 import { analyticsClient } from "@/lib/analytics";
 import { CookalongAudioEngine, type AudioEngineOptions, type StepCueMarker } from "@/lib/audio";
 import { island } from "@/lib/island";
+import { EASING, useReducedMotionPolicy } from "@/lib/motion";
 import { createMicLevelController, VoiceOrb, type VoiceOrbState } from "@/features/voice";
+import { pickAmbientTint } from "@/components/RecipeCard";
 import {
   CookingSessionSyncClient,
   CookingVoiceController,
@@ -41,10 +44,28 @@ import { CookingExtrasSheets } from "./CookingExtrasSheets";
 
 const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
 const TEXT_SIZE_CLASS = {
-  normal: "text-base",
-  large: "text-lg",
-  xl: "text-xl",
+  normal: "text-[clamp(1.65rem,4.2vw,2.15rem)] md:text-[clamp(2rem,3vw,2.65rem)] leading-tight tracking-[-0.015em]",
+  large: "text-[clamp(1.85rem,4.6vw,2.45rem)] md:text-[clamp(2.25rem,3.4vw,2.95rem)] leading-tight tracking-[-0.02em]",
+  xl: "text-[clamp(2rem,5vw,2.65rem)] md:text-[clamp(2.45rem,3.8vw,3.2rem)] leading-tight tracking-[-0.02em]",
 } as const;
+
+export function snapToStepTick(
+  rawMs: number,
+  totalMs: number,
+  boundariesMs: number[],
+): { snappedMs: number; snappedTickIndex: number | null } {
+  if (totalMs <= 0 || boundariesMs.length === 0) {
+    return { snappedMs: rawMs, snappedTickIndex: null };
+  }
+  const threshold = totalMs * 0.035;
+  for (let i = 0; i < boundariesMs.length; i++) {
+    const boundary = boundariesMs[i] ?? 0;
+    if (Math.abs(rawMs - boundary) <= threshold) {
+      return { snappedMs: boundary, snappedTickIndex: i };
+    }
+  }
+  return { snappedMs: rawMs, snappedTickIndex: null };
+}
 
 export function CookingModeClient({
   recipe,
@@ -67,6 +88,8 @@ export function CookingModeClient({
   const hapticsEnabled = useUiStore((s) => s.hapticsEnabled);
   const textSize = useUiStore((s) => s.textSize);
   const alwaysShowTranscript = useUiStore((s) => s.alwaysShowTranscript);
+  const kitchenMode = useUiStore((s) => s.kitchenMode);
+  const reducedMotion = useReducedMotionPolicy();
 
   const sessionId = useCookingStore((s) => s.sessionId);
   const storeRecipeId = useCookingStore((s) => s.recipeId);
@@ -694,6 +717,16 @@ export function CookingModeClient({
     [sfxEnabled, notify, recipe.id, activeStep.id, activeStep.position],
   );
 
+  const stepBoundariesMs = useMemo(() => {
+    let acc = 0;
+    return program.steps.map((s) => {
+      const start = acc;
+      acc += s.durationMs;
+      return start;
+    });
+  }, [program.steps]);
+  const lastSnappedTickRef = useRef<number | null>(null);
+
   if (completed) {
     return (
       <CookingCompletionView
@@ -713,6 +746,8 @@ export function CookingModeClient({
     .reduce((acc, s) => acc + s.durationMs, 0);
   const sliderValue = wholeRecipeProgress ? completedPriorMs + positionMs : positionMs;
   const sliderMax = wholeRecipeProgress ? Math.max(1, totalRecipeMs) : Math.max(1, durationMs);
+  const progressRatio = Math.min(1, Math.max(0, sliderValue / Math.max(1, sliderMax)));
+  const ambientTint = pickAmbientTint(recipe.cuisine?.slug ?? recipe.id);
 
   const handleTouchStart = (e: TouchEvent) => {
     touchStartXRef.current = e.touches[0]?.clientX ?? null;
@@ -729,16 +764,23 @@ export function CookingModeClient({
   };
 
   return (
-    <main className="min-h-screen flex flex-col bg-[var(--ui-bg)] text-[var(--ui-fg)]">
+    <main
+      data-kitchen-active={kitchenMode ? "true" : "false"}
+      className={`min-h-screen flex flex-col overflow-x-clip ${
+        kitchenMode
+          ? "bg-[#0B0B0C] text-[#FFFFFF]"
+          : "bg-[var(--canvas)] text-[color:var(--text)]"
+      }`}
+    >
       <LiveRegion>{`Step ${stepIndex + 1} of ${recipe.steps.length}: ${activeStep.title}`}</LiveRegion>
 
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border)] px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--canvas)]/85 px-4 py-3 backdrop-blur-md">
         <Button type="button" variant="ghost" onClick={handleRequestExit}>
           {copy.cooking.exit}
         </Button>
 
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <h1 className="font-semibold">{`Step ${stepIndex + 1} / ${recipe.steps.length}`}</h1>
+        <div className="flex flex-wrap items-center gap-2 text-sm tabular-nums">
+          <h1 className="font-bold">{`Step ${stepIndex + 1} / ${recipe.steps.length}`}</h1>
           <Badge tone={online ? "neutral" : "warn"}>
             {!online
               ? copy.cooking.syncOffline
@@ -775,30 +817,45 @@ export function CookingModeClient({
         </div>
       </header>
 
-      <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 p-4 md:grid-cols-2">
-        <section aria-label="Step media and playback" className="space-y-4">
+      <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-8 px-4 py-6 md:grid-cols-2 md:px-8">
+        <section aria-label="Step media and playback" className="space-y-5">
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 space-y-3"
+            className="space-y-3"
           >
-            <div className="aspect-[4/3] flex flex-col items-center justify-center border border-[var(--ui-border)] p-4 text-center text-sm">
+            <div
+              key={`${activeStep.id}-${activePhotoIndex}`}
+              data-testid="cooking-photo-stage"
+              className={`cover-edge-fade relative aspect-[4/3] flex flex-col items-center justify-center overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-2)] p-6 text-center text-sm ${
+                reducedMotion ? "" : "liquid-wipe-in"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  background: `radial-gradient(circle at 50% 40%, ${ambientTint}, transparent 75%)`,
+                }}
+                className="pointer-events-none absolute inset-0"
+              />
               {currentPhoto ? (
-                <>
-                  <div className="font-medium">{currentPhoto.altText}</div>
+                <div className="relative z-10">
+                  <div className="font-bold text-[color:var(--text)]">{currentPhoto.altText}</div>
                   {currentPhoto.aiGenerated ? (
                     <div className="mt-2">
                       <Badge tone="warn">{copy.common.aiGeneratedFlag}</Badge>
                     </div>
                   ) : null}
-                </>
+                </div>
               ) : (
-                <div className="text-[var(--ui-muted)]">{`Audio step ${stepIndex + 1}`}</div>
+                <div className="relative z-10 font-bold text-[color:var(--text)]">
+                  {`Audio step ${stepIndex + 1}`}
+                </div>
               )}
             </div>
 
             {stepPhotos.length > 1 ? (
-              <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
                 <Button
                   type="button"
                   variant="ghost"
@@ -820,8 +877,9 @@ export function CookingModeClient({
             ) : null}
           </div>
 
-          <div className="space-y-2 border border-[var(--ui-border)] p-3">
-            <div className="flex items-center justify-between gap-2 text-xs">
+          {/* Waveform scrubber + single calm control dock */}
+          <div className="space-y-4 rounded-[var(--radius-card)] bg-[var(--surface-2)] p-4">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
               <span>{`${formatTimerMs(sliderValue)} / ${formatTimerMs(sliderMax)}`}</span>
               <Button
                 type="button"
@@ -832,6 +890,39 @@ export function CookingModeClient({
                 {copy.cooking.toggleRecipeProgress}
               </Button>
             </div>
+
+            {/* Waveform bar visualizer with step ticks */}
+            <div
+              data-testid="cooking-waveform-scrubber"
+              className="relative flex h-9 items-center gap-[3px] px-1"
+              aria-hidden="true"
+            >
+              {Array.from({ length: 28 }, (_, i) => {
+                const u = i / 27;
+                const h = 10 + Math.round(18 * (0.35 + 0.65 * Math.abs(Math.sin(i * 0.72 + stepIndex))));
+                const filled = u <= progressRatio;
+                return (
+                  <span
+                    key={i}
+                    style={{ height: `${h}px` }}
+                    className={`flex-1 rounded-full ${
+                      filled ? "bg-[var(--accent)]" : "bg-[var(--ink)] opacity-25"
+                    }`}
+                  />
+                );
+              })}
+              {wholeRecipeProgress && totalRecipeMs > 0
+                ? stepBoundariesMs.map((boundary, idx) => (
+                    <span
+                      key={idx}
+                      data-testid="scrubber-step-tick"
+                      style={{ left: `${Math.round((boundary / totalRecipeMs) * 100)}%` }}
+                      className="pointer-events-none absolute top-0 bottom-0 w-[2px] bg-[var(--ink)]"
+                    />
+                  ))
+                : null}
+            </div>
+
             <input
               type="range"
               role="slider"
@@ -846,16 +937,31 @@ export function CookingModeClient({
               onChange={(e) => {
                 const raw = Number(e.target.value);
                 if (wholeRecipeProgress) {
-                  const localMs = Math.max(0, raw - completedPriorMs);
+                  const { snappedMs, snappedTickIndex } = snapToStepTick(
+                    raw,
+                    totalRecipeMs,
+                    stepBoundariesMs,
+                  );
+                  if (
+                    snappedTickIndex !== null &&
+                    snappedTickIndex !== lastSnappedTickRef.current &&
+                    hapticsEnabled &&
+                    typeof navigator !== "undefined" &&
+                    typeof navigator.vibrate === "function"
+                  ) {
+                    navigator.vibrate(10);
+                  }
+                  lastSnappedTickRef.current = snappedTickIndex;
+                  const localMs = Math.max(0, snappedMs - completedPriorMs);
                   engineRef.current?.seek(localMs);
                 } else {
                   engineRef.current?.seek(raw);
                 }
               }}
-              className="w-full"
+              className="w-full accent-[var(--accent)]"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <Button
                 type="button"
                 variant="secondary"
@@ -875,6 +981,7 @@ export function CookingModeClient({
                 type="button"
                 aria-pressed={playing}
                 onClick={() => void handleTogglePlay()}
+                className="min-w-[110px]"
               >
                 {playing ? copy.cooking.pause : copy.cooking.play}
               </Button>
@@ -893,7 +1000,7 @@ export function CookingModeClient({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
               <Button type="button" variant="secondary" onClick={handleCycleSpeed}>
                 {`${copy.cooking.speedLabel}: ${speed}x`}
               </Button>
@@ -904,16 +1011,29 @@ export function CookingModeClient({
           </div>
         </section>
 
-        <section aria-label="Step instructions and timers" className="space-y-4">
-          <div className="border border-[var(--ui-border)] p-4 space-y-3">
-            <h2 className="text-lg font-semibold">{activeStep.title}</h2>
-            <p className={`${TEXT_SIZE_CLASS[textSize]} leading-relaxed`} data-text-size={textSize}>
+        <section aria-label="Step instructions and timers" className="space-y-5">
+          <motion.div
+            key={activeStep.id}
+            initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: EASING.out }}
+            className="space-y-4 py-2"
+          >
+            <h2 className="type-h2">{activeStep.title}</h2>
+            <p
+              className={`${TEXT_SIZE_CLASS[textSize]} break-words`}
+              data-text-size={textSize}
+            >
               {alwaysShowTranscript && activeTrack.words.length > 0
                 ? activeTrack.words.map((word, idx) => (
                     <span
                       key={`${word.w}-${idx}`}
                       data-active-word={idx === activeWordIndex ? "true" : undefined}
-                      className={idx === activeWordIndex ? "underline font-semibold" : undefined}
+                      className={
+                        idx === activeWordIndex
+                          ? "rounded-[8px] bg-[var(--ink)] px-1.5 py-0.5 text-[color:var(--text-inverse)] underline font-extrabold"
+                          : undefined
+                      }
                     >
                       {`${word.w} `}
                     </span>
@@ -921,14 +1041,14 @@ export function CookingModeClient({
                 : activeStep.text}
             </p>
             {activeStep.tip ? (
-              <p className="text-sm text-[var(--ui-muted)]">{`Tip: ${activeStep.tip}`}</p>
+              <p className="text-sm font-semibold">{`Tip: ${activeStep.tip}`}</p>
             ) : null}
             {timedStepNotice ? (
-              <p role="status" className="text-xs font-medium">
+              <p role="status" className="text-xs font-bold">
                 {copy.cooking.autoAdvanceTimedHint}
               </p>
             ) : null}
-          </div>
+          </motion.div>
 
           {activeTrack.cues.length > 0 ? (
             <div className="flex flex-wrap gap-2" aria-label="Sensory cues">

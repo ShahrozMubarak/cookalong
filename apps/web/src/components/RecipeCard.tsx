@@ -336,7 +336,7 @@ export function RecipeCard({
                 reducedMotion
                   ? undefined
                   : saved
-                    ? { scale: [1, 1.25, 1] }
+                    ? { scale: 1.12 }
                     : { scale: 1 }
               }
               transition={SPRING.snappy}
