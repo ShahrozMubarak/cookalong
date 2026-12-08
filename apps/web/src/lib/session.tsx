@@ -21,7 +21,8 @@ export interface SessionState {
   role: MockUserProfile["role"] | "guest";
   creator: { onboarded: boolean } | null;
   credits: number | null;
-  refetch: () => void;
+  refetch: () => Promise<void> | void;
+  setSessionUser?: (user: SessionUser | null) => void;
   clearSession: () => void;
 }
 
@@ -52,7 +53,10 @@ export function useSession(): SessionState {
     creator: isCreator ? { onboarded: true } : null,
     credits: isCreator ? 50 : null,
     refetch: () => {
-      void queryClient.invalidateQueries({ queryKey: sessionKeys.me() });
+      return queryClient.invalidateQueries({ queryKey: sessionKeys.me() });
+    },
+    setSessionUser: (nextUser: SessionUser | null) => {
+      queryClient.setQueryData(sessionKeys.me(), nextUser);
     },
     clearSession: () => {
       queryClient.setQueryData(sessionKeys.me(), null);

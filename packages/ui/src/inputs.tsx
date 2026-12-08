@@ -27,7 +27,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const errId = error ? `${fieldId}-err` : undefined;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={fieldId} className="text-sm font-semibold text-[var(--text)]">
+      <label htmlFor={fieldId} className="text-sm font-semibold text-[color:var(--text)]">
         {label}
       </label>
       <input
@@ -35,13 +35,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         id={fieldId}
         aria-invalid={Boolean(error)}
         aria-describedby={errId}
-        className={`ui-touch-target rounded-[var(--radius-control)] border bg-[var(--surface)] px-4 py-2.5 text-base font-medium text-[var(--text)] transition-colors duration-150 focus:border-2 focus:border-[var(--border-strong)] ${
+        className={`ui-touch-target rounded-[var(--radius-control)] border bg-[var(--surface)] px-4 py-2.5 text-base font-medium text-[color:var(--text)] transition-[border-color] duration-150 focus:border-2 focus:border-[var(--border-strong)] ${
           error ? "border-2 border-[var(--border-strong)]" : "border-[var(--border)]"
         } ${className}`}
         {...rest}
       />
       {error ? (
-        <span id={errId} role="alert" className="text-sm font-bold text-[var(--text)]">
+        <span id={errId} role="alert" className="text-sm font-bold text-[color:var(--text)]">
           ! {error}
         </span>
       ) : null}

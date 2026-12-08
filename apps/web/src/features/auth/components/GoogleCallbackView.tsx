@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { copy, ROUTES } from "@cookalong/config";
@@ -9,7 +9,7 @@ import { getApiClient } from "@/lib/api";
 import { getApiErrorResult } from "@/lib/errors";
 import { sanitizeReturnTo } from "@/lib/intent";
 import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
-import { useSession } from "@/lib/session";
+import { useSession, type SessionUser } from "@/lib/session";
 import { useIntentReplay } from "../hooks/useIntentReplay";
 
 export function GoogleCallbackView() {
@@ -18,6 +18,12 @@ export function GoogleCallbackView() {
   const session = useSession();
   const replayIntent = useIntentReplay();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const sessionRef = useRef(session);
+  const replayIntentRef = useRef(replayIntent);
+  const routerRef = useRef(router);
+  sessionRef.current = session;
+  replayIntentRef.current = replayIntent;
+  routerRef.current = router;
 
   useEffect(() => {
     const code = searchParams.get("code");
@@ -48,12 +54,18 @@ export function GoogleCallbackView() {
           }
           return;
         }
-        const role = (res.data as { user?: { role?: string } } | undefined)?.user?.role ?? "viewer";
+        const callbackUser = (res.data as { user?: SessionUser } | undefined)?.user ?? null;
+        const role = callbackUser?.role ?? "viewer";
         syncMockSessionCookie(role);
-        session.refetch();
-        const intentDest = await replayIntent();
-        (router as { refresh?: () => void }).refresh?.();
-        router.replace(sanitizeReturnTo(intentDest, ROUTES.feed));
+        if (callbackUser) {
+          sessionRef.current.setSessionUser?.(callbackUser);
+        }
+        await sessionRef.current.refetch();
+        if (cancelled) return;
+        const intentDest = await replayIntentRef.current();
+        if (cancelled) return;
+        (routerRef.current as { refresh?: () => void }).refresh?.();
+        routerRef.current.replace(sanitizeReturnTo(intentDest, ROUTES.feed));
       })
       .catch(() => {
         if (!cancelled) setErrorMsg(copy.errors.offline);
@@ -62,7 +74,7 @@ export function GoogleCallbackView() {
     return () => {
       cancelled = true;
     };
-  }, [replayIntent, router, searchParams, session]);
+  }, [searchParams]);
 
   return (
     <main className="mx-auto max-w-md p-6 space-y-4">

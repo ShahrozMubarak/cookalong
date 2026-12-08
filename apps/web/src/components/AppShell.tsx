@@ -4,6 +4,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Bell,
+  Bookmark,
+  Compass,
+  Download,
+  Home,
+  PlusCircle,
+  Search,
+  User,
+} from "lucide-react";
 import { copy, ROUTES } from "@cookalong/config";
 import { Badge, Button, Menu, Sheet, SkipLink, useToast } from "@cookalong/ui";
 import {
@@ -283,46 +293,74 @@ export function AppShell({ children }: { children: ReactNode }) {
   const suggestions = suggestQuery.data ?? [];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--ui-bg)] text-[var(--ui-fg)]">
+    <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[color:var(--text)] pb-24 md:pb-0">
       <SkipLink href="#main-content" label={copy.shell.skipToMain} />
 
-      <header className="border-b border-[var(--ui-border)] bg-[var(--ui-bg)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2">
-          <div className="flex items-center gap-4">
-            <Link href={`${ROUTES.home}?landing=1`} className="font-semibold tracking-tight">
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--canvas-translucent)] backdrop-blur-lg backdrop-saturate-150">
+        <div className="mx-auto flex max-w-[var(--content-max)] items-center justify-between gap-2 px-[var(--gutter-mobile)] py-2.5 md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
+          <div className="flex items-center gap-3 shrink-0">
+            <Link
+              href={`${ROUTES.home}?landing=1`}
+              className="whitespace-nowrap text-lg font-extrabold tracking-[-0.03em] text-[color:var(--text)]"
+            >
               {copy.brandName}
             </Link>
-            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-3 text-sm">
-              <Link href={ROUTES.feed} prefetch={false}>{copy.nav.home}</Link>
-              <Link href={ROUTES.explore}>{copy.nav.explore}</Link>
-              <Link href={ROUTES.trending}>{copy.nav.trending}</Link>
-              <Link href={ROUTES.fridge}>{copy.nav.fridge}</Link>
+            <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-3 text-sm font-semibold whitespace-nowrap">
+              {[
+                { href: ROUTES.feed, label: copy.nav.home, prefetch: false },
+                { href: ROUTES.explore, label: copy.nav.explore, prefetch: undefined },
+                { href: ROUTES.trending, label: copy.nav.trending, prefetch: undefined },
+                { href: ROUTES.fridge, label: copy.nav.fridge, prefetch: undefined },
+              ].map((navItem) => {
+                const active = pathname === navItem.href || pathname.startsWith(`${navItem.href}/`);
+                return (
+                  <Link
+                    key={navItem.href}
+                    href={navItem.href}
+                    prefetch={navItem.prefetch}
+                    aria-current={active ? "page" : undefined}
+                    className="inline-flex items-center gap-1.5 py-1 text-[color:var(--text)]"
+                  >
+                    <span>{navItem.label}</span>
+                    {active ? (
+                      <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent)]" />
+                    ) : null}
+                  </Link>
+                );
+              })}
             </nav>
           </div>
 
-          <div className="relative flex-1 max-w-md">
-            <form onSubmit={handleSearchSubmit} role="search" className="flex items-center gap-1">
+          <div className="relative flex-1 min-w-[140px] max-w-md lg:min-w-[200px]">
+            <form onSubmit={handleSearchSubmit} role="search" className="flex items-center gap-1.5">
               <label htmlFor={searchId} className="ui-sr-only">
                 {copy.shell.searchLabel}
               </label>
-              <input
-                id={searchId}
-                ref={searchInputRef}
-                role="combobox"
-                aria-autocomplete="list"
-                value={searchValue}
-                onChange={(e) => {
-                  setSearchValue(e.target.value);
-                  setSearchOpen(true);
-                }}
-                onFocus={() => setSearchOpen(true)}
-                onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
-                placeholder={copy.nav.searchPlaceholder}
-                aria-expanded={searchOpen && suggestions.length > 0}
-                aria-controls="global-search-suggestions"
-                autoComplete="off"
-                className="ui-touch-target w-full border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 py-2 text-sm"
-              />
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text)]"
+                />
+                <input
+                  id={searchId}
+                  ref={searchInputRef}
+                  role="combobox"
+                  aria-autocomplete="list"
+                  value={searchValue}
+                  onChange={(e) => {
+                    setSearchValue(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  onFocus={() => setSearchOpen(true)}
+                  onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+                  placeholder={copy.nav.searchPlaceholder}
+                  aria-expanded={searchOpen && suggestions.length > 0}
+                  aria-controls="global-search-suggestions"
+                  autoComplete="off"
+                  className="ui-touch-target w-full rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] pl-10 pr-4 py-2 text-base font-medium text-[color:var(--text)]"
+                />
+              </div>
               {searchValue ? (
                 <Button
                   type="button"
@@ -342,7 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 id="global-search-suggestions"
                 role="listbox"
                 aria-label="Search suggestions"
-                className="absolute left-0 right-0 top-full z-40 mt-1 border border-[var(--ui-border)] bg-[var(--ui-bg)] p-1 text-sm"
+                className="absolute left-0 right-0 top-full z-40 mt-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-1.5 text-sm shadow-[var(--shadow-float)]"
               >
                 {suggestions.map((item) => {
                   const target =
@@ -358,10 +396,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                           setSearchOpen(false);
                           router.push(target);
                         }}
-                        className="flex min-h-[44px] items-center justify-between px-3 py-1.5"
+                        className="flex min-h-[44px] items-center justify-between rounded-[10px] px-3 py-1.5 hover:bg-[var(--surface-2)]"
                       >
-                        <span>{item.text}</span>
-                        <span className="text-xs text-[var(--ui-muted)]">{item.type}</span>
+                        <span className="font-semibold text-[color:var(--text)]">{item.text}</span>
+                        <span className="text-xs font-medium text-[color:var(--text)]">{item.type}</span>
                       </Link>
                     </li>
                   );
@@ -370,13 +408,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="hidden md:flex items-center gap-2">
-              <Link href={ROUTES.studioNewRecipe} prefetch={false} className="ui-touch-target px-2 text-sm inline-flex items-center">
-                {copy.nav.create}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hidden xl:flex items-center gap-1.5">
+              <Link
+                href={ROUTES.studioNewRecipe}
+                prefetch={false}
+                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
+              >
+                <PlusCircle aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+                <span>{copy.nav.create}</span>
               </Link>
-              <Link href={ROUTES.downloads} prefetch={false} className="ui-touch-target px-2 text-sm inline-flex items-center">
-                {copy.nav.downloads}
+              <Link
+                href={ROUTES.downloads}
+                prefetch={false}
+                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
+              >
+                <Download aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+                <span>{copy.nav.downloads}</span>
               </Link>
               {isAuthenticated && isCreator && creditsBalance !== undefined ? (
                 <Link href="/studio/ai" prefetch={false} aria-label={copy.shell.creditsLabel}>
@@ -390,13 +438,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 href={ROUTES.notifications}
                 prefetch={false}
                 aria-label={`${copy.nav.notifications}${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
-                className="ui-touch-target inline-flex items-center gap-1 px-2 text-sm"
+                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
               >
-                <span>{copy.nav.notifications}</span>
-                {unreadCount > 0 ? <Badge>{unreadCount}</Badge> : null}
+                <Bell aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+                <span className="hidden 2xl:inline">{copy.nav.notifications}</span>
+                {unreadCount > 0 ? <Badge tone="accent">{unreadCount}</Badge> : null}
               </Link>
             ) : (
-              <Link href={ROUTES.login} className="ui-touch-target inline-flex items-center px-3 text-sm underline">
+              <Link
+                href={ROUTES.login}
+                className="ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] border-2 border-[var(--border-strong)] px-4 text-sm font-semibold text-[color:var(--text)]"
+              >
                 {copy.nav.login}
               </Link>
             )}
@@ -413,6 +465,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 />
               </div>
             ) : null}
+
+            <div data-testid="desktop-cord-slot" className="hidden md:flex items-center" />
           </div>
         </div>
       </header>
@@ -421,98 +475,127 @@ export function AppShell({ children }: { children: ReactNode }) {
         {!online ? (
           <div
             role="status"
-            className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-2 text-sm flex flex-wrap items-center justify-between gap-2"
+            className="border-b border-[var(--border)] bg-[var(--butter)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
           >
-            <span>{copy.common.offlineNotice}</span>
-            <Link href={ROUTES.downloads} className="underline">
-              {copy.shell.offlineBannerLink}
-            </Link>
+            <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
+              <span>{copy.common.offlineNotice}</span>
+              <Link href={ROUTES.downloads} className="underline">
+                {copy.shell.offlineBannerLink}
+              </Link>
+            </div>
           </div>
         ) : null}
 
         {canPromptSwUpdate ? (
           <div
             role="status"
-            className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-2 text-sm flex flex-wrap items-center justify-between gap-2"
+            className="border-b border-[var(--border)] bg-[var(--sage)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
           >
-            <span>{copy.shell.updateAvailable}</span>
-            <Button type="button" onClick={() => applyWaitingServiceWorkerUpdate()}>
-              {copy.shell.reloadToUpdate}
-            </Button>
+            <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
+              <span>{copy.shell.updateAvailable}</span>
+              <Button type="button" onClick={() => applyWaitingServiceWorkerUpdate()}>
+                {copy.shell.reloadToUpdate}
+              </Button>
+            </div>
           </div>
         ) : null}
 
         {user && !user.email_verified ? (
           <div
             role="status"
-            className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-2 text-sm flex flex-wrap items-center justify-between gap-2"
+            className="border-b border-[var(--border)] bg-[var(--cream)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
           >
-            <span>{copy.auth.unverifiedNotice}</span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={resendingEmail}
-              onClick={handleResendVerification}
-            >
-              {copy.auth.resendCta}
-            </Button>
+            <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
+              <span>{copy.auth.unverifiedNotice}</span>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={resendingEmail}
+                onClick={handleResendVerification}
+              >
+                {copy.auth.resendCta}
+              </Button>
+            </div>
           </div>
         ) : null}
 
         {showInstallBanner ? (
           <div
             role="status"
-            className="border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-2 text-sm flex flex-wrap items-center justify-between gap-2"
+            className="border-b border-[var(--border)] bg-[var(--surface-2)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
           >
-            <span>{copy.brandName}</span>
-            <div className="flex items-center gap-2">
-              <Button type="button" onClick={() => void promptInstallApp()}>
-                {copy.shell.installApp}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setInstallDismissed(true)}>
-                {copy.shell.closePlayer}
-              </Button>
+            <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
+              <span>{copy.brandName}</span>
+              <div className="flex items-center gap-2">
+                <Button type="button" onClick={() => void promptInstallApp()}>
+                  {copy.shell.installApp}
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setInstallDismissed(true)}>
+                  {copy.shell.closePlayer}
+                </Button>
+              </div>
             </div>
           </div>
         ) : null}
       </div>
 
-      <div className="mx-auto flex w-full max-w-6xl flex-1 gap-6">
+      <div className="mx-auto flex w-full max-w-[var(--content-max)] flex-1 gap-6 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
         {sectionNav ? (
-          <aside className="hidden md:block w-52 shrink-0 border-r border-[var(--ui-border)] p-4">
-            <nav aria-label={sectionNav.label} className="flex flex-col gap-1 text-sm">
-              {sectionNav.items.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={pathname === item.href ? "page" : undefined}
-                  className="ui-touch-target inline-flex items-center px-2 py-1.5"
-                >
-                  {item.label}
-                </Link>
-              ))}
+          <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--border)] py-6 pr-4">
+            <nav aria-label={sectionNav.label} className="flex flex-col gap-1.5 text-sm">
+              {sectionNav.items.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] px-4 py-2 font-semibold transition-colors duration-150 ${
+                      active
+                        ? "bg-[var(--ink)] text-[color:var(--text-inverse)]"
+                        : "text-[color:var(--text)] hover:bg-[var(--surface-2)]"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
           </aside>
         ) : null}
 
-        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 pb-24 md:pb-8">
+        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 py-6">
           {children}
         </div>
       </div>
 
+      <footer className="border-t border-[var(--border)] bg-[var(--canvas)] pt-8 pb-24 text-sm text-[color:var(--text)] md:py-8">
+        <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-4 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
+          <span className="font-bold tracking-tight">{copy.brandName}</span>
+          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
+            <Link href={ROUTES.howItWorks} className="hover:underline">How it works</Link>
+            <Link href={ROUTES.about} className="hover:underline">About</Link>
+            <Link href={ROUTES.guidelines} className="hover:underline">Guidelines</Link>
+            <Link href={ROUTES.terms} className="hover:underline">Terms</Link>
+            <Link href={ROUTES.privacy} className="hover:underline">Privacy</Link>
+            <Link href={ROUTES.contact} className="hover:underline">Contact</Link>
+          </div>
+        </div>
+      </footer>
+
       {playerRecipeId || (cookingRecipeId && cookingTimers.length > 0) ? (
         <aside
           aria-label={copy.shell.miniPlayerLabel}
-          className="fixed bottom-14 left-2 right-2 z-30 border border-[var(--ui-border)] bg-[var(--ui-bg)] p-3 text-sm md:bottom-4 md:left-4 md:right-auto md:w-96"
+          className="fixed bottom-20 left-3 right-3 z-30 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[color:var(--text)] shadow-[var(--shadow-float)] md:bottom-5 md:left-5 md:right-auto md:w-[400px]"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="truncate font-medium">{playerTitle ?? copy.brandName}</div>
-              <div className="text-xs text-[var(--ui-muted)]">
+              <div className="truncate font-bold">{playerTitle ?? copy.brandName}</div>
+              <div className="text-xs font-medium tabular-nums">
                 {`Step ${playerStepIndex + 1} / ${Math.max(1, playerTotalSteps)}`}
               </div>
               {cookingTimers.length > 0 ? (
-                <div className="mt-1 flex flex-wrap gap-1">
+                <div className="mt-1.5 flex flex-wrap gap-1 tabular-nums">
                   {cookingTimers.map((t) => (
                     <Badge key={t.id} tone="info">
                       {`${t.label}: ${formatTimerMs(computeRemainingMs(t, timerNowMs))}`}
@@ -521,7 +604,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </div>
               ) : null}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               {playerRecipeId ? (
                 <>
                   <Button type="button" variant="secondary" onClick={() => setPlayerPlaying(!playerPlaying)}>
@@ -542,7 +625,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : null}
               <Link
                 href={`/cook/${playerRecipeId ?? cookingRecipeId}`}
-                className="ui-touch-target inline-flex items-center px-2 underline"
+                className="ui-touch-target inline-flex items-center px-2 font-semibold underline"
               >
                 {copy.shell.openCookingMode}
               </Link>
@@ -556,31 +639,64 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label={copy.shell.mobileNavLabel}
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--ui-border)] bg-[var(--ui-bg)] text-xs md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--canvas-translucent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-lg backdrop-saturate-150 md:hidden"
       >
-        <Link href={ROUTES.feed} prefetch={false} className="ui-touch-target flex items-center justify-center">
-          {copy.nav.home}
-        </Link>
-        <Link href={ROUTES.explore} className="ui-touch-target flex items-center justify-center">
-          {copy.nav.explore}
-        </Link>
-        <Link
-          href={isAuthenticated ? ROUTES.studioNewRecipe : `${ROUTES.login}?returnTo=${encodeURIComponent(ROUTES.studioNewRecipe)}`}
-          prefetch={false}
-          className="ui-touch-target flex items-center justify-center font-semibold"
-        >
-          {`+${copy.nav.create}`}
-        </Link>
-        <Link href={ROUTES.saved} prefetch={false} className="ui-touch-target flex items-center justify-center">
-          {copy.nav.saved}
-        </Link>
-        <Link
-          href={isAuthenticated ? "/settings/profile" : ROUTES.login}
-          prefetch={false}
-          className="ui-touch-target flex items-center justify-center"
-        >
-          {copy.nav.me}
-        </Link>
+        {[
+          {
+            href: ROUTES.feed,
+            label: copy.nav.home,
+            icon: Home,
+            active: pathname === ROUTES.feed,
+            prefetch: false as const,
+          },
+          {
+            href: ROUTES.explore,
+            label: copy.nav.explore,
+            icon: Compass,
+            active: pathname === ROUTES.explore,
+            prefetch: undefined,
+          },
+          {
+            href: isAuthenticated
+              ? ROUTES.studioNewRecipe
+              : `${ROUTES.login}?returnTo=${encodeURIComponent(ROUTES.studioNewRecipe)}`,
+            label: `+${copy.nav.create}`,
+            icon: PlusCircle,
+            active: pathname.startsWith("/studio/recipes/new"),
+            prefetch: false as const,
+          },
+          {
+            href: ROUTES.saved,
+            label: copy.nav.saved,
+            icon: Bookmark,
+            active: pathname === ROUTES.saved,
+            prefetch: false as const,
+          },
+          {
+            href: isAuthenticated ? "/settings/profile" : ROUTES.login,
+            label: copy.nav.me,
+            icon: User,
+            active: pathname.startsWith("/settings"),
+            prefetch: false as const,
+          },
+        ].map((tab) => {
+          const TabIcon = tab.icon;
+          return (
+            <Link
+              key={tab.label}
+              href={tab.href}
+              prefetch={tab.prefetch}
+              aria-current={tab.active ? "page" : undefined}
+              className="ui-touch-target flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-semibold text-[color:var(--text)]"
+            >
+              <TabIcon aria-hidden="true" strokeWidth={tab.active ? 2.25 : 1.75} className="h-4 w-4" />
+              <span>{tab.label}</span>
+              {tab.active ? (
+                <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent)]" />
+              ) : null}
+            </Link>
+          );
+        })}
       </nav>
 
       <Sheet
