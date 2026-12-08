@@ -458,9 +458,9 @@ export function SearchClient() {
 
   return (
     <main className="mx-auto max-w-6xl p-6 space-y-6">
-      <header className="space-y-4 border-b border-[var(--ui-border)] pb-4">
+      <header className="space-y-4 border-b border-[var(--border)] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">{copy.search.title}</h1>
+          <h1 className="type-h1 text-[color:var(--text)]">{copy.search.title}</h1>
           <Link href={ROUTES.fridge} className="text-sm underline">
             {copy.search.tryFridgeCta}
           </Link>

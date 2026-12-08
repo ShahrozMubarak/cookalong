@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense, lazy } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { copy, ROUTES } from "@cookalong/config";
 import { Badge, ErrorState, Skeleton } from "@cookalong/ui";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
 import { feedKeys } from "@/lib/query-keys";
+
+const LazyExploreGlobe = lazy(() => import("./ExploreGlobe"));
 
 interface ExploreCategoryItem {
   slug: string;
@@ -106,22 +109,26 @@ export function ExploreClient() {
         </div>
       ) : null}
 
-      <section aria-label={copy.discovery.curatedHeading} className="space-y-3">
+      <section aria-label={copy.discovery.curatedHeading} className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{copy.discovery.curatedHeading}</h2>
-          <Link href={ROUTES.trending} className="text-sm underline">
+          <h2 className="type-h2 text-[color:var(--text)]">{copy.discovery.curatedHeading}</h2>
+          <Link href={ROUTES.trending} className="text-sm font-bold underline text-[color:var(--text)]">
             {copy.discovery.trendingTitle}
           </Link>
         </div>
         {featuredQuery.isPending ? <Skeleton className="h-56 w-full" /> : null}
         {featuredQuery.data ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
             {featuredQuery.data.data.map((item) => (
               <RecipeCard key={item.recipe.id} recipe={item.recipe} />
             ))}
           </div>
         ) : null}
       </section>
+
+      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+        <LazyExploreGlobe />
+      </Suspense>
     </main>
   );
 }

@@ -7,8 +7,10 @@ import { copy, ROUTES } from "@cookalong/config";
 import { Button, Input, useToast } from "@cookalong/ui";
 import { getApiClient } from "@/lib/api";
 import { getApiErrorResult } from "@/lib/errors";
+import { island } from "@/lib/island";
 import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
 import { useSession } from "@/lib/session";
+import { OnboardingMoment } from "./OnboardingMoment";
 
 export function VerifyEmailView() {
   const searchParams = useSearchParams();
@@ -36,8 +38,18 @@ export function VerifyEmailView() {
       setStatus("verified");
       syncMockSessionCookie("viewer");
       session.refetch();
+      island.show({
+        id: "email-verified",
+        kind: "toast",
+        data: { title: copy.onboarding.verifiedStamp, tone: "success", autoDismissMs: 3600 },
+      });
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem("cookalong.welcome_onboarding", "1");
+      }
       notify({ title: "Email verified", tone: "success" });
-      router.replace(ROUTES.feed);
+      if (searchParams.get("onboarding") !== "1") {
+        router.replace(ROUTES.feed);
+      }
     },
     [notify, router, session],
   );
@@ -95,6 +107,13 @@ export function VerifyEmailView() {
       <Link href={ROUTES.login} className="inline-block text-sm underline">
         {copy.auth.loginTitle}
       </Link>
+
+      {status === "verified" ? (
+        <OnboardingMoment
+          onSkip={() => router.replace(ROUTES.feed)}
+          onComplete={() => router.replace(ROUTES.feed)}
+        />
+      ) : null}
     </main>
   );
 }

@@ -92,8 +92,8 @@ export function SavedClient() {
 
   return (
     <main className="mx-auto max-w-6xl p-6 space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ui-border)] pb-4">
-        <h1 className="text-2xl font-semibold">{copy.library.savedTitle}</h1>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.library.savedTitle}</h1>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="flex items-center gap-2">
             <span>{copy.library.sortLabel}</span>

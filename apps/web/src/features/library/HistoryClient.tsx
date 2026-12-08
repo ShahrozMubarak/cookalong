@@ -39,8 +39,8 @@ export function HistoryClient() {
 
   return (
     <main className="mx-auto max-w-5xl p-6 space-y-6">
-      <header className="border-b border-[var(--ui-border)] pb-4 space-y-3">
-        <h1 className="text-2xl font-semibold">{copy.library.historyTitle}</h1>
+      <header className="border-b border-[var(--border)] pb-4 space-y-3">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.library.historyTitle}</h1>
         <div className="flex flex-wrap gap-4 text-sm">
           <div className="border border-[var(--ui-border)] px-4 py-2">
             <span className="text-xs text-[var(--ui-muted)] block">{copy.library.statsCompleted}</span>

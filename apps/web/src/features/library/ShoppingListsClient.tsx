@@ -62,8 +62,8 @@ export function ShoppingListsClient() {
 
   return (
     <main className="mx-auto max-w-4xl p-6 space-y-6">
-      <header className="border-b border-[var(--ui-border)] pb-4 space-y-4">
-        <h1 className="text-2xl font-semibold">{copy.library.listsTitle}</h1>
+      <header className="border-b border-[var(--border)] pb-4 space-y-4">
+        <h1 className="type-h1 text-[color:var(--text)]">{copy.library.listsTitle}</h1>
         <form
           onSubmit={(e) => {
             e.preventDefault();

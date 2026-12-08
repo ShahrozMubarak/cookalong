@@ -77,15 +77,15 @@ export function DownloadsClient({ initialIosHint = false }: { initialIosHint?: b
   const updatesCount = packs.filter((p) => p.status === "update_available").length;
 
   return (
-    <main className="mx-auto max-w-4xl p-6 space-y-6">
-      <header className="space-y-2 border-b border-[var(--ui-border)] pb-4">
+    <main className="mx-auto max-w-4xl p-6 space-y-8 bg-[var(--canvas)] text-[color:var(--text)]">
+      <header className="space-y-2 pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold">{copy.offline.title}</h1>
+          <h1 className="type-h1 text-[color:var(--text)]">{copy.offline.title}</h1>
           <Badge tone={online ? "neutral" : "warn"}>
             {online ? "Online" : "Offline mode"}
           </Badge>
         </div>
-        <p className="text-sm text-[var(--ui-muted)]">{copy.offline.subtitle}</p>
+        <p className="text-sm font-medium text-[color:var(--text)]">{copy.offline.subtitle}</p>
       </header>
 
       {iosHint ? (
@@ -101,22 +101,79 @@ export function DownloadsClient({ initialIosHint = false }: { initialIosHint?: b
 
       <section
         aria-label={copy.offline.storageHeading}
-        className="border border-[var(--ui-border)] p-4 flex flex-wrap items-center justify-between gap-4"
+        className="rounded-[var(--radius-card)] bg-[var(--surface)] p-5 space-y-4"
       >
-        <div className="space-y-1 text-sm">
-          <div className="font-medium">{copy.offline.storageHeading}</div>
-          <div data-testid="storage-meter">
-            {quotaBytes > 0
-              ? `${formatBytes(usedBytes)} used of ${formatBytes(quotaBytes)}`
-              : `${formatBytes(packs.reduce((a, b) => a + b.totalBytes, 0))} cached`}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1 text-sm">
+            <div className="font-bold">{copy.offline.storageHeading}</div>
+            <div data-testid="storage-meter" className="tabular-nums font-semibold">
+              {quotaBytes > 0
+                ? `${formatBytes(usedBytes)} used of ${formatBytes(quotaBytes)}`
+                : `${formatBytes(packs.reduce((a, b) => a + b.totalBytes, 0))} cached`}
+            </div>
+            <div className="text-xs font-medium text-[color:var(--text)]">
+              {persisted ? copy.offline.persistentGranted : copy.offline.persistentPrompt}
+            </div>
           </div>
-          <div className="text-xs text-[var(--ui-muted)]">
-            {persisted ? copy.offline.persistentGranted : copy.offline.persistentPrompt}
-          </div>
+          <Button type="button" variant="secondary" onClick={() => void handleRequestPersist()}>
+            {copy.offline.requestPersist}
+          </Button>
         </div>
-        <Button type="button" variant="secondary" onClick={() => void handleRequestPersist()}>
-          {copy.offline.requestPersist}
-        </Button>
+
+        {/* iOS Storage-style segmented breakdown bar */}
+        {(() => {
+          const packTotal = packs.reduce((a, b) => a + b.totalBytes, 0);
+          const effectiveUsed = Math.max(usedBytes, packTotal);
+          const total = Math.max(1, quotaBytes || effectiveUsed * 4 || 100);
+          const recipesShare = Math.min(20, Math.round(((effectiveUsed * 0.12) / total) * 100));
+          const audioShare = Math.min(45, Math.round(((effectiveUsed * 0.56) / total) * 100));
+          const imagesShare = Math.min(30, Math.round(((effectiveUsed * 0.32) / total) * 100));
+          const freeShare = Math.max(0, 100 - recipesShare - audioShare - imagesShare);
+          return (
+            <div className="space-y-2">
+              <div
+                data-testid="storage-bar"
+                role="img"
+                aria-label={`${copy.offline.storageHeading}: ${recipesShare}% ${copy.offline.storageSegments.recipes}, ${audioShare}% ${copy.offline.storageSegments.audio}, ${imagesShare}% ${copy.offline.storageSegments.images}`}
+                className="flex h-3.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--surface-2)]"
+              >
+                {recipesShare > 0 ? (
+                  <span style={{ width: `${recipesShare}%` }} className="bg-[var(--ink)]" />
+                ) : null}
+                {audioShare > 0 ? (
+                  <span style={{ width: `${audioShare}%` }} className="bg-[var(--accent)]" />
+                ) : null}
+                {imagesShare > 0 ? (
+                  <span style={{ width: `${imagesShare}%` }} className="bg-[var(--butter)]" />
+                ) : null}
+                {freeShare > 0 ? (
+                  <span style={{ width: `${freeShare}%` }} className="bg-[var(--surface-2)]" />
+                ) : null}
+              </div>
+              <div className="flex flex-wrap gap-4 text-xs font-semibold tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--ink)]" />
+                  {copy.offline.storageSegments.recipes}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--accent)]" />
+                  {copy.offline.storageSegments.audio}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--butter)]" />
+                  {copy.offline.storageSegments.images}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)]"
+                  />
+                  {copy.offline.storageSegments.free}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       <div className="flex flex-wrap items-center gap-2">

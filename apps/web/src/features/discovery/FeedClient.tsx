@@ -7,7 +7,9 @@ import { copy, ROUTES } from "@cookalong/config";
 import { Badge, Button, EmptyState, ErrorState, InfiniteList, Skeleton } from "@cookalong/ui";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
 import { ReorderList, usePersistedOrder } from "@/components/reorder";
+import { OnboardingMoment } from "@/features/auth/components/OnboardingMoment";
 import { feedKeys } from "@/lib/query-keys";
+import { useSession } from "@/lib/session";
 
 interface FeedContinueSession {
   session_id: string;
@@ -30,8 +32,18 @@ interface FeedPageResponse {
 const SCROLL_STORAGE_KEY = "cookalong.scroll./feed";
 
 export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
+  const { user } = useSession();
   const touchStartYRef = useRef<number | null>(null);
   const [pullHint, setPullHint] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.sessionStorage.getItem("cookalong.welcome_onboarding") === "1") {
+      window.sessionStorage.removeItem("cookalong.welcome_onboarding");
+      setShowOnboarding(true);
+    }
+  }, []);
 
   const feedQuery = useInfiniteQuery({
     queryKey: [...feedKeys.personal(), emptyMode ? "empty" : "default"],
@@ -151,6 +163,26 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
           </span>
           <span>Release to refresh feed...</span>
         </div>
+      ) : null}
+
+      {showOnboarding ? (
+        <OnboardingMoment
+          handle={user?.handle ?? "cook"}
+          onSkip={() => setShowOnboarding(false)}
+          onComplete={async (result) => {
+            await fetch("/api/v1/me", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({
+                prefs: {
+                  diets: result.diets.map((d) => d.toLowerCase()),
+                  spice_level: result.spiceLevel.toLowerCase(),
+                },
+              }),
+            }).catch(() => undefined);
+          }}
+        />
       ) : null}
 
       {feedQuery.isPending ? (
