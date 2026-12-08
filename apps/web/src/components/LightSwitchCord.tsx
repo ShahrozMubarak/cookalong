@@ -276,7 +276,7 @@ export function LightSwitchCord({
       onPointerCancel={(e) => finishPointerDrag(e, true)}
       onKeyDown={handleKeyDown}
       onClick={handleClick}
-      className={`group relative inline-flex min-h-[44px] min-w-[44px] touch-none select-none flex-col items-center justify-start rounded-[var(--radius-pill)] focus-visible:outline-2 focus-visible:outline-[var(--ink)] ${
+      className={`group relative inline-flex min-h-[44px] min-w-[44px] touch-none select-none flex-col items-center justify-start rounded-[var(--radius-pill)] focus-visible:outline-[3px] focus-visible:outline-[var(--text)] focus-visible:outline-offset-2 ${
         variant === "inline" ? "border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5" : "pt-0.5"
       } ${className}`}
     >
