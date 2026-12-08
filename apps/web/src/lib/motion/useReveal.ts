@@ -5,6 +5,16 @@ import { useReducedMotionPolicy } from "./useReducedMotionPolicy";
 
 export function useReveal(index = 0) {
   const reduced = useReducedMotionPolicy();
+  const hasIO = typeof IntersectionObserver !== "undefined";
+
+  if (!hasIO) {
+    return {
+      initial: { opacity: 1, y: 0 },
+      animate: { opacity: 1, y: 0 },
+      transition: { duration: DURATION.micro },
+    } as const;
+  }
+
   if (reduced) {
     return {
       initial: { opacity: 0 },
