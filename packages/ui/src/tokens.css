@@ -162,3 +162,30 @@
   min-width: var(--ui-touch-min);
   min-height: var(--ui-touch-min);
 }
+
+@keyframes ui-error-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+
+.ui-error-shake {
+  animation: ui-error-shake 280ms var(--ease-out) 1;
+}
+
+.ui-waveform-idle-bar {
+  transform-origin: center;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.group:hover .ui-waveform-idle-bar:nth-child(odd),
+.group:focus-within .ui-waveform-idle-bar:nth-child(odd) {
+  transform: scaleY(1.8);
+}
+
+.group:hover .ui-waveform-idle-bar:nth-child(even),
+.group:focus-within .ui-waveform-idle-bar:nth-child(even) {
+  transform: scaleY(1.3);
+}
+

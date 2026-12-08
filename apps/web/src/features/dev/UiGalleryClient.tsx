@@ -6,11 +6,13 @@ import {
   Avatar,
   Badge,
   Button,
+  Card,
   Checkbox,
   Chip,
   Dialog,
   EmptyState,
   ErrorState,
+  IconButton,
   Input,
   Select,
   Sheet,
@@ -117,7 +119,7 @@ export function UiGalleryClient() {
           <div className="type-h2">Heading 2 · Step timeline</div>
           <div className="type-h3">Heading 3 · Ingredients & cues</div>
           <div className="type-step">Step Text · Sear chicken on high flame</div>
-          <p className="text-[var(--text-body)]">
+          <p className="text-base font-semibold">
             Body copy in Inter Variable with pure black on warm paper light or pure white on obsidian dark.
           </p>
           <div className="tabular-nums text-2xl font-bold" data-testid="tabular-nums-sample">
@@ -158,15 +160,33 @@ export function UiGalleryClient() {
           <Button variant="primary" onClick={() => notify({ title: "Primary pressed" })}>
             Primary pill
           </Button>
+          <Button variant="accent">Start cooking (accent)</Button>
           <Button variant="secondary">Secondary 2px</Button>
           <Button variant="ghost">Ghost</Button>
           <Button variant="danger">Danger</Button>
+          <IconButton label="Sample action" icon={<span>▶</span>} />
           <Badge tone="neutral">Neutral</Badge>
           <Badge tone="info">Sage / Info</Badge>
           <Badge tone="warn">Butter / Warn</Badge>
+          <Badge tone="accent">Accent</Badge>
           <Chip selected>Selected chip</Chip>
           <Chip>Default chip</Chip>
           <Avatar name="Chef Zainab" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Card variant="butter">
+            <div className="font-bold">Butter pastel card</div>
+            <p className="text-sm font-medium mt-1">Soft two-tone surface, 32px radius.</p>
+          </Card>
+          <Card variant="sage">
+            <div className="font-bold">Sage pastel card</div>
+            <p className="text-sm font-medium mt-1">Pure black/white ink, zero shadows.</p>
+          </Card>
+          <Card variant="blush">
+            <div className="font-bold">Blush pastel card</div>
+            <p className="text-sm font-medium mt-1">Flat liquid gradient, tactile craft.</p>
+          </Card>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

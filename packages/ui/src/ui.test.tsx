@@ -4,6 +4,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   Button,
+  Card,
+  Badge,
   Checkbox,
   Dialog,
   EmptyState,
@@ -137,5 +139,25 @@ describe("@cookalong/ui primitives", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(onMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports Card pastel variants, accent Button/Badge, and waveform EmptyState mark", () => {
+    render(
+      <div>
+        <Card variant="butter">Butter Card</Card>
+        <Card variant="sage">Sage Card</Card>
+        <Button variant="accent">Record</Button>
+        <Badge tone="accent">Live</Badge>
+        <EmptyState title="Waveform Empty" />
+      </div>,
+    );
+
+    expect(screen.getByText("Butter Card").closest("[data-card-variant]")).toHaveAttribute(
+      "data-card-variant",
+      "butter",
+    );
+    expect(screen.getByRole("button", { name: "Record" })).toHaveAttribute("data-variant", "accent");
+    expect(screen.getByText("Live")).toHaveAttribute("data-tone", "accent");
+    expect(screen.getByText("Waveform Empty").parentElement?.querySelector("svg")).toBeInTheDocument();
   });
 });

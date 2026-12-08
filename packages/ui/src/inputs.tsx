@@ -26,8 +26,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const fieldId = id ?? autoId;
   const errId = error ? `${fieldId}-err` : undefined;
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={fieldId} className="text-sm font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={fieldId} className="text-sm font-semibold text-[var(--text)]">
         {label}
       </label>
       <input
@@ -35,12 +35,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         id={fieldId}
         aria-invalid={Boolean(error)}
         aria-describedby={errId}
-        className={`ui-touch-target border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 py-2 text-sm ${className}`}
+        className={`ui-touch-target rounded-[var(--radius-control)] border bg-[var(--surface)] px-4 py-2.5 text-base font-medium text-[var(--text)] transition-colors duration-150 focus:border-2 focus:border-[var(--border-strong)] ${
+          error ? "border-2 border-[var(--border-strong)]" : "border-[var(--border)]"
+        } ${className}`}
         {...rest}
       />
       {error ? (
-        <span id={errId} role="alert" className="text-xs">
-          {error}
+        <span id={errId} role="alert" className="text-sm font-bold text-[var(--text)]">
+          ! {error}
         </span>
       ) : null}
     </div>
@@ -60,8 +62,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   const fieldId = id ?? autoId;
   const errId = error ? `${fieldId}-err` : undefined;
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={fieldId} className="text-sm font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={fieldId} className="text-sm font-semibold text-[var(--text)]">
         {label}
       </label>
       <textarea
@@ -69,12 +71,14 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         id={fieldId}
         aria-invalid={Boolean(error)}
         aria-describedby={errId}
-        className={`border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 py-2 text-sm ${className}`}
+        className={`min-h-[88px] rounded-[var(--radius-control)] border bg-[var(--surface)] px-4 py-2.5 text-base font-medium text-[var(--text)] transition-colors duration-150 focus:border-2 focus:border-[var(--border-strong)] ${
+          error ? "border-2 border-[var(--border-strong)]" : "border-[var(--border)]"
+        } ${className}`}
         {...rest}
       />
       {error ? (
-        <span id={errId} role="alert" className="text-xs">
-          {error}
+        <span id={errId} role="alert" className="text-sm font-bold text-[var(--text)]">
+          ! {error}
         </span>
       ) : null}
     </div>
@@ -96,15 +100,15 @@ export function Select({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1">
-      <label id={`${id}-lbl`} htmlFor={id} className="text-sm font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label id={`${id}-lbl`} htmlFor={id} className="text-sm font-semibold text-[var(--text)]">
         {label}
       </label>
       <RadixSelect.Root value={value} onValueChange={onValueChange}>
         <RadixSelect.Trigger
           id={id}
           aria-labelledby={`${id}-lbl`}
-          className="ui-touch-target inline-flex items-center justify-between border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3 py-2 text-sm"
+          className="ui-touch-target inline-flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-base font-medium text-[var(--text)]"
         >
           <RadixSelect.Value placeholder={placeholder} />
           <RadixSelect.Icon aria-hidden="true">▾</RadixSelect.Icon>
@@ -112,14 +116,14 @@ export function Select({
         <RadixSelect.Portal>
           <RadixSelect.Content
             position="popper"
-            className="z-50 border border-[var(--ui-border)] bg-[var(--ui-bg)] p-1"
+            className="z-50 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text)] shadow-[var(--shadow-float)]"
           >
             <RadixSelect.Viewport>
               {options.map((opt) => (
                 <RadixSelect.Item
                   key={opt.value}
                   value={opt.value}
-                  className="cursor-pointer px-3 py-2 text-sm"
+                  className="ui-touch-target flex cursor-pointer items-center rounded-[10px] px-3 py-2 text-base font-medium hover:bg-[var(--surface-2)]"
                 >
                   <RadixSelect.ItemText>{opt.label}</RadixSelect.ItemText>
                 </RadixSelect.Item>
@@ -145,13 +149,13 @@ export function Checkbox({
 }) {
   const id = useId();
   return (
-    <label htmlFor={id} className="inline-flex min-h-[44px] items-center gap-2 text-sm">
+    <label htmlFor={id} className="inline-flex min-h-[44px] items-center gap-3 text-base font-medium text-[var(--text)] cursor-pointer">
       <RadixCheckbox.Root
         id={id}
         checked={checked}
         disabled={disabled}
         onCheckedChange={(v) => onCheckedChange(v === true)}
-        className="flex h-5 w-5 items-center justify-center border border-[var(--ui-border)] bg-[var(--ui-bg)]"
+        className="flex h-6 w-6 items-center justify-center rounded-[7px] border-2 border-[var(--border-strong)] bg-[var(--surface)] text-sm font-bold text-[color:var(--text-inverse)] data-[state=checked]:bg-[var(--ink)]"
       >
         <RadixCheckbox.Indicator>✓</RadixCheckbox.Indicator>
       </RadixCheckbox.Root>
@@ -174,7 +178,7 @@ export function Switch({
   const id = useId();
   return (
     <div className="flex min-h-[44px] items-center justify-between gap-3">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-base font-medium text-[var(--text)] cursor-pointer">
         {label}
       </label>
       <RadixSwitch.Root
@@ -182,9 +186,9 @@ export function Switch({
         checked={checked}
         disabled={disabled}
         onCheckedChange={onCheckedChange}
-        className="relative inline-flex h-6 w-11 items-center border border-[var(--ui-border)] bg-[var(--ui-surface)]"
+        className="relative inline-flex h-7 w-12 items-center rounded-[var(--radius-pill)] border border-[var(--border-strong)] bg-[var(--surface-2)] transition-colors duration-200 ease-[var(--ease-out)] data-[state=checked]:bg-[var(--ink)]"
       >
-        <RadixSwitch.Thumb className="block h-4 w-4 translate-x-1 bg-[var(--ui-fg)] transition-transform data-[state=checked]:translate-x-6" />
+        <RadixSwitch.Thumb className="block h-5 w-5 translate-x-1 rounded-full bg-[var(--ink)] transition-transform duration-200 ease-[var(--ease-out)] data-[state=checked]:translate-x-6 data-[state=checked]:bg-[var(--text-inverse)]" />
       </RadixSwitch.Root>
     </div>
   );
@@ -207,7 +211,7 @@ export function Slider({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-semibold text-[var(--text)]">{label}</span>
       <RadixSlider.Root
         aria-label={label}
         value={value}
@@ -215,12 +219,15 @@ export function Slider({
         max={max}
         step={step}
         onValueChange={onValueChange}
-        className="relative flex h-6 w-full touch-none select-none items-center"
+        className="relative flex min-h-[44px] w-full touch-none select-none items-center"
       >
-        <RadixSlider.Track className="relative h-1 w-full bg-[var(--ui-border)]">
-          <RadixSlider.Range className="absolute h-full bg-[var(--ui-fg)]" />
+        <RadixSlider.Track className="relative h-1.5 w-full rounded-full bg-[var(--border)]">
+          <RadixSlider.Range className="absolute h-full rounded-full bg-[var(--accent)]" />
         </RadixSlider.Track>
-        <RadixSlider.Thumb className="block h-5 w-5 border border-[var(--ui-fg)] bg-[var(--ui-bg)]" />
+        <RadixSlider.Thumb
+          aria-label={label}
+          className="block h-6 w-6 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface)] transition-transform duration-150 active:scale-110"
+        />
       </RadixSlider.Root>
     </div>
   );

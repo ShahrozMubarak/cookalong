@@ -4,11 +4,37 @@ import type { ReactNode } from "react";
 import { copy } from "@cookalong/config";
 import { Button } from "./controls";
 
+function FlatWaveformMark() {
+  const bars = [4, 6, 4, 8, 4, 6, 4];
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 64 20"
+      width={64}
+      height={20}
+      className="mx-auto text-[var(--text)]"
+    >
+      {bars.map((h, idx) => (
+        <rect
+          key={idx}
+          x={6 + idx * 8}
+          y={10 - h / 2}
+          width={4}
+          height={h}
+          rx={2}
+          fill={idx === 3 ? "var(--accent)" : "currentColor"}
+          className="ui-waveform-idle-bar"
+        />
+      ))}
+    </svg>
+  );
+}
+
 export function Skeleton({ className = "h-5 w-full" }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse bg-[var(--ui-surface)] border border-[var(--ui-border)] ${className}`}
+      className={`animate-pulse rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-2)] ${className}`}
     />
   );
 }
@@ -23,9 +49,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <section className="border border-[var(--ui-border)] p-6 space-y-2 text-center">
-      <p className="font-medium text-sm">{title}</p>
-      {description ? <p className="text-xs text-[var(--ui-muted)]">{description}</p> : null}
+    <section className="group rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface-2)] p-8 space-y-3 text-center text-[var(--text)]">
+      <FlatWaveformMark />
+      <p className="font-bold text-base">{title}</p>
+      {description ? <p className="text-sm font-medium">{description}</p> : null}
       {action ? <div className="pt-2">{action}</div> : null}
     </section>
   );
@@ -41,11 +68,19 @@ export function ErrorState({
   requestId?: string;
 }) {
   return (
-    <section role="alert" className="border border-[var(--ui-border)] p-4 space-y-2">
-      <p className="text-sm font-medium">{message}</p>
-      {onRetry ? <Button onClick={onRetry}>{copy.common.retry}</Button> : null}
+    <section
+      role="alert"
+      className="ui-error-shake group rounded-[var(--radius-card)] border-2 border-[var(--border-strong)] bg-[var(--surface)] p-6 space-y-3 text-[var(--text)]"
+    >
+      <FlatWaveformMark />
+      <p className="text-base font-bold text-center">{message}</p>
+      {onRetry ? (
+        <div className="flex justify-center">
+          <Button onClick={onRetry}>{copy.common.retry}</Button>
+        </div>
+      ) : null}
       {requestId ? (
-        <details className="text-xs text-[var(--ui-muted)]">
+        <details className="text-xs font-medium text-center">
           <summary>Support details</summary>
           <code>{requestId}</code>
         </details>
@@ -85,7 +120,7 @@ export function InfiniteList<T>({
           {isFetchingNextPage ? copy.common.loading : "Load more"}
         </Button>
       ) : (
-        <p className="text-xs text-[var(--ui-muted)]">End of list</p>
+        <p className="text-xs font-medium text-[var(--text)]">End of list</p>
       )}
     </div>
   );

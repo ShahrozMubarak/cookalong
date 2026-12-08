@@ -1,10 +1,23 @@
 "use client";
 
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "accent";
 }
+
+const BUTTON_VARIANTS: Record<NonNullable<ButtonProps["variant"]>, string> = {
+  primary:
+    "bg-[var(--ink)] text-[color:var(--text-inverse)] border border-[var(--ink)] hover:opacity-90",
+  secondary:
+    "bg-transparent text-[var(--text)] border-2 border-[var(--border-strong)] hover:bg-[var(--surface-2)]",
+  ghost:
+    "bg-transparent text-[var(--text)] border border-transparent hover:bg-[var(--surface-2)]",
+  danger:
+    "bg-[var(--blush)] text-[var(--text)] border-2 border-[var(--border-strong)] font-bold hover:opacity-90",
+  accent:
+    "bg-[var(--accent)] text-[#000000] border border-[var(--accent-press)] font-bold hover:bg-[var(--accent-press)]",
+};
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = "primary", className = "", type = "button", children, ...rest },
@@ -15,7 +28,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       data-variant={variant}
-      className={`ui-touch-target inline-flex items-center justify-center gap-2 border border-[var(--ui-border)] px-3 py-2 text-sm disabled:opacity-50 ${className}`}
+      className={`ui-touch-target inline-flex items-center justify-center gap-2 rounded-[var(--radius-pill)] px-5 py-2.5 text-base font-semibold transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none ${BUTTON_VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {children}
@@ -40,7 +53,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       aria-pressed={pressed}
       title={label}
-      className={`ui-touch-target inline-flex items-center justify-center border border-[var(--ui-border)] p-2 disabled:opacity-50 ${className}`}
+      className={`ui-touch-target inline-flex items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] p-2.5 text-[var(--text)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] hover:bg-[var(--surface-2)] disabled:opacity-45 ${className}`}
       {...rest}
     >
       <span aria-hidden="true">{icon}</span>
@@ -62,10 +75,14 @@ export function Chip({
   return (
     <span
       data-selected={selected}
-      className="inline-flex items-center gap-1 border border-[var(--ui-border)] px-2 py-1 text-xs"
+      className={`inline-flex min-h-[36px] items-center gap-1 rounded-[var(--radius-pill)] border px-3.5 py-1 text-sm font-semibold transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${
+        selected
+          ? "border-[var(--ink)] bg-[var(--ink)] text-[color:var(--text-inverse)]"
+          : "border-[var(--border)] bg-[var(--surface)] text-[color:var(--text)] hover:bg-[var(--surface-2)]"
+      }`}
     >
       {onClick ? (
-        <button type="button" onClick={onClick} aria-pressed={selected} className="min-h-[28px]">
+        <button type="button" onClick={onClick} aria-pressed={selected} className="min-h-[32px]">
           {children}
         </button>
       ) : (
@@ -76,7 +93,7 @@ export function Chip({
           type="button"
           onClick={onRemove}
           aria-label="Remove"
-          className="px-1 text-xs"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-sm leading-none"
         >
           ×
         </button>
@@ -90,12 +107,21 @@ export function Badge({
   tone = "neutral",
 }: {
   children: ReactNode;
-  tone?: "neutral" | "info" | "warn";
+  tone?: "neutral" | "info" | "warn" | "accent";
 }) {
+  const toneClass =
+    tone === "accent"
+      ? "bg-[var(--accent)] text-[#000000] border-[var(--accent-press)]"
+      : tone === "info"
+        ? "bg-[var(--sage)] text-[var(--text)] border-[var(--border)]"
+        : tone === "warn"
+          ? "bg-[var(--butter)] text-[var(--text)] border-[var(--border)]"
+          : "bg-[var(--surface-2)] text-[var(--text)] border-[var(--border)]";
+
   return (
     <span
       data-tone={tone}
-      className="inline-flex items-center border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 py-0.5 text-xs"
+      className={`inline-flex items-center rounded-[var(--radius-pill)] border px-3 py-1 text-xs font-semibold ${toneClass}`}
     >
       {children}
     </span>
@@ -122,9 +148,9 @@ export function Avatar({
       <img
         src={src}
         alt={name}
-        width={36}
-        height={36}
-        className="h-9 w-9 rounded-full object-cover border border-[var(--ui-border)]"
+        width={40}
+        height={40}
+        className="h-10 w-10 rounded-full object-cover border border-[var(--border)]"
       />
     );
   }
@@ -132,9 +158,44 @@ export function Avatar({
     <span
       role="img"
       aria-label={name}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--ui-border)] bg-[var(--ui-surface)] text-xs font-medium"
+      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--cream)] text-sm font-bold text-[var(--text)]"
     >
       {initials || "?"}
     </span>
+  );
+}
+
+export interface CardProps extends HTMLAttributes<HTMLDivElement> {
+  variant?: "surface" | "butter" | "sage" | "blush" | "cream";
+}
+
+const CARD_BACKGROUNDS: Record<NonNullable<CardProps["variant"]>, string | undefined> = {
+  surface: undefined,
+  butter: "linear-gradient(145deg, var(--butter) 0%, var(--butter-deep) 100%)",
+  sage: "linear-gradient(145deg, var(--sage) 0%, var(--sage-deep) 100%)",
+  blush: "linear-gradient(145deg, var(--blush) 0%, var(--blush-deep) 100%)",
+  cream: "linear-gradient(145deg, var(--cream) 0%, var(--cream-deep) 100%)",
+};
+
+export function Card({
+  variant = "surface",
+  className = "",
+  style,
+  children,
+  ...rest
+}: CardProps) {
+  const bgGradient = CARD_BACKGROUNDS[variant];
+  return (
+    <div
+      data-card-variant={variant}
+      style={{
+        ...(bgGradient ? { backgroundImage: bgGradient } : {}),
+        ...style,
+      }}
+      className={`rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)] ${className}`}
+      {...rest}
+    >
+      {children}
+    </div>
   );
 }
