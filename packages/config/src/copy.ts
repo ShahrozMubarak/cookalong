@@ -1138,6 +1138,7 @@ export const copy = {
     cuisines: ["Pakistani", "Indian", "Mediterranean", "Levantine", "Italian", "Japanese"],
     spiceLevels: ["Mild", "Medium", "Hot", "Extra hot"],
     finishCta: "Finish setup",
+    continueCta: "Continue",
     skipCta: "Skip for now",
     avatarReadyLabel: "Your Cookalong emblem",
   },

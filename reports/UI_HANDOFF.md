@@ -1,6 +1,9 @@
 # Cookalong UI Design Phase Handoff
 
-Behavioral structure, data flows, state machines, engines, accessibility roles, and routes are complete and tested. Visual styling (brand palette, typography, spatial rhythm, elevation, icons, animations) should be implemented inside `@cookalong/ui` tokens and primitives without altering feature logic or modifying `apps/landing`.
+> **Status: UI, Motion & Delight Phase (Stages 1–25) Complete.**
+> See [UI_GUIDE.md](file:///Users/macbookpro/Music/projects/cookingsite/cookalong-web/reports/UI_GUIDE.md) for the live 60/30/10 design system, motion springs, single-WebGL architecture, delight budget, and [ASSET_BRIEF.md](file:///Users/macbookpro/Music/projects/cookingsite/cookalong-web/reports/ASSET_BRIEF.md) for swapping final Astra cutouts/audio.
+
+Behavioral structure, data flows, state machines, engines, accessibility roles, and routes are complete and tested alongside the full Apple-inspired UI, motion, Island, and delight implementation (`apps/landing` remains preserved in git history pending user sign-off).
 
 ---
 

@@ -228,7 +228,7 @@ export function OnboardingMoment({
           </span>
           {onSkip ? (
             <Button type="button" variant="secondary" onClick={onSkip}>
-              {copy.common.retry === "Retry" ? "Continue" : "Continue"}
+              {copy.onboarding.continueCta}
             </Button>
           ) : null}
         </div>
