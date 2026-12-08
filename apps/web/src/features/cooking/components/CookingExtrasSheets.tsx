@@ -21,6 +21,7 @@ import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
 import { useCookingStore, type UnitPreference } from "@/stores/cookingStore";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { useUiStore } from "@/stores/uiStore";
+import { VoiceOrb, type VoiceOrbState } from "@/features/voice";
 
 const RESCUE_PROBLEMS: Array<{ code: string; label: string }> = [
   { code: "too_salty", label: "Too salty" },
@@ -84,6 +85,8 @@ export function CookingExtrasSheets({
   onSfxEnabledChange,
   keepAwakePref,
   onKeepAwakePrefChange,
+  voiceOrbState = "idle",
+  voiceLevel = 0,
 }: {
   recipe: MockRecipeDetail;
   activeStep: MockRecipeDetail["steps"][number];
@@ -101,6 +104,8 @@ export function CookingExtrasSheets({
   onSfxEnabledChange: (enabled: boolean) => void;
   keepAwakePref: boolean;
   onKeepAwakePrefChange: (enabled: boolean) => void;
+  voiceOrbState?: VoiceOrbState;
+  voiceLevel?: number;
 }) {
   const { notify } = useToast();
   const queryClient = useQueryClient();
@@ -551,6 +556,15 @@ export function CookingExtrasSheets({
                 >
                   ?
                 </Button>
+              </div>
+              <div className="flex flex-col items-center py-2">
+                <VoiceOrb
+                  size={120}
+                  state={voiceOrbState}
+                  level={voiceLevel}
+                  onToggle={() => setVoiceEnabled(!voiceEnabled)}
+                  showPrivacyCue
+                />
               </div>
               {voiceEnabled ? (
                 <Badge tone="info">

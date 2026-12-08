@@ -33,6 +33,7 @@ import {
   useScrub,
 } from "@/lib/motion";
 import { useIsland } from "@/lib/island";
+import { createMicLevelController, VoiceOrb, type VoiceOrbState } from "@/features/voice";
 import { resolveEffectiveTheme, useUiStore } from "@/stores/uiStore";
 
 const COLOR_SWATCHES = [
@@ -53,10 +54,16 @@ export function UiGalleryClient() {
   const islandApi = useIsland();
   const cycleTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
+  const [orbState, setOrbState] = useState<VoiceOrbState>("idle");
+  const [orbLevel, setOrbLevel] = useState(0);
+  const [orbForceFallback, setOrbForceFallback] = useState(false);
+  const micCtrlRef = useRef<ReturnType<typeof createMicLevelController> | null>(null);
+
   useEffect(() => {
     const timers = cycleTimersRef.current;
     return () => {
       for (const t of timers) clearTimeout(t);
+      micCtrlRef.current?.stop();
     };
   }, []);
   const themePreference = useUiStore((s) => s.themePreference);
@@ -528,6 +535,102 @@ export function UiGalleryClient() {
           <Button type="button" variant="ghost" onClick={() => islandApi.clearAll()}>
             Clear Island
           </Button>
+        </div>
+      </section>
+
+      <section className="space-y-6" data-testid="dev-ui-voice-orb-section">
+        <div className="space-y-1">
+          <h2 className="type-h2 text-[color:var(--text)]">{copy.voiceOrb.title}</h2>
+          <p className="text-sm text-[color:var(--text)]">{copy.voiceOrb.subtitle}</p>
+        </div>
+
+        <div className="flex flex-col items-start gap-6 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-6 sm:flex-row sm:items-center">
+          <VoiceOrb
+            size={160}
+            state={orbState}
+            level={orbLevel}
+            forceFallback={orbForceFallback}
+            showPrivacyCue
+            onToggle={() => setOrbState((s) => (s === "listening" ? "idle" : "listening"))}
+          />
+
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Voice orb state">
+              {(["idle", "listening", "thinking", "speaking", "error"] as const).map((st) => (
+                <Button
+                  key={st}
+                  type="button"
+                  variant={orbState === st ? "primary" : "secondary"}
+                  aria-pressed={orbState === st}
+                  onClick={() => setOrbState(st)}
+                >
+                  {copy.voiceOrb.states[st]}
+                </Button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  if (!micCtrlRef.current) {
+                    micCtrlRef.current = createMicLevelController();
+                  }
+                  setOrbState("listening");
+                  micCtrlRef.current.startFixturePulse((lvl) => setOrbLevel(lvl), 1800);
+                }}
+              >
+                {copy.voiceOrb.demoFixtureAudio}
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  islandApi.clearAll();
+                  islandApi.show({
+                    id: "demo-voice-orb",
+                    kind: "voice-listening",
+                    data: {
+                      title: copy.voiceOrb.title,
+                      subtitle: copy.voiceOrb.states[orbState],
+                      preferredSize: "large",
+                      customContent: (
+                        <div className="flex items-center justify-between gap-3">
+                          <VoiceOrb
+                            size={84}
+                            state={orbState}
+                            level={orbLevel}
+                            forceFallback={orbForceFallback}
+                            onToggle={() => islandApi.end("demo-voice-orb")}
+                          />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="font-bold text-[#FFFFFF]">{copy.voiceOrb.states[orbState]}</div>
+                            <p className="text-[11px] font-medium text-[#FFFFFF]/80">
+                              {copy.voiceOrb.privacyNotice}
+                            </p>
+                          </div>
+                        </div>
+                      ),
+                    },
+                  });
+                }}
+              >
+                {copy.voiceOrb.demoShowInIsland}
+              </Button>
+
+              <span data-testid="voice-orb-level" className="text-xs font-bold tabular-nums text-[color:var(--text)]">
+                {`Level: ${orbLevel.toFixed(2)}`}
+              </span>
+            </div>
+
+            <Switch
+              label={copy.voiceOrb.demoForceFallback}
+              checked={orbForceFallback}
+              onCheckedChange={setOrbForceFallback}
+            />
+          </div>
         </div>
       </section>
 

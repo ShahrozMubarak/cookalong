@@ -7,6 +7,8 @@ import { copy, DEFAULT_FEATURE_FLAGS } from "@cookalong/config";
 import { Badge, Button, Chip, LiveRegion, useToast } from "@cookalong/ui";
 import { analyticsClient } from "@/lib/analytics";
 import { CookalongAudioEngine, type AudioEngineOptions, type StepCueMarker } from "@/lib/audio";
+import { island } from "@/lib/island";
+import { createMicLevelController, VoiceOrb, type VoiceOrbState } from "@/features/voice";
 import {
   CookingSessionSyncClient,
   CookingVoiceController,
@@ -117,6 +119,9 @@ export function CookingModeClient({
   const [voiceStatus, setVoiceStatus] = useState<
     "off" | "listening" | "paused_for_audio" | "unsupported"
   >("off");
+  const [voiceLevel, setVoiceLevel] = useState(0);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const micCtrlRef = useRef<ReturnType<typeof createMicLevelController> | null>(null);
   const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
   const [warnedBackgroundTimer, setWarnedBackgroundTimer] = useState(false);
 
@@ -577,6 +582,83 @@ export function CookingModeClient({
     voiceRef.current?.setAudioPlaying(playing);
   }, [playing]);
 
+  const orbState: VoiceOrbState = !voiceEnabled
+    ? "idle"
+    : voiceError
+      ? "error"
+      : voiceStatus === "paused_for_audio" || playing
+        ? "speaking"
+        : voiceStatus === "listening"
+          ? "listening"
+          : "thinking";
+
+  // Capture mic level ONLY while visible orb + hands-free voice are active (and not paused for audio)
+  useEffect(() => {
+    if (!voiceAvailable || !voiceEnabled || voiceStatus === "paused_for_audio") {
+      micCtrlRef.current?.stop();
+      setVoiceLevel(0);
+      if (!voiceEnabled) setVoiceError(null);
+      return;
+    }
+    if (!micCtrlRef.current) {
+      micCtrlRef.current = createMicLevelController();
+    }
+    void micCtrlRef.current.startMic(
+      (lvl) => setVoiceLevel(lvl),
+      (permErr) => {
+        if (permErr === "denied") {
+          setVoiceError(copy.voiceOrb.permissionDenied);
+        }
+      },
+    );
+    return () => {
+      micCtrlRef.current?.stop();
+    };
+  }, [voiceAvailable, voiceEnabled, voiceStatus]);
+
+  // Mount visible Voice Orb inside Island large view when hands-free is toggled on
+  useEffect(() => {
+    if (!voiceAvailable || !voiceEnabled) {
+      island.end("activity:voice");
+      return;
+    }
+    island.show({
+      id: "activity:voice",
+      kind: "voice-listening",
+      data: {
+        title: copy.voiceOrb.title,
+        subtitle: voiceError ?? copy.voiceOrb.states[orbState],
+        preferredSize: "large",
+        customContent: (
+          <div className="flex items-center justify-between gap-3">
+            <VoiceOrb
+              size={84}
+              state={orbState}
+              level={voiceLevel}
+              onToggle={() => setVoiceEnabled(false)}
+            />
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="font-bold text-[#FFFFFF]">
+                {voiceError ?? copy.voiceOrb.states[orbState]}
+              </div>
+              <p className="text-[11px] font-medium text-[#FFFFFF]/80">
+                {copy.voiceOrb.privacyNotice}
+              </p>
+            </div>
+          </div>
+        ),
+        onDismiss: () => setVoiceEnabled(false),
+      },
+    });
+  }, [orbState, setVoiceEnabled, voiceAvailable, voiceEnabled, voiceError, voiceLevel]);
+
+  useEffect(() => {
+    return () => {
+      micCtrlRef.current?.stop();
+      island.end("activity:voice");
+    };
+  }, []);
+
   const handlePlayCue = useCallback(
     async (cue: StepCueMarker) => {
       if (!sfxEnabled) {
@@ -951,6 +1033,8 @@ export function CookingModeClient({
         onMoreOpenChange={setMoreOpen}
         voiceAvailable={voiceAvailable}
         voiceStatus={voiceStatus}
+        voiceOrbState={orbState}
+        voiceLevel={voiceLevel}
         sfxEnabled={sfxEnabled}
         onSfxEnabledChange={setSfxEnabled}
         keepAwakePref={keepAwakePref}
