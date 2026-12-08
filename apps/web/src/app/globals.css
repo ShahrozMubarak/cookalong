@@ -166,3 +166,27 @@ html[data-reduced-motion="true"] *::after {
 [data-theme="dark"] .landing-cutout-img {
   filter: brightness(1.06) contrast(1.03);
 }
+
+@keyframes landing-idle-float {
+  0%,
+  100% {
+    transform: translateY(-3px);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+.landing-idle-float {
+  animation: landing-idle-float 4.2s ease-in-out infinite;
+}
+
+[data-reduced-motion="true"] .landing-idle-float {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-idle-float {
+    animation: none !important;
+  }
+}

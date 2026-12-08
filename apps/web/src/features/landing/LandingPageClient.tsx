@@ -1,6 +1,7 @@
 "use client";
 
 import { LandingHero } from "./LandingHero";
+import { LandingIngredientsRise } from "./LandingIngredientsRise";
 
 export interface LandingPageClientProps {
   isAuthed?: boolean;
@@ -13,6 +14,7 @@ export function LandingPageClient({ isAuthed = false }: LandingPageClientProps) 
       className="min-h-screen w-full overflow-x-clip bg-[var(--canvas)] text-[color:var(--text)]"
     >
       <LandingHero isAuthed={isAuthed} />
+      <LandingIngredientsRise />
     </main>
   );
 }
