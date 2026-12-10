@@ -32,7 +32,12 @@ export interface RecipeCardItem {
   cuisine?: { slug: string; name: string } | null;
 }
 
-const TINT_TONES = ["var(--butter)", "var(--sage)", "var(--blush)", "var(--cream)"] as const;
+const TINT_TONES = [
+  "var(--butter)",
+  "var(--basil, var(--sage))",
+  "var(--blush)",
+  "var(--cream)",
+] as const;
 
 export function pickAmbientTint(seed: string): string {
   let hash = 0;
@@ -238,7 +243,7 @@ export function RecipeCard({
           touchTimerRef.current = null;
         }
       }}
-      className="flex flex-col justify-between bg-transparent"
+      className="flex flex-col justify-between rounded-[var(--radius-card)] border-[1.5px] border-[var(--border)] bg-[var(--surface)] p-3.5 transition-colors duration-150 hover:border-[var(--border-strong)]"
     >
       <div>
         <div className="relative">
@@ -251,12 +256,13 @@ export function RecipeCard({
               }
               onAfterClick?.();
             }}
-            className="cover-edge-fade relative block aspect-[4/3] overflow-hidden rounded-[24px] bg-[var(--surface-2)] p-3.5"
+            style={{ backgroundColor: ambientTint }}
+            className="cover-edge-fade relative block aspect-[4/3] overflow-hidden rounded-[22px] p-3.5"
           >
             <span
               aria-hidden="true"
               style={{
-                background: `radial-gradient(circle at 50% 45%, ${ambientTint}, transparent 74%)`,
+                background: `radial-gradient(circle at 35% 30%, rgba(255,255,255,0.45), transparent 68%)`,
               }}
               className="pointer-events-none absolute inset-0"
             />
@@ -280,7 +286,7 @@ export function RecipeCard({
             aria-pressed={isPreviewPlaying}
             aria-label={`${isPreviewPlaying ? copy.recipe.pausePreview : copy.recipe.listenPreview}: ${recipe.title}`}
             onClick={handleToggleVoicePreview}
-            className="ui-touch-target absolute bottom-3 right-3 z-20 inline-flex min-h-[40px] items-center gap-2 rounded-[var(--radius-pill)] bg-[var(--ink)] px-3 py-1.5 text-xs font-bold text-[color:var(--text-inverse)] transition-transform duration-150 active:scale-[0.97] focus-visible:outline-[3px] focus-visible:outline-[var(--text)] focus-visible:outline-offset-2"
+            className="ui-touch-target absolute bottom-3 right-3 z-20 inline-flex min-h-[40px] items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--ink)] px-3.5 py-1.5 text-xs font-bold text-[color:var(--text-inverse)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-[3px] focus-visible:outline-[var(--text)] focus-visible:outline-offset-2"
           >
             {isPreviewPlaying ? (
               <Pause className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -301,16 +307,16 @@ export function RecipeCard({
           </button>
         </div>
 
-        <div className="space-y-1.5 px-1 pt-3">
+        <div className="space-y-1.5 px-1.5 pt-3.5">
           {reasonLabel ? (
             <div className="text-xs font-bold text-[color:var(--text)]">{reasonLabel}</div>
           ) : null}
-          <h3 className="text-lg font-bold leading-snug tracking-tight text-[color:var(--text)]">
+          <h3 className="text-lg font-extrabold leading-snug tracking-[-0.03em] text-[color:var(--text)]">
             <Link href={`/r/${recipe.slug}`} onClick={onAfterClick} className="hover:underline">
               {recipe.title}
             </Link>
           </h3>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums text-[color:var(--text)]">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums text-[color:var(--text)]">
             <Link href={`/u/${recipe.creator.handle}`} className="underline">
               {recipe.creator.display_name}
             </Link>
@@ -326,7 +332,7 @@ export function RecipeCard({
         </div>
       </div>
 
-      <div className="space-y-2 px-1 pt-3">
+      <div className="space-y-2 px-1.5 pt-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button
             type="button"
