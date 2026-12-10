@@ -2,6 +2,11 @@
 @source "../../../../packages/ui/src";
 @import "@cookalong/ui/tokens.css";
 
+:root {
+  --scene-height: 700vh;
+  --mobile-scene-height: 650vh;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -12,6 +17,7 @@ html {
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--canvas);
   color: var(--text);
+  scroll-padding-top: var(--bar-h);
 }
 
 body {
@@ -21,18 +27,20 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-body);
   font-weight: 600;
-  line-height: 1.55;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
 }
 
 h1,
 h2,
 h3 {
+  font-weight: 780;
   text-wrap: balance;
 }
 
 :focus-visible {
   outline: 3px solid var(--text);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .tabular-nums {
@@ -42,36 +50,78 @@ h3 {
 .type-display {
   font-size: var(--text-display);
   font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 0.96;
+  letter-spacing: -0.06em;
+  line-height: 0.94;
 }
 
 .type-h1 {
   font-size: var(--text-h1);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
 }
 
 .type-h2 {
   font-size: var(--text-h2);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.15;
+  font-weight: 780;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
 }
 
 .type-h3 {
   font-size: var(--text-h3);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
 }
 
 .type-step {
   font-size: var(--text-step);
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+/* RecipeVoice Stage 1 shared editorial primitives */
+.rv-brand-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--tomato);
+  color: #000000;
+  flex: none;
+}
+
+.rv-pill-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 18px;
+  font-size: 0.9375rem;
   font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.rv-pill-link:hover {
+  border-color: var(--border-strong);
+  transform: scale(1.02);
+}
+
+.rv-panel {
+  border-radius: var(--radius-card);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
 }
 
 html[data-text-size="large"],
