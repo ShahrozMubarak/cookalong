@@ -66,15 +66,39 @@ const ADMIN_NAV = [
   { href: ROUTES.mod, label: "Moderation" },
 ];
 
+function BrandPotIcon() {
+  return (
+    <span className="rv-brand-icon" aria-hidden="true">
+      <svg
+        viewBox="0 0 32 32"
+        width={22}
+        height={22}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path
+          d="M4 17h24l-1.5 8a4 4 0 0 1-4 3H9.5a4 4 0 0 1-4-3Z"
+          fill="currentColor"
+          stroke="none"
+        />
+        <path d="M2 17.5h28M6 13.7h20M10 9V6m6 3V2m6 7V5" />
+      </svg>
+    </span>
+  );
+}
+
 function getSectionNav(pathname: string) {
   if (pathname.startsWith("/studio")) {
-    return { label: copy.shell.studioNavLabel, items: STUDIO_NAV };
+    return { label: copy.shell.studioNavLabel, title: "Creator Studio", items: STUDIO_NAV };
   }
   if (pathname.startsWith("/settings")) {
-    return { label: copy.shell.settingsNavLabel, items: SETTINGS_NAV };
+    return { label: copy.shell.settingsNavLabel, title: "Settings", items: SETTINGS_NAV };
   }
   if (pathname.startsWith("/admin") || pathname.startsWith("/mod")) {
-    return { label: copy.shell.adminNavLabel, items: ADMIN_NAV };
+    return { label: copy.shell.adminNavLabel, title: "Operations", items: ADMIN_NAV };
   }
   return null;
 }
@@ -297,16 +321,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[color:var(--text)] pb-24 md:pb-0">
       <SkipLink href="#main-content" label={copy.shell.skipToMain} />
 
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--canvas-translucent)] backdrop-blur-lg backdrop-saturate-150">
-        <div className="mx-auto flex max-w-[var(--content-max)] items-center justify-between gap-2 px-[var(--gutter-mobile)] py-2.5 md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
-          <div className="flex items-center gap-3 shrink-0">
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-lg backdrop-saturate-150">
+        <div className="mx-auto flex min-h-[72px] max-w-[var(--content-max)] items-center justify-between gap-3 px-[var(--gutter-mobile)] py-2.5 md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
+          <div className="flex items-center gap-4 shrink-0">
             <Link
               href={`${ROUTES.home}?landing=1`}
-              className="whitespace-nowrap text-lg font-extrabold tracking-[-0.03em] text-[color:var(--text)]"
+              className="inline-flex items-center gap-2.5 whitespace-nowrap text-xl font-extrabold tracking-[-0.055em] text-[color:var(--text)]"
             >
-              {copy.brandName}
+              <BrandPotIcon />
+              <span>{copy.brandName}</span>
             </Link>
-            <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-3 text-sm font-semibold whitespace-nowrap">
+            <nav
+              aria-label="Primary navigation"
+              className="hidden lg:flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--canvas)] p-1 text-sm font-bold whitespace-nowrap"
+            >
               {[
                 { href: ROUTES.feed, label: copy.nav.home, prefetch: false },
                 { href: ROUTES.explore, label: copy.nav.explore, prefetch: undefined },
@@ -320,11 +348,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={navItem.href}
                     prefetch={navItem.prefetch}
                     aria-current={active ? "page" : undefined}
-                    className="inline-flex items-center gap-1.5 py-1 text-[color:var(--text)]"
+                    className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3.5 py-1.5 transition-colors duration-150 ${
+                      active
+                        ? "bg-[var(--ink)] text-[color:var(--text-inverse)]"
+                        : "text-[color:var(--text)] hover:bg-[var(--surface)]"
+                    }`}
                   >
                     <span>{navItem.label}</span>
                     {active ? (
-                      <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent)]" />
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                     ) : null}
                   </Link>
                 );
@@ -340,7 +372,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="relative flex-1 min-w-0">
                 <Search
                   aria-hidden="true"
-                  strokeWidth={1.75}
+                  strokeWidth={2}
                   className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text)]"
                 />
                 <input
@@ -359,7 +391,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-expanded={searchOpen && suggestions.length > 0}
                   aria-controls="global-search-suggestions"
                   autoComplete="off"
-                  className="ui-touch-target w-full rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] pl-10 pr-4 py-2 text-base font-medium text-[color:var(--text)]"
+                  className="ui-touch-target w-full rounded-[var(--radius-pill)] border-[1.5px] border-[var(--border)] bg-[var(--canvas)] pl-10 pr-4 py-2 text-base font-semibold text-[color:var(--text)] transition-colors duration-150 focus:border-[var(--border-strong)] focus:bg-[var(--surface)]"
                 />
               </div>
               {searchValue ? (
@@ -381,7 +413,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 id="global-search-suggestions"
                 role="listbox"
                 aria-label="Search suggestions"
-                className="absolute left-0 right-0 top-full z-40 mt-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-1.5 text-sm shadow-[var(--shadow-float)]"
+                className="absolute left-0 right-0 top-full z-40 mt-2 rounded-[22px] border-2 border-[var(--border-strong)] bg-[var(--surface)] p-2 text-sm shadow-[var(--shadow-float)]"
               >
                 {suggestions.map((item) => {
                   const target =
@@ -397,10 +429,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                           setSearchOpen(false);
                           router.push(target);
                         }}
-                        className="flex min-h-[44px] items-center justify-between rounded-[10px] px-3 py-1.5 hover:bg-[var(--surface-2)]"
+                        className="flex min-h-[44px] items-center justify-between rounded-[14px] px-3 py-1.5 hover:bg-[var(--cream)]/60"
                       >
-                        <span className="font-semibold text-[color:var(--text)]">{item.text}</span>
-                        <span className="text-xs font-medium text-[color:var(--text)]">{item.type}</span>
+                        <span className="font-bold text-[color:var(--text)]">{item.text}</span>
+                        <Badge>{item.type}</Badge>
                       </Link>
                     </li>
                   );
@@ -409,27 +441,27 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="hidden xl:flex items-center gap-1.5">
               <Link
                 href={ROUTES.studioNewRecipe}
                 prefetch={false}
-                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
+                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] border-[1.5px] border-[var(--border)] bg-[var(--cream)] px-3.5 text-sm font-bold text-[color:var(--text)] transition-transform duration-150 hover:border-[var(--border-strong)] hover:scale-[1.02]"
               >
-                <PlusCircle aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+                <PlusCircle aria-hidden="true" strokeWidth={2} className="h-4 w-4" />
                 <span>{copy.nav.create}</span>
               </Link>
               <Link
                 href={ROUTES.downloads}
                 prefetch={false}
-                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
+                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-3 text-sm font-bold text-[color:var(--text)] hover:bg-[var(--canvas)]"
               >
-                <Download aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+                <Download aria-hidden="true" strokeWidth={2} className="h-4 w-4" />
                 <span>{copy.nav.downloads}</span>
               </Link>
               {isAuthenticated && isCreator && creditsBalance !== undefined ? (
                 <Link href="/studio/ai" prefetch={false} aria-label={copy.shell.creditsLabel}>
-                  <Badge>{`${copy.shell.creditsLabel}: ${creditsBalance}`}</Badge>
+                  <Badge tone="warn">{`${copy.shell.creditsLabel}: ${creditsBalance}`}</Badge>
                 </Link>
               ) : null}
             </div>
@@ -439,16 +471,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 href={ROUTES.notifications}
                 prefetch={false}
                 aria-label={`${copy.nav.notifications}${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
-                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
+                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2.5 text-sm font-bold text-[color:var(--text)] hover:bg-[var(--canvas)]"
               >
-                <Bell aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+                <Bell aria-hidden="true" strokeWidth={2} className="h-4 w-4" />
                 <span className="hidden 2xl:inline">{copy.nav.notifications}</span>
                 {unreadCount > 0 ? <Badge tone="accent">{unreadCount}</Badge> : null}
               </Link>
             ) : (
               <Link
                 href={ROUTES.login}
-                className="ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] border-2 border-[var(--border-strong)] px-4 text-sm font-semibold text-[color:var(--text)]"
+                className="ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] border-2 border-[var(--border-strong)] bg-[var(--ink)] px-5 text-sm font-bold text-[color:var(--text-inverse)] transition-transform duration-150 hover:scale-[1.02]"
               >
                 {copy.nav.login}
               </Link>
@@ -478,7 +510,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {!online ? (
           <div
             role="status"
-            className="border-b border-[var(--border)] bg-[var(--butter)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
+            className="border-b border-[var(--border)] bg-[var(--butter)] px-[var(--gutter-mobile)] py-2.5 text-sm font-bold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
           >
             <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
               <span>{copy.common.offlineNotice}</span>
@@ -492,7 +524,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {canPromptSwUpdate ? (
           <div
             role="status"
-            className="border-b border-[var(--border)] bg-[var(--sage)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
+            className="border-b border-[var(--border)] bg-[var(--basil,var(--sage))] px-[var(--gutter-mobile)] py-2.5 text-sm font-bold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
           >
             <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
               <span>{copy.shell.updateAvailable}</span>
@@ -506,7 +538,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {user && !user.email_verified ? (
           <div
             role="status"
-            className="border-b border-[var(--border)] bg-[var(--cream)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
+            className="border-b border-[var(--border)] bg-[var(--cream)] px-[var(--gutter-mobile)] py-2.5 text-sm font-bold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
           >
             <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
               <span>{copy.auth.unverifiedNotice}</span>
@@ -525,7 +557,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {showInstallBanner ? (
           <div
             role="status"
-            className="border-b border-[var(--border)] bg-[var(--surface-2)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
+            className="border-b border-[var(--border)] bg-[var(--surface-2)] px-[var(--gutter-mobile)] py-2.5 text-sm font-bold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
           >
             <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
               <span>{copy.brandName}</span>
@@ -542,46 +574,94 @@ export function AppShell({ children }: { children: ReactNode }) {
         ) : null}
       </div>
 
-      <div className="mx-auto flex w-full max-w-[var(--content-max)] flex-1 gap-6 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
+      <div className="mx-auto flex w-full max-w-[var(--content-max)] flex-1 gap-8 px-[var(--gutter-mobile)] py-6 md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
         {sectionNav ? (
-          <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--border)] py-6 pr-4">
-            <nav aria-label={sectionNav.label} className="flex flex-col gap-1.5 text-sm">
-              {sectionNav.items.map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={`ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] px-4 py-2 font-semibold transition-colors duration-150 ${
-                      active
-                        ? "bg-[var(--ink)] text-[color:var(--text-inverse)]"
-                        : "text-[color:var(--text)] hover:bg-[var(--surface-2)]"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
+          <aside className="hidden md:block w-60 shrink-0">
+            <div className="sticky top-24 rounded-[28px] border-[1.5px] border-[var(--border)] bg-[var(--surface)] p-3.5">
+              <div className="px-3 pb-2.5 pt-1 text-xs font-extrabold uppercase tracking-wider text-[color:var(--text)]">
+                {sectionNav.title}
+              </div>
+              <nav aria-label={sectionNav.label} className="flex flex-col gap-1 text-sm">
+                {sectionNav.items.map((item) => {
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] px-4 py-2 font-bold transition-colors duration-150 ${
+                        active
+                          ? "bg-[var(--ink)] text-[color:var(--text-inverse)]"
+                          : "text-[color:var(--text)] hover:bg-[var(--canvas)]"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
           </aside>
         ) : null}
 
-        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 py-6">
+        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 py-2">
           {children}
         </div>
       </div>
 
-      <footer className="border-t border-[var(--border)] bg-[var(--canvas)] pt-8 pb-24 text-sm text-[color:var(--text)] md:py-8">
-        <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-4 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
-          <span className="font-bold tracking-tight">{copy.brandName}</span>
-          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-            <Link href={ROUTES.howItWorks} className="hover:underline">How it works</Link>
-            <Link href={ROUTES.about} className="hover:underline">About</Link>
-            <Link href={ROUTES.guidelines} className="hover:underline">Guidelines</Link>
-            <Link href={ROUTES.terms} className="hover:underline">Terms</Link>
-            <Link href={ROUTES.privacy} className="hover:underline">Privacy</Link>
-            <Link href={ROUTES.contact} className="hover:underline">Contact</Link>
+      <footer className="mt-10 border-t border-[var(--border)] bg-[var(--surface)] pt-12 pb-28 text-sm text-[color:var(--text)] md:pb-10">
+        <div className="mx-auto max-w-[var(--content-max)] px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+            <div className="space-y-3">
+              <Link
+                href={`${ROUTES.home}?landing=1`}
+                className="inline-flex items-center gap-2.5 text-xl font-extrabold tracking-[-0.055em] text-[color:var(--text)]"
+              >
+                <BrandPotIcon />
+                <span>{copy.brandName}</span>
+              </Link>
+              <p className="max-w-[32ch] text-sm font-medium text-[color:var(--text)]">
+                Cook along step by step with real home cooks talking you through every dish.
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <h2 className="text-base font-extrabold tracking-[-0.03em]">Listen</h2>
+              <div className="flex flex-col gap-2 text-sm font-semibold">
+                <Link href={ROUTES.explore} className="hover:underline">Explore</Link>
+                <Link href={ROUTES.trending} className="hover:underline">Trending</Link>
+                <Link href={ROUTES.fridge} className="hover:underline">What&apos;s in my fridge</Link>
+                <Link href={ROUTES.howItWorks} className="hover:underline">How it works</Link>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <h2 className="text-base font-extrabold tracking-[-0.03em]">Create</h2>
+              <div className="flex flex-col gap-2 text-sm font-semibold">
+                <Link href={ROUTES.studioNewRecipe} className="hover:underline">Share a recipe</Link>
+                <Link href={ROUTES.studio} className="hover:underline">Creator Studio</Link>
+                <Link href={ROUTES.dawat} className="hover:underline">Dawat planner</Link>
+                <Link href={ROUTES.vaults} className="hover:underline">Family vaults</Link>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <h2 className="text-base font-extrabold tracking-[-0.03em]">Company</h2>
+              <div className="flex flex-col gap-2 text-sm font-semibold">
+                <Link href={ROUTES.about} className="hover:underline">About</Link>
+                <Link href={ROUTES.guidelines} className="hover:underline">Guidelines</Link>
+                <Link href={ROUTES.terms} className="hover:underline">Terms</Link>
+                <Link href={ROUTES.privacy} className="hover:underline">Privacy</Link>
+                <Link href={ROUTES.contact} className="hover:underline">Contact</Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs font-bold">
+            <span>{`© ${copy.brandName}`}</span>
+            <Link href={`${ROUTES.home}?landing=1`} className="hover:underline">
+              Back to landing
+            </Link>
           </div>
         </div>
       </footer>
@@ -589,12 +669,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       {playerRecipeId || (cookingRecipeId && cookingTimers.length > 0) ? (
         <aside
           aria-label={copy.shell.miniPlayerLabel}
-          className="fixed bottom-20 left-3 right-3 z-30 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[color:var(--text)] shadow-[var(--shadow-float)] md:bottom-5 md:left-5 md:right-auto md:w-[400px]"
+          className="fixed bottom-20 left-3 right-3 z-30 rounded-[var(--radius-sheet)] border-2 border-[var(--border-strong)] bg-[var(--surface)] p-4 text-sm text-[color:var(--text)] shadow-[var(--shadow-float)] md:bottom-5 md:left-5 md:right-auto md:w-[420px]"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="truncate font-bold">{playerTitle ?? copy.brandName}</div>
-              <div className="text-xs font-medium tabular-nums">
+              <div className="truncate font-extrabold tracking-[-0.02em]">{playerTitle ?? copy.brandName}</div>
+              <div className="text-xs font-bold tabular-nums">
                 {`Step ${playerStepIndex + 1} / ${Math.max(1, playerTotalSteps)}`}
               </div>
               {cookingTimers.length > 0 ? (
@@ -628,7 +708,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : null}
               <Link
                 href={`/cook/${playerRecipeId ?? cookingRecipeId}`}
-                className="ui-touch-target inline-flex items-center px-2 font-semibold underline"
+                className="ui-touch-target inline-flex items-center px-2 font-bold underline"
               >
                 {copy.shell.openCookingMode}
               </Link>
@@ -642,7 +722,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label={copy.shell.mobileNavLabel}
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--canvas-translucent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-lg backdrop-saturate-150 md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--surface)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg backdrop-saturate-150 md:hidden"
       >
         {[
           {
@@ -691,12 +771,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               prefetch={tab.prefetch}
               data-saved-tab={tab.href === ROUTES.saved ? "true" : undefined}
               aria-current={tab.active ? "page" : undefined}
-              className="ui-touch-target flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-semibold text-[color:var(--text)]"
+              className="ui-touch-target flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-bold text-[color:var(--text)]"
             >
               <TabIcon aria-hidden="true" strokeWidth={tab.active ? 2.25 : 1.75} className="h-4 w-4" />
               <span>{tab.label}</span>
               {tab.active ? (
-                <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent)]" />
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
               ) : null}
             </Link>
           );
