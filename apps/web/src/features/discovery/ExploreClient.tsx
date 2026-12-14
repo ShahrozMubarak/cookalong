@@ -15,7 +15,8 @@ import {
 import { Suspense, lazy, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { copy, ROUTES } from "@cookalong/config";
-import { Button, ErrorState, Skeleton } from "@cookalong/ui";
+import { Button, ErrorState } from "@cookalong/ui";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
 import { feedKeys } from "@/lib/query-keys";
 
@@ -198,10 +199,8 @@ export function ExploreClient() {
         </div>
 
         {featuredQuery.isPending ? (
-          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="aspect-video w-full rounded-2xl" />
-            ))}
+          <div className="flex min-h-[200px] items-center justify-center">
+            <GlowBowlLoader size={56} state="loading" />
           </div>
         ) : null}
 
@@ -225,7 +224,11 @@ export function ExploreClient() {
         ) : null}
       </section>
 
-      {categoriesQuery.isPending ? <Skeleton className="h-32 w-full rounded-2xl" /> : null}
+      {categoriesQuery.isPending ? (
+        <div className="flex min-h-[140px] items-center justify-center">
+          <GlowBowlLoader size={56} state="loading" />
+        </div>
+      ) : null}
       {categoriesQuery.isError ? (
         <ErrorState message={copy.errors.unknown} onRetry={() => void categoriesQuery.refetch()} />
       ) : null}
@@ -310,7 +313,13 @@ export function ExploreClient() {
         </div>
       ) : null}
 
-      <Suspense fallback={<Skeleton className="h-64 w-full rounded-2xl" />}>
+      <Suspense
+        fallback={
+          <div className="flex h-64 items-center justify-center">
+            <GlowBowlLoader size={56} state="loading" />
+          </div>
+        }
+      >
         <LazyExploreGlobe />
       </Suspense>
     </main>

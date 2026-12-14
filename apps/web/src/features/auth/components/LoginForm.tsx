@@ -15,25 +15,14 @@ function BrandPotMark() {
   return (
     <span
       aria-hidden="true"
-      className="inline-grid h-12 w-12 place-items-center rounded-[15px] bg-[var(--accent)] text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)]"
+      className="inline-flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl shadow-sm"
     >
-      <svg
-        viewBox="0 0 32 32"
-        width={24}
-        height={24}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path
-          d="M4 17h24l-1.5 8a4 4 0 0 1-4 3H9.5a4 4 0 0 1-4-3Z"
-          fill="currentColor"
-          stroke="none"
-        />
-        <path d="M2 17.5h28M6 13.7h20M10 9V6m6 3V2m6 7V5" />
-      </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/brand-logo.png"
+        alt=""
+        className="h-12 w-12 rounded-2xl object-cover"
+      />
     </span>
   );
 }

@@ -1,20 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { copy } from "@cookalong/config";
 import { useReducedMotionPolicy } from "@/lib/motion";
-import { InkTransitionLayer } from "@/lib/theme/InkTransitionLayer";
-import {
-  INK_TRANSITION_DURATION_MS,
-  type InkOrigin,
-  type ThemeMode,
-} from "@/lib/theme/inkTransition";
+import type { ThemeMode } from "@/lib/theme/inkTransition";
 import { resolveEffectiveTheme, THEME_STORAGE_KEY, useUiStore } from "@/stores/uiStore";
 
 const PULL_TRIGGER_PX = 28;
 const TAP_SLOP_PX = 6;
-const COMMIT_PROGRESS = 0.72;
+const THEME_REVEAL_MS = 560;
+
+interface ViewTransitionLike {
+  ready: Promise<void>;
+  finished: Promise<void>;
+  skipTransition?: () => void;
+}
 
 let sharedCordAudioCtx: AudioContext | null = null;
 
@@ -49,22 +49,6 @@ function playCordClickSound(): void {
   }
 }
 
-interface InkSweepState {
-  active: boolean;
-  targetTheme: ThemeMode;
-  origin: InkOrigin;
-  seed: number;
-  progress: number;
-}
-
-const INACTIVE_INK: InkSweepState = {
-  active: false,
-  targetTheme: "light",
-  origin: { x: 0, y: 0 },
-  seed: 7,
-  progress: 0,
-};
-
 export interface LightSwitchCordProps {
   className?: string;
   variant?: "header" | "inline" | "hanging" | "hero";
@@ -84,31 +68,19 @@ export function LightSwitchCord({
 
   const [systemDark, setSystemDark] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [viewport, setViewport] = useState({ w: 1440, h: 900 });
-  const [inkState, setInkState] = useState<InkSweepState>(INACTIVE_INK);
-
-  const isPrimarySwitch = testId === "light-switch-cord";
 
   useEffect(() => {
     setMounted(true);
     if (typeof window === "undefined") return;
-    const syncViewport = () => {
-      setViewport({ w: Math.max(1, window.innerWidth), h: Math.max(1, window.innerHeight) });
-    };
-    syncViewport();
-    window.addEventListener("resize", syncViewport);
 
     const mql = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    if (mql) {
-      setSystemDark(mql.matches);
-      const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
-      mql.addEventListener?.("change", onChange);
-      return () => {
-        window.removeEventListener("resize", syncViewport);
-        mql.removeEventListener?.("change", onChange);
-      };
-    }
-    return () => window.removeEventListener("resize", syncViewport);
+    if (!mql) return;
+    setSystemDark(mql.matches);
+    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    mql.addEventListener?.("change", onChange);
+    return () => {
+      mql.removeEventListener?.("change", onChange);
+    };
   }, []);
 
   const effectiveTheme: ThemeMode = mounted
@@ -119,10 +91,7 @@ export function LightSwitchCord({
   const isDark = effectiveTheme === "dark";
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const rafRef = useRef<number>(0);
-  const activeTargetRef = useRef<ThemeMode | null>(null);
-  const committedCurrentSweepRef = useRef(false);
-  const seedRef = useRef(7);
+  const activeTransitionRef = useRef<ViewTransitionLike | null>(null);
   const dragRef = useRef({
     active: false,
     pointerId: null as number | null,
@@ -135,10 +104,8 @@ export function LightSwitchCord({
 
   useEffect(() => {
     return () => {
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
-      }
+      activeTransitionRef.current?.skipTransition?.();
+      activeTransitionRef.current = null;
     };
   }, []);
 
@@ -159,15 +126,8 @@ export function LightSwitchCord({
   );
 
   const toggleTheme = useCallback(() => {
-    // Cancel any mid-flight sweep and finalize its target synchronously before reversing
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = 0;
-    }
-    if (activeTargetRef.current && !committedCurrentSweepRef.current) {
-      commitTheme(activeTargetRef.current);
-      committedCurrentSweepRef.current = true;
-    }
+    activeTransitionRef.current?.skipTransition?.();
+    activeTransitionRef.current = null;
 
     const domTheme: ThemeMode =
       typeof document !== "undefined" && document.documentElement.dataset.theme === "dark"
@@ -179,74 +139,61 @@ export function LightSwitchCord({
       playCordClickSound();
     }
 
-    if (
-      typeof document === "undefined" ||
-      typeof requestAnimationFrame !== "function" ||
-      reducedMotion
-    ) {
-      activeTargetRef.current = null;
-      committedCurrentSweepRef.current = true;
-      setInkState(INACTIVE_INK);
+    const doc =
+      typeof document !== "undefined"
+        ? (document as Document & {
+            startViewTransition?: (cb: () => void) => ViewTransitionLike;
+          })
+        : null;
+
+    if (!doc || reducedMotion || typeof doc.startViewTransition !== "function") {
       commitTheme(nextTheme);
       return;
     }
 
     const rect = buttonRef.current?.getBoundingClientRect();
-    const origin: InkOrigin = {
-      x: rect
-        ? domTheme === "dark"
-          ? rect.right - rect.height * 0.55
-          : rect.left + rect.height * 0.55
-        : window.innerWidth - 64,
-      y: rect ? rect.top + rect.height * 0.5 : 40,
-    };
+    const x = rect
+      ? domTheme === "dark"
+        ? rect.right - rect.height * 0.55
+        : rect.left + rect.height * 0.55
+      : window.innerWidth - 64;
+    const y = rect ? rect.top + rect.height * 0.5 : 40;
+    const maxRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
 
-    seedRef.current = ((seedRef.current + 5) % 97) + 1;
-    const nextSeed = seedRef.current;
-
-    const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
-    activeTargetRef.current = nextTheme;
-    committedCurrentSweepRef.current = isJsdom;
-    if (isJsdom) {
-      // Synchronous commit under Vitest jsdom so immediate assertions pass without 1s timers
+    const transition = doc.startViewTransition(() => {
       commitTheme(nextTheme);
-    }
-
-    setInkState({
-      active: true,
-      targetTheme: nextTheme,
-      origin,
-      seed: nextSeed,
-      progress: 0.02,
     });
+    activeTransitionRef.current = transition;
 
-    const start = performance.now();
-    const step = (now: number) => {
-      const progress = Math.min(1, (now - start) / INK_TRANSITION_DURATION_MS);
+    void transition.ready
+      .then(() => {
+        if (typeof document.documentElement.animate !== "function") return;
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${maxRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: THEME_REVEAL_MS,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          },
+        );
+      })
+      .catch(() => undefined);
 
-      if (progress >= COMMIT_PROGRESS && !committedCurrentSweepRef.current) {
-        committedCurrentSweepRef.current = true;
-        commitTheme(nextTheme);
-      }
-
-      setInkState({
-        active: true,
-        targetTheme: nextTheme,
-        origin,
-        seed: nextSeed,
-        progress,
+    void transition.finished
+      .catch(() => undefined)
+      .finally(() => {
+        if (activeTransitionRef.current === transition) {
+          activeTransitionRef.current = null;
+        }
       });
-
-      if (progress < 1) {
-        rafRef.current = requestAnimationFrame(step);
-      } else {
-        rafRef.current = 0;
-        activeTargetRef.current = null;
-        setInkState(INACTIVE_INK);
-      }
-    };
-
-    rafRef.current = requestAnimationFrame(step);
   }, [commitTheme, cordSoundEnabled, reducedMotion, systemDark, themePreference]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -319,38 +266,9 @@ export function LightSwitchCord({
   };
 
   const sizeClass = variant === "hero" ? "is-hero" : "is-compact";
-  const dissolveOpacity =
-    inkState.progress <= COMMIT_PROGRESS
-      ? 1
-      : Math.max(0, 1 - (inkState.progress - COMMIT_PROGRESS) / (1 - COMMIT_PROGRESS));
 
   return (
-    <>
-      {mounted && isPrimarySwitch && typeof document !== "undefined"
-        ? createPortal(
-            <InkTransitionLayer
-              active={inkState.active}
-              progress={inkState.progress}
-              origin={inkState.origin}
-              seed={inkState.seed}
-              viewportWidth={viewport.w}
-              viewportHeight={viewport.h}
-              reducedMotion={reducedMotion}
-            >
-              <div
-                style={{ opacity: dissolveOpacity }}
-                className={
-                  inkState.targetTheme === "dark"
-                    ? "h-full w-full bg-[#0B0B0C]"
-                    : "h-full w-full bg-[#F7F4EE]"
-                }
-              />
-            </InkTransitionLayer>,
-            document.body,
-          )
-        : null}
-
-      <button
+    <button
         ref={buttonRef}
         type="button"
         data-testid={testId}
@@ -407,6 +325,5 @@ export function LightSwitchCord({
           </svg>
         </span>
       </button>
-    </>
   );
 }

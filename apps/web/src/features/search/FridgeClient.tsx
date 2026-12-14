@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -169,19 +168,13 @@ export function FridgeClient() {
 
   return (
     <main className="mx-auto max-w-6xl p-6 space-y-6">
-      <header className="space-y-2 border-b border-[var(--border)] pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="type-h1 text-[color:var(--text)]">{copy.fridge.title}</h1>
-          <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={() => setPantryOpen(true)}>
-              {copy.fridge.pantryButton}
-            </Button>
-            <Link href={ROUTES.search} className="ui-touch-target inline-flex items-center underline text-sm">
-              {copy.search.title}
-            </Link>
-          </div>
-        </div>
-        <p className="text-sm text-[var(--ui-muted)]">{copy.fridge.subtitle}</p>
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
+        <h1 className="type-h1 text-[color:var(--text)]">
+          What&apos;s in my <span className="rv-hl-tomato">Fridge</span>
+        </h1>
+        <Button type="button" variant="secondary" onClick={() => setPantryOpen(true)}>
+          {copy.fridge.pantryButton}
+        </Button>
       </header>
 
       <section className="border border-[var(--ui-border)] p-4 space-y-4">
@@ -264,7 +257,12 @@ export function FridgeClient() {
               className="ui-touch-target w-28 border border-[var(--ui-border)] bg-[var(--ui-bg)] px-3"
             />
           </label>
-          <Button type="button" disabled={ingredients.length === 0 || fridgeMutation.isPending} onClick={() => fridgeMutation.mutate()}>
+          <Button
+            type="button"
+            disabled={ingredients.length === 0 || fridgeMutation.isPending}
+            onClick={() => fridgeMutation.mutate()}
+            className="!rounded-full !border-transparent !bg-[var(--accent)] !px-6 !font-extrabold !text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] hover:!bg-[var(--accent-press)]"
+          >
             {copy.fridge.findRecipes}
           </Button>
         </div>

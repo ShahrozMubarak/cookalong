@@ -71,11 +71,7 @@ interface SidebarItem {
 const STUDIO_NAV = [
   { href: ROUTES.studio, label: "Overview" },
   { href: "/studio/recipes", label: "Recipes" },
-  { href: ROUTES.studioNewRecipe, label: "New recipe" },
-  { href: "/studio/inbox", label: "Inbox" },
-  { href: "/studio/insights", label: "Insights" },
-  { href: "/studio/ai", label: "AI credits" },
-  { href: "/studio/settings", label: "Settings" },
+  { href: ROUTES.studioNewRecipe, label: "Upload" },
 ];
 
 const SETTINGS_NAV = [
@@ -97,23 +93,12 @@ const ADMIN_NAV = [
 function BrandPotIcon() {
   return (
     <span className="rv-brand-icon" aria-hidden="true">
-      <svg
-        viewBox="0 0 32 32"
-        width={20}
-        height={20}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path
-          d="M4 17h24l-1.5 8a4 4 0 0 1-4 3H9.5a4 4 0 0 1-4-3Z"
-          fill="currentColor"
-          stroke="none"
-        />
-        <path d="M2 17.5h28M6 13.7h20M10 9V6m6 3V2m6 7V5" />
-      </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/brand-logo.png"
+        alt=""
+        className="h-9 w-9 rounded-xl object-cover"
+      />
     </span>
   );
 }
@@ -142,6 +127,9 @@ function GoogleMiniMark() {
 }
 
 function getSectionNav(pathname: string) {
+  if (pathname.startsWith("/studio/recipes/new")) {
+    return null;
+  }
   if (pathname.startsWith("/studio")) {
     return { label: copy.shell.studioNavLabel, title: "Creator Studio", items: STUDIO_NAV };
   }
@@ -842,9 +830,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <BrandPotIcon />
                     <span>{copy.brandName}</span>
                   </Link>
-                  <p className="max-w-[32ch] text-sm font-medium text-[color:var(--ink-muted,var(--text))]">
-                    Cook along step by step with real home cooks talking you through every dish.
-                  </p>
                 </div>
 
                 <div className="space-y-2.5">

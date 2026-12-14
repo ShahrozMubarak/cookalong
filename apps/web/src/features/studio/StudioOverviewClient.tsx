@@ -19,7 +19,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { copy, ROUTES } from "@cookalong/config";
-import { Badge, Button, ErrorState, Skeleton } from "@cookalong/ui";
+import { Badge, Button, ErrorState } from "@cookalong/ui";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
 import { ReorderList, usePersistedOrder } from "@/components/reorder";
 import { UnverifiedGate } from "@/features/auth/components/UnverifiedGate";
 import { studioKeys } from "@/lib/query-keys";
@@ -149,7 +150,11 @@ export function StudioOverviewClient() {
         </div>
       </header>
 
-      {dashboardQuery.isPending ? <Skeleton className="h-48 w-full" /> : null}
+      {dashboardQuery.isPending ? (
+        <div className="flex min-h-[200px] items-center justify-center">
+          <GlowBowlLoader size={56} state="loading" />
+        </div>
+      ) : null}
       {dashboardQuery.isError ? (
         <ErrorState message={copy.errors.unknown} onRetry={() => void dashboardQuery.refetch()} />
       ) : null}

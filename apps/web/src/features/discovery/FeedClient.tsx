@@ -5,7 +5,8 @@ import { ChevronDown, Flame, Play, RefreshCw, UtensilsCrossed } from "lucide-rea
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { copy, ROUTES } from "@cookalong/config";
-import { Button, EmptyState, ErrorState, Skeleton } from "@cookalong/ui";
+import { Button, EmptyState, ErrorState } from "@cookalong/ui";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
 import { ReorderList, usePersistedOrder } from "@/components/reorder";
 import { OnboardingMoment } from "@/features/auth/components/OnboardingMoment";
@@ -284,19 +285,8 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
       ) : null}
 
       {feedQuery.isPending ? (
-        <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="space-y-3">
-              <Skeleton className="aspect-video w-full rounded-2xl" />
-              <div className="flex gap-3">
-                <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-4/5" />
-                  <Skeleton className="h-3 w-3/5" />
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="flex min-h-[240px] items-center justify-center">
+          <GlowBowlLoader size={56} state="loading" />
         </div>
       ) : null}
 

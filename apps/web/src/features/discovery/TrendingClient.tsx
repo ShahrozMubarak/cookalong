@@ -4,7 +4,8 @@ import { ChevronDown, Clock } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { copy } from "@cookalong/config";
-import { Button, ErrorState, Skeleton } from "@cookalong/ui";
+import { Button, ErrorState } from "@cookalong/ui";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
 import { feedKeys } from "@/lib/query-keys";
 
@@ -156,10 +157,8 @@ export function TrendingClient() {
       </header>
 
       {trendingQuery.isPending ? (
-        <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="aspect-video w-full rounded-2xl" />
-          ))}
+        <div className="flex min-h-[240px] items-center justify-center">
+          <GlowBowlLoader size={56} state="loading" />
         </div>
       ) : null}
 

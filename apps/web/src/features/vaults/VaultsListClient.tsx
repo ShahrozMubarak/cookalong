@@ -10,9 +10,9 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  Skeleton,
   useToast,
 } from "@cookalong/ui";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
 import { getApiClient } from "@/lib/api";
 import { mapApiError, type ApiProblem } from "@/lib/errors";
 import { vaultKeys } from "@/lib/query-keys";
@@ -67,9 +67,10 @@ export function VaultsListClient() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-8 px-4 py-6 text-[color:var(--text)]">
-      <header className="space-y-2 rounded-[var(--radius-card)] bg-[var(--cream)] p-6">
-        <h1 className="type-h1 text-[color:var(--text)]">{copy.vaults.title}</h1>
-        <p className="text-sm font-semibold text-[color:var(--text)]">{copy.vaults.subtitle}</p>
+      <header className="pb-1">
+        <h1 className="type-h1 text-[color:var(--text)]">
+          Family <span className="rv-hl-tomato">Vaults</span>
+        </h1>
       </header>
 
       <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -85,7 +86,11 @@ export function VaultsListClient() {
               maxLength={100}
             />
           </div>
-          <Button type="submit" disabled={createMutation.isPending}>
+          <Button
+            type="submit"
+            disabled={createMutation.isPending}
+            className="!rounded-full !border-transparent !bg-[var(--accent)] !px-6 !font-extrabold !text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] hover:!bg-[var(--accent-press)]"
+          >
             {createMutation.isPending ? copy.vaults.creatingVaultCta : copy.vaults.createVaultCta}
           </Button>
         </form>
@@ -98,9 +103,8 @@ export function VaultsListClient() {
 
       <section aria-label={copy.vaults.title} className="space-y-3">
         {vaultsQuery.isLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
+          <div className="flex min-h-[180px] items-center justify-center">
+            <GlowBowlLoader size={52} state="loading" />
           </div>
         ) : vaultsQuery.isError ? (
           <ErrorState

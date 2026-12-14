@@ -10,7 +10,6 @@ import {
 import {
   ArrowRight,
   BookOpen,
-  ChefHat,
   Clock,
   Gauge,
   Hand,
@@ -46,7 +45,15 @@ import { copy } from "./config";
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 function BrandMarkSvg() {
-  return <ChefHat className="h-5 w-5" strokeWidth={2.3} aria-hidden="true" />;
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src="/images/brand-logo.png"
+      alt=""
+      aria-hidden="true"
+      className="h-9 w-9 rounded-xl object-cover"
+    />
+  );
 }
 
 function GoogleMarkSvg() {

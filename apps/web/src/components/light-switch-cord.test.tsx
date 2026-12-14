@@ -77,7 +77,21 @@ describe("UI Stage 5 — LightSwitchCord & Kitchen mode", () => {
     expect(button).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("mounts InkTransitionLayer overlay on toggle and skips under reduced motion", () => {
+  it("uses View Transitions API without an opaque overlay across 100 rapid toggles", () => {
+    const startViewTransitionMock = vi.fn((cb: () => void) => {
+      cb();
+      return {
+        ready: Promise.resolve(),
+        finished: Promise.resolve(),
+        skipTransition: vi.fn(),
+      };
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      writable: true,
+      value: startViewTransitionMock,
+    });
+
     render(<LightSwitchCord />);
     const button = screen.getByTestId("light-switch-cord");
 
@@ -85,17 +99,33 @@ describe("UI Stage 5 — LightSwitchCord & Kitchen mode", () => {
       fireEvent.click(button);
     }
 
-    expect(screen.getByTestId("ink-transition-overlay")).toBeInTheDocument();
+    expect(startViewTransitionMock).toHaveBeenCalledTimes(100);
+    expect(screen.queryByTestId("ink-transition-overlay")).not.toBeInTheDocument();
     expect(useUiStore.getState().themePreference).toBe("light");
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
   });
 
-  it("skips InkTransitionLayer overlay under reduced motion", () => {
+  it("skips View Transitions animation under reduced motion", () => {
+    const startViewTransitionMock = vi.fn((cb: () => void) => {
+      cb();
+      return {
+        ready: Promise.resolve(),
+        finished: Promise.resolve(),
+        skipTransition: vi.fn(),
+      };
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      writable: true,
+      value: startViewTransitionMock,
+    });
+
     useUiStore.setState({ reducedMotionOverride: true });
 
     render(<LightSwitchCord />);
     fireEvent.click(screen.getByTestId("light-switch-cord"));
 
+    expect(startViewTransitionMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId("ink-transition-overlay")).not.toBeInTheDocument();
     expect(useUiStore.getState().themePreference).toBe("dark");
   });

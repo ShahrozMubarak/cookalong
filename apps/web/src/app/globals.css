@@ -152,10 +152,7 @@ h3 {
   display: none;
 }
 
-/* Organic ink-bleed View Transition reveal when pulling the light-switch cord */
-html[data-ink-transition="1"]::view-transition-new(root) {
-  filter: url(#rv-ink-transition);
-}
+/* View Transitions baseline below handles clip-path reveal cleanly */
 
 /* Liquid Glass / frosted crystal surfaces (iOS 26 inspired tactile glass) */
 .rv-liquid-glass {
@@ -266,13 +263,13 @@ html[data-ink-transition="1"]::view-transition-new(root) {
 
 /* RecipeVoice Stage 1 shared editorial primitives */
 .rv-brand-icon {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  background: var(--accent);
-  color: #0B0B0C;
+  overflow: hidden;
   flex: none;
 }
 
@@ -334,6 +331,14 @@ html[data-reduced-motion="true"] *::after {
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 /* Liquid Glass Morphing Theme Toggle Switch */

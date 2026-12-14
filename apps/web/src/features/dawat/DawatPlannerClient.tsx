@@ -391,7 +391,11 @@ export function DawatPlannerClient() {
           )}
 
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={previewMutation.isPending}>
+            <Button
+              type="submit"
+              disabled={previewMutation.isPending}
+              className="!rounded-full !border-transparent !bg-[var(--accent)] !px-7 !font-extrabold !text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] hover:!bg-[var(--accent-press)]"
+            >
               {previewMutation.isPending ? copy.dawat.creatingPlanCta : copy.dawat.createPlanCta}
             </Button>
           </div>
@@ -484,7 +488,12 @@ export function DawatPlannerClient() {
                     </Button>
                   </Link>
                   <Link href={`/dawat/${plan.id}/run`}>
-                    <Button type="button">{copy.dawat.startRunModeCta}</Button>
+                    <Button
+                      type="button"
+                      className="!rounded-full !border-transparent !bg-[var(--accent)] !px-6 !font-extrabold !text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] hover:!bg-[var(--accent-press)]"
+                    >
+                      {copy.dawat.startRunModeCta}
+                    </Button>
                   </Link>
                 </div>
               </li>
