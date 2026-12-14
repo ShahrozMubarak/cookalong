@@ -15,6 +15,7 @@ import {
   useToast,
 } from "@cookalong/ui";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
+import { isOpenAccessTesting } from "@/lib/open-access";
 import { sessionKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 
@@ -123,7 +124,7 @@ export function FridgeClient() {
   };
 
   const handleAddMissingToShoppingList = async (entry: FridgeMatchRow) => {
-    if (sessionStatus !== "authed") {
+    if (sessionStatus !== "authed" && !isOpenAccessTesting()) {
       router.push(`${ROUTES.login}?returnTo=${encodeURIComponent(ROUTES.fridge)}`);
       return;
     }

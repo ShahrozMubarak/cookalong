@@ -355,7 +355,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
                   {sec.id === "for_you" ? (
                     <Link
                       href={ROUTES.trending}
-                      className="inline-flex items-center gap-1 rounded-full bg-[var(--blush,#F6D2C9)] px-3 py-1 text-xs font-bold text-[var(--blush-text,#7C2D22)] transition-transform duration-150 hover:scale-[1.03]"
+                      className="inline-flex items-center gap-1 rounded-full bg-[var(--butter,#F6E3A1)] px-3 py-1 text-xs font-bold text-[var(--butter-text,#6B4E08)] transition-transform duration-150 hover:scale-[1.03]"
                     >
                       <Flame className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
                       <span>{copy.discovery.trendingTitle}</span>
@@ -412,7 +412,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
                           </div>
                           <Link
                             href={`/cook/${sess.recipe.id}?step=${sess.current_step}`}
-                            className="ui-touch-target inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[var(--accent,#F2705C)] px-3.5 py-1.5 text-xs font-extrabold text-[#0B0B0C] shadow-sm transition-transform duration-150 hover:scale-[1.02]"
+                            className="ui-touch-target inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[var(--ink)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--ink-inverse)] shadow-sm transition-transform duration-150 hover:scale-[1.02]"
                           >
                             <Play className="h-3 w-3 fill-current" strokeWidth={2.4} aria-hidden="true" />
                             <span>{copy.discovery.resumeCook}</span>

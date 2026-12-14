@@ -38,6 +38,9 @@
   --accent-press: #E25A46;
   --accent-text: #C83E2B;
   --tomato: var(--accent);
+  --sun: #F4DA47;
+  --sun-text: #1B1806;
+  --sky: #4AA8FF;
   --amber: #D97706;
   --danger: #DC2626;
   --danger-press: #B91C1C;
@@ -159,6 +162,9 @@
   --accent-press: #FF816E;
   --accent-text: #FF8573;
   --tomato: var(--accent);
+  --sun: #D9BE26;
+  --sun-text: #0B0B0C;
+  --sky: #3B8EE0;
   --amber: #F59E0B;
   --danger: #DC2626;
   --danger-press: #EF4444;

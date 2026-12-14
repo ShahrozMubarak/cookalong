@@ -12,6 +12,7 @@ import { getApiErrorResult } from "@/lib/errors";
 import { saveIntent } from "@/lib/intent";
 import { cookbookKeys, listKeys, recipeKeys, sessionKeys } from "@/lib/query-keys";
 import { offlineManager } from "@/lib/offline";
+import { isOpenAccessTesting } from "@/lib/open-access";
 import { useSession } from "@/lib/session";
 import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
 import { useOfflineStore } from "@/stores/offlineStore";
@@ -23,7 +24,8 @@ export function useRecipePageData(initialRecipe: MockRecipeDetail) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const { user, status: sessionStatus } = useSession();
-  const isAuthed = sessionStatus === "authed" && user !== null;
+  const openAccess = isOpenAccessTesting();
+  const isAuthed = openAccess || (sessionStatus === "authed" && user !== null);
   const downloads = useOfflineStore((s) => s.downloads);
   const [downloadError, setDownloadError] = useState<{ code: "quota" | "integrity" | "other"; message: string } | null>(null);
 

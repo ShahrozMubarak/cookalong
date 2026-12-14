@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { copy, ROUTES } from "@cookalong/config";
 import { ErrorState } from "@cookalong/ui";
 import { sanitizeReturnTo } from "@/lib/intent";
+import { isOpenAccessTesting } from "@/lib/open-access";
 import { useSession } from "@/lib/session";
 import type { MockUserProfile } from "@/mocks/fixtures/users";
 
@@ -15,11 +16,13 @@ export function AuthGuard({
   allowedRoles?: Array<MockUserProfile["role"]>;
   children: ReactNode;
 }) {
+  const openAccess = isOpenAccessTesting();
   const session = useSession();
   const router = useRouter();
   const pathname = usePathname() ?? "/";
 
   useEffect(() => {
+    if (openAccess) return;
     if (session.status === "guest") {
       const target = sanitizeReturnTo(pathname, ROUTES.feed);
       router.replace(`${ROUTES.login}?returnTo=${encodeURIComponent(target)}`);
@@ -28,7 +31,11 @@ export function AuthGuard({
     if (session.user?.status === "suspended") {
       router.replace(ROUTES.suspended);
     }
-  }, [pathname, router, session.status, session.user?.status]);
+  }, [openAccess, pathname, router, session.status, session.user?.status]);
+
+  if (openAccess) {
+    return <>{children}</>;
+  }
 
   if (session.status === "loading" || session.status === "guest") {
     return (

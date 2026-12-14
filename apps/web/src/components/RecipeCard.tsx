@@ -10,6 +10,7 @@ import { useToast } from "@cookalong/ui";
 import { analyticsClient } from "@/lib/analytics";
 import { SPRING, useReducedMotionPolicy } from "@/lib/motion";
 import { getRecipeCoverUrl } from "@/lib/recipeMedia";
+import { isOpenAccessTesting } from "@/lib/open-access";
 import { useSession } from "@/lib/session";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -254,7 +255,7 @@ export function RecipeCard({
   }, [recipe.id]);
 
   const handleToggleSave = async () => {
-    if (sessionStatus !== "authed") {
+    if (sessionStatus !== "authed" && !isOpenAccessTesting()) {
       router.push(`${ROUTES.login}?returnTo=${encodeURIComponent(`/r/${recipe.slug}`)}`);
       return;
     }
@@ -338,7 +339,7 @@ export function RecipeCard({
           {/* Top-left subtle contextual pills (only when relevant) */}
           <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-wrap items-center gap-1.5">
             {rank !== undefined ? (
-              <span className="inline-flex items-center rounded-full bg-[var(--accent,#F2705C)] px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[#0B0B0C] shadow-sm">
+              <span className="inline-flex items-center rounded-full bg-[var(--butter,#F6E3A1)] px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[#0B0B0C] shadow-sm">
                 {`#${rank}`}
               </span>
             ) : null}
@@ -373,14 +374,18 @@ export function RecipeCard({
           </span>
         </Link>
 
-        {/* Bottom-left Tomato Voice Preview button */}
+        {/* Bottom-left Voice Preview pill (dark translucent glass; illuminates coral only while playing) */}
         <button
           type="button"
           data-testid="recipe-card-preview"
           aria-pressed={isPreviewPlaying}
           aria-label={isPreviewPlaying ? `Pause voice preview: ${recipe.title}` : `Play voice preview: ${recipe.title}`}
           onClick={handleToggleVoicePreview}
-          className="ui-touch-target absolute bottom-2.5 left-2.5 z-20 inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#F2705C] px-3 py-1.5 text-xs font-extrabold text-[#0B0B0C] shadow-[0_4px_14px_rgba(242,112,92,0.42)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] hover:bg-[#E25A46] active:scale-[0.96] focus-visible:outline-[3px] focus-visible:outline-white focus-visible:outline-offset-2"
+          className={`ui-touch-target absolute bottom-2.5 left-2.5 z-20 inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold backdrop-blur-md transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] active:scale-[0.96] focus-visible:outline-[3px] focus-visible:outline-white focus-visible:outline-offset-2 ${
+            isPreviewPlaying
+              ? "bg-[var(--accent,#F2705C)] text-[#0B0B0C] shadow-[0_4px_14px_rgba(242,112,92,0.36)]"
+              : "bg-black/75 text-white hover:bg-black/90"
+          }`}
         >
           {isPreviewPlaying ? (
             <Pause className="h-3.5 w-3.5 fill-current" strokeWidth={2.2} aria-hidden="true" />
@@ -406,7 +411,9 @@ export function RecipeCard({
                       }
                     : { duration: 0.15 }
                 }
-                className="w-[2.5px] origin-bottom rounded-full bg-[#0B0B0C]"
+                className={`w-[2.5px] origin-bottom rounded-full ${
+                  isPreviewPlaying ? "bg-[#0B0B0C]" : "bg-white"
+                }`}
               />
             ))}
           </span>

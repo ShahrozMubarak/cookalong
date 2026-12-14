@@ -42,10 +42,12 @@ import {
 } from "@/components/PwaRuntime";
 import { UploadManagerSheet } from "@/components/UploadManagerSheet";
 import { LightSwitchCord } from "@/components/LightSwitchCord";
+import { RouteProgressBar } from "@/components/RouteProgressBar";
 import { getApiClient } from "@/lib/api";
 import { computeRemainingMs, formatTimerMs } from "@/lib/cooking/timers";
 import { mapApiError } from "@/lib/errors";
 import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
+import { isOpenAccessTesting } from "@/lib/open-access";
 import {
   notificationsKeys,
   searchKeys,
@@ -393,30 +395,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   const suggestions = suggestQuery.data ?? [];
 
   const primarySidebarItems: SidebarItem[] = [
-    { href: ROUTES.feed, label: "Home", icon: Home, prefetch: false },
+    { href: ROUTES.feed, label: "Home", icon: Home },
     { href: ROUTES.explore, label: "Explore", icon: Compass },
     { href: ROUTES.trending, label: "Trending", icon: Flame },
     { href: ROUTES.fridge, label: "Fridge", icon: Refrigerator },
   ];
 
   const librarySidebarItems: SidebarItem[] = [
-    { href: ROUTES.saved, label: "Saved", icon: Bookmark, prefetch: false },
-    { href: ROUTES.cookbooks, label: "Cookbooks", icon: BookOpen, prefetch: false },
-    { href: ROUTES.downloads, label: "Downloads", icon: Download, prefetch: false },
-    { href: ROUTES.lists, label: "Shopping Lists", icon: ShoppingCart, prefetch: false },
+    { href: ROUTES.saved, label: "Saved", icon: Bookmark },
+    { href: ROUTES.cookbooks, label: "Cookbooks", icon: BookOpen },
+    { href: ROUTES.downloads, label: "Downloads", icon: Download },
+    { href: ROUTES.lists, label: "Shopping Lists", icon: ShoppingCart },
     {
       href: ROUTES.notifications,
       label: "Notifications",
       icon: Bell,
-      prefetch: false,
       badge: unreadCount > 0 ? unreadCount : undefined,
     },
   ];
 
   const creatorSidebarItems: SidebarItem[] = [
-    { href: ROUTES.studio, label: "Studio", icon: Mic, prefetch: false },
-    { href: ROUTES.dawat, label: "Dawat", icon: UtensilsCrossed, prefetch: false },
-    { href: ROUTES.vaults, label: "Vaults", icon: Lock, prefetch: false },
+    { href: ROUTES.studio, label: "Studio", icon: Mic },
+    { href: ROUTES.dawat, label: "Dawat", icon: UtensilsCrossed },
+    { href: ROUTES.vaults, label: "Vaults", icon: Lock },
   ];
 
   const renderSidebarGroup = (items: SidebarItem[], heading?: string) => (
@@ -470,7 +471,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {item.label}
             </span>
             {!sidebarCollapsed && item.badge ? (
-              <span className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[11px] font-extrabold text-[#0B0B0C]">
+              <span className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--butter)] px-1.5 py-0.5 text-[11px] font-extrabold text-[#0B0B0C]">
                 {item.badge > 99 ? "99+" : item.badge}
               </span>
             ) : null}
@@ -484,6 +485,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[color:var(--ink,var(--text))] pb-[84px] lg:pb-0">
+      <RouteProgressBar />
       <SkipLink href="#main-content" label={copy.shell.skipToMain} />
 
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-[14px] backdrop-saturate-150">
@@ -656,20 +658,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             ) : null}
 
-            {/* Desktop vibrant Tomato + Create pill */}
+            {/* Desktop Ink + Create pill (dialed-back red) */}
             <Link
               href={ROUTES.studio}
-              prefetch={false}
-              className="hidden lg:inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-bold text-[#0B0B0C] shadow-[0_4px_14px_rgba(242,112,92,0.28)] transition-all duration-150 hover:bg-[var(--accent-press)] active:scale-[0.97]"
+              className="hidden lg:inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--ink)] px-4 text-sm font-bold text-[var(--ink-inverse)] shadow-xs transition-transform duration-150 hover:scale-[1.02] active:scale-[0.97]"
             >
-              <Plus aria-hidden="true" strokeWidth={2.5} className="h-4 w-4" />
+              <Plus aria-hidden="true" strokeWidth={2.5} className="h-4 w-4 text-[var(--sun,#F4DA47)]" />
               <span>{copy.nav.create}</span>
             </Link>
 
             {/* Notifications bell */}
             <Link
               href={ROUTES.notifications}
-              prefetch={false}
               aria-label={`${copy.nav.notifications}${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
               className="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:bg-[var(--cream)]/70"
             >
@@ -677,7 +677,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {unreadCount > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="absolute right-1.5 top-1.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-extrabold leading-none text-[#0B0B0C] ring-2 ring-[var(--surface)]"
+                  className="absolute right-1.5 top-1.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[var(--butter)] px-1 text-[10px] font-extrabold leading-none text-[#0B0B0C] ring-2 ring-[var(--surface)]"
                 >
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
@@ -893,16 +893,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <div className="space-y-2.5">
                   <h2 className="text-base font-extrabold tracking-[-0.03em]">Create</h2>
                   <div className="flex flex-col gap-2 text-sm font-semibold">
-                    <Link href={ROUTES.studioNewRecipe} prefetch={false} className="hover:underline">
+                    <Link href={ROUTES.studioNewRecipe} className="hover:underline">
                       Share a recipe
                     </Link>
-                    <Link href={ROUTES.studio} prefetch={false} className="hover:underline">
+                    <Link href={ROUTES.studio} className="hover:underline">
                       Creator Studio
                     </Link>
-                    <Link href={ROUTES.dawat} prefetch={false} className="hover:underline">
+                    <Link href={ROUTES.dawat} className="hover:underline">
                       Dawat planner
                     </Link>
-                    <Link href={ROUTES.vaults} prefetch={false} className="hover:underline">
+                    <Link href={ROUTES.vaults} className="hover:underline">
                       Family vaults
                     </Link>
                   </div>
@@ -1014,7 +1014,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             label: "Home",
             icon: Home,
             active: pathname === ROUTES.feed,
-            prefetch: false as const,
+            prefetch: undefined,
             isCenterCreate: false,
           },
           {
@@ -1032,7 +1032,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             label: "Create",
             icon: Plus,
             active: pathname.startsWith("/studio"),
-            prefetch: false as const,
+            prefetch: undefined,
             isCenterCreate: true,
           },
           {
@@ -1041,16 +1041,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             label: "Saved",
             icon: Bookmark,
             active: pathname === ROUTES.saved || pathname.startsWith("/cookbooks"),
-            prefetch: false as const,
+            prefetch: undefined,
             isCenterCreate: false,
           },
           {
             key: "you",
-            href: isAuthenticated ? "/settings/profile" : ROUTES.login,
+            href: isAuthenticated || isOpenAccessTesting() ? "/settings/profile" : ROUTES.login,
             label: "You",
             icon: User,
             active: pathname.startsWith("/settings") || pathname.startsWith("/u/"),
-            prefetch: false as const,
+            prefetch: undefined,
             isCenterCreate: false,
           },
         ].map((tab) => {
@@ -1065,8 +1065,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={tab.active ? "page" : undefined}
                 className="flex min-h-[56px] items-center justify-center py-1.5"
               >
-                <span className="inline-flex h-11 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-[#0B0B0C] shadow-[0_4px_14px_rgba(242,112,92,0.34)] transition-transform duration-150 active:scale-[0.94]">
-                  <TabIcon aria-hidden="true" strokeWidth={2.6} className="h-5 w-5" />
+                <span className="inline-flex h-11 w-12 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--ink-inverse)] shadow-sm transition-transform duration-150 active:scale-[0.94]">
+                  <TabIcon aria-hidden="true" strokeWidth={2.5} className="h-5 w-5" />
                 </span>
               </Link>
             );
