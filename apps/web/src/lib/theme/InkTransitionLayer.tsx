@@ -11,11 +11,13 @@ export interface InkTransitionLayerProps {
   viewportWidth: number;
   viewportHeight: number;
   reducedMotion: boolean;
+  /** When true, the ink blot punches a hole OUT of the snapshot layer to reveal live DOM underneath. */
+  inverted?: boolean;
   children: ReactNode;
 }
 
 /**
- * Renders the incoming theme layer masked by a real-time procedural SVG fractal ink-bleed
+ * Renders the transitioning theme layer masked by a real-time procedural SVG fractal ink-bleed
  * filter (<feTurbulence> + <feDisplacementMap> + sharp alpha threshold) so dark/light
  * transitions erupt organically in sumi-e ink tendrils and splatter droplets from the switch.
  */
@@ -27,21 +29,13 @@ export function InkTransitionLayer({
   viewportWidth,
   viewportHeight,
   reducedMotion,
+  inverted = false,
   children,
 }: InkTransitionLayerProps) {
-  if (!active) return null;
+  if (!active || reducedMotion) return null;
 
-  if (reducedMotion) {
-    return (
-      <div
-        className="fixed inset-0 z-[95] pointer-events-none overflow-hidden"
-        style={{ opacity: progress }}
-        aria-hidden="true"
-      >
-        {children}
-      </div>
-    );
-  }
+  const maskBgFill = inverted ? "white" : "black";
+  const maskInkFill = inverted ? "black" : "white";
 
   const w = Math.max(1, viewportWidth);
   const h = Math.max(1, viewportHeight);
@@ -103,9 +97,9 @@ export function InkTransitionLayer({
             width={w}
             height={h}
           >
-            <rect x="0" y="0" width={w} height={h} fill="black" />
+            <rect x="0" y="0" width={w} height={h} fill={maskBgFill} />
             <g filter="url(#liquid-ink-bleed-filter)">
-              <circle cx={origin.x} cy={origin.y} r={geom.coreRadius} fill="white" />
+              <circle cx={origin.x} cy={origin.y} r={geom.coreRadius} fill={maskInkFill} />
               {geom.lobes.map((lobe, i) => (
                 <ellipse
                   key={`lobe-${i}`}
@@ -114,7 +108,7 @@ export function InkTransitionLayer({
                   rx={lobe.rx}
                   ry={lobe.ry}
                   transform={`rotate(${lobe.rotationDeg} ${lobe.cx} ${lobe.cy})`}
-                  fill="white"
+                  fill={maskInkFill}
                 />
               ))}
               {geom.droplets.map((drop, i) => (
@@ -125,7 +119,7 @@ export function InkTransitionLayer({
                   rx={drop.rx}
                   ry={drop.ry}
                   transform={`rotate(${drop.rotationDeg} ${drop.cx} ${drop.cy})`}
-                  fill="white"
+                  fill={maskInkFill}
                 />
               ))}
             </g>

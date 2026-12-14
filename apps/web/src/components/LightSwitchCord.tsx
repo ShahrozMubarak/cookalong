@@ -1,19 +1,117 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { copy } from "@cookalong/config";
 import { useReducedMotionPolicy } from "@/lib/motion";
-import type { ThemeMode } from "@/lib/theme/inkTransition";
+import { InkTransitionLayer } from "@/lib/theme/InkTransitionLayer";
+import {
+  INK_TRANSITION_DURATION_MS,
+  type InkOrigin,
+  type ThemeMode,
+} from "@/lib/theme/inkTransition";
 import { resolveEffectiveTheme, THEME_STORAGE_KEY, useUiStore } from "@/stores/uiStore";
 
 const PULL_TRIGGER_PX = 28;
 const TAP_SLOP_PX = 6;
-const THEME_REVEAL_MS = 560;
+const PAGE_ROOT_ID = "cookalong-page-root";
 
-interface ViewTransitionLike {
-  ready: Promise<void>;
-  finished: Promise<void>;
-  skipTransition?: () => void;
+interface PageSnapshot {
+  clone: HTMLElement;
+  scrollY: number;
+  width: number;
+}
+
+interface InkSweepState {
+  active: boolean;
+  prevTheme: ThemeMode;
+  origin: InkOrigin;
+  seed: number;
+  progress: number;
+  snapshot: PageSnapshot | null;
+}
+
+const INACTIVE_INK: InkSweepState = {
+  active: false,
+  prevTheme: "light",
+  origin: { x: 0, y: 0 },
+  seed: 7,
+  progress: 0,
+  snapshot: null,
+};
+
+function capturePageSnapshot(sourceId: string): PageSnapshot | null {
+  if (typeof document === "undefined") return null;
+  const source = document.getElementById(sourceId);
+  if (!source) return null;
+
+  const clone = source.cloneNode(true) as HTMLElement;
+  clone.removeAttribute("id");
+  clone.querySelectorAll("[id],[data-testid]").forEach((el) => {
+    el.removeAttribute("id");
+    el.removeAttribute("data-testid");
+  });
+  clone.querySelectorAll("script").forEach((el) => el.remove());
+
+  const srcCanvases = source.querySelectorAll("canvas");
+  const dstCanvases = clone.querySelectorAll("canvas");
+  srcCanvases.forEach((srcCanvas, idx) => {
+    const dstCanvas = dstCanvases[idx];
+    if (!dstCanvas) return;
+    try {
+      dstCanvas.width = srcCanvas.width;
+      dstCanvas.height = srcCanvas.height;
+      const ctx = dstCanvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(srcCanvas, 0, 0);
+      }
+    } catch {
+      // Ignore WebGL/tainted canvas fallback in restricted environments
+    }
+  });
+
+  const rect = source.getBoundingClientRect();
+  return {
+    clone,
+    scrollY: typeof window !== "undefined" ? window.scrollY : 0,
+    width: rect.width,
+  };
+}
+
+function SnapshotHost({
+  prevTheme,
+  snapshot,
+}: {
+  prevTheme: ThemeMode;
+  snapshot: PageSnapshot | null;
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    el.replaceChildren();
+    if (snapshot) {
+      el.appendChild(snapshot.clone);
+      el.scrollTop = snapshot.scrollY;
+    }
+    return () => {
+      el.replaceChildren();
+    };
+  }, [snapshot]);
+
+  return (
+    <div
+      ref={hostRef}
+      data-theme={prevTheme}
+      style={
+        snapshot && snapshot.width > 0
+          ? { width: `${snapshot.width}px`, transform: "translateZ(0)" }
+          : undefined
+      }
+      className="h-screen w-full overflow-hidden bg-[var(--canvas)] text-[color:var(--text)]"
+    />
+  );
 }
 
 let sharedCordAudioCtx: AudioContext | null = null;
@@ -68,19 +166,31 @@ export function LightSwitchCord({
 
   const [systemDark, setSystemDark] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [viewport, setViewport] = useState({ w: 1440, h: 900 });
+  const [inkState, setInkState] = useState<InkSweepState>(INACTIVE_INK);
+
+  const isPrimarySwitch = testId === "light-switch-cord";
 
   useEffect(() => {
     setMounted(true);
     if (typeof window === "undefined") return;
+    const syncViewport = () => {
+      setViewport({ w: Math.max(1, window.innerWidth), h: Math.max(1, window.innerHeight) });
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
 
     const mql = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    if (!mql) return;
-    setSystemDark(mql.matches);
-    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
-    mql.addEventListener?.("change", onChange);
-    return () => {
-      mql.removeEventListener?.("change", onChange);
-    };
+    if (mql) {
+      setSystemDark(mql.matches);
+      const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+      mql.addEventListener?.("change", onChange);
+      return () => {
+        window.removeEventListener("resize", syncViewport);
+        mql.removeEventListener?.("change", onChange);
+      };
+    }
+    return () => window.removeEventListener("resize", syncViewport);
   }, []);
 
   const effectiveTheme: ThemeMode = mounted
@@ -91,7 +201,8 @@ export function LightSwitchCord({
   const isDark = effectiveTheme === "dark";
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const activeTransitionRef = useRef<ViewTransitionLike | null>(null);
+  const rafRef = useRef<number>(0);
+  const seedRef = useRef(7);
   const dragRef = useRef({
     active: false,
     pointerId: null as number | null,
@@ -104,8 +215,10 @@ export function LightSwitchCord({
 
   useEffect(() => {
     return () => {
-      activeTransitionRef.current?.skipTransition?.();
-      activeTransitionRef.current = null;
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
     };
   }, []);
 
@@ -126,8 +239,10 @@ export function LightSwitchCord({
   );
 
   const toggleTheme = useCallback(() => {
-    activeTransitionRef.current?.skipTransition?.();
-    activeTransitionRef.current = null;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
 
     const domTheme: ThemeMode =
       typeof document !== "undefined" && document.documentElement.dataset.theme === "dark"
@@ -139,62 +254,68 @@ export function LightSwitchCord({
       playCordClickSound();
     }
 
-    const doc =
-      typeof document !== "undefined"
-        ? (document as Document & {
-            startViewTransition?: (cb: () => void) => ViewTransitionLike;
-          })
-        : null;
-
-    if (!doc || reducedMotion || typeof doc.startViewTransition !== "function") {
+    if (
+      typeof document === "undefined" ||
+      typeof requestAnimationFrame !== "function" ||
+      reducedMotion
+    ) {
+      setInkState(INACTIVE_INK);
       commitTheme(nextTheme);
       return;
     }
 
+    // Snapshot the old theme's real DOM BEFORE committing nextTheme underneath.
+    const snapshot = isPrimarySwitch ? capturePageSnapshot(PAGE_ROOT_ID) : null;
+    commitTheme(nextTheme);
+
+    if (!isPrimarySwitch) {
+      return;
+    }
+
     const rect = buttonRef.current?.getBoundingClientRect();
-    const x = rect
-      ? domTheme === "dark"
-        ? rect.right - rect.height * 0.55
-        : rect.left + rect.height * 0.55
-      : window.innerWidth - 64;
-    const y = rect ? rect.top + rect.height * 0.5 : 40;
-    const maxRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y),
-    );
+    const origin: InkOrigin = {
+      x: rect
+        ? domTheme === "dark"
+          ? rect.right - rect.height * 0.55
+          : rect.left + rect.height * 0.55
+        : window.innerWidth - 64,
+      y: rect ? rect.top + rect.height * 0.5 : 40,
+    };
 
-    const transition = doc.startViewTransition(() => {
-      commitTheme(nextTheme);
+    seedRef.current = ((seedRef.current + 5) % 97) + 1;
+    const nextSeed = seedRef.current;
+
+    setInkState({
+      active: true,
+      prevTheme: domTheme,
+      origin,
+      seed: nextSeed,
+      progress: 0.02,
+      snapshot,
     });
-    activeTransitionRef.current = transition;
 
-    void transition.ready
-      .then(() => {
-        if (typeof document.documentElement.animate !== "function") return;
-        document.documentElement.animate(
-          {
-            clipPath: [
-              `circle(0px at ${x}px ${y}px)`,
-              `circle(${maxRadius}px at ${x}px ${y}px)`,
-            ],
-          },
-          {
-            duration: THEME_REVEAL_MS,
-            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-            pseudoElement: "::view-transition-new(root)",
-          },
-        );
-      })
-      .catch(() => undefined);
+    const start = performance.now();
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / INK_TRANSITION_DURATION_MS);
 
-    void transition.finished
-      .catch(() => undefined)
-      .finally(() => {
-        if (activeTransitionRef.current === transition) {
-          activeTransitionRef.current = null;
-        }
-      });
-  }, [commitTheme, cordSoundEnabled, reducedMotion, systemDark, themePreference]);
+      if (progress < 1) {
+        setInkState({
+          active: true,
+          prevTheme: domTheme,
+          origin,
+          seed: nextSeed,
+          progress,
+          snapshot,
+        });
+        rafRef.current = requestAnimationFrame(step);
+      } else {
+        rafRef.current = 0;
+        setInkState(INACTIVE_INK);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+  }, [commitTheme, cordSoundEnabled, isPrimarySwitch, reducedMotion, systemDark, themePreference]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
@@ -268,7 +389,26 @@ export function LightSwitchCord({
   const sizeClass = variant === "hero" ? "is-hero" : "is-compact";
 
   return (
-    <button
+    <>
+      {mounted && isPrimarySwitch && typeof document !== "undefined"
+        ? createPortal(
+            <InkTransitionLayer
+              active={inkState.active}
+              inverted
+              progress={inkState.progress}
+              origin={inkState.origin}
+              seed={inkState.seed}
+              viewportWidth={viewport.w}
+              viewportHeight={viewport.h}
+              reducedMotion={reducedMotion}
+            >
+              <SnapshotHost prevTheme={inkState.prevTheme} snapshot={inkState.snapshot} />
+            </InkTransitionLayer>,
+            document.body,
+          )
+        : null}
+
+      <button
         ref={buttonRef}
         type="button"
         data-testid={testId}
@@ -325,5 +465,6 @@ export function LightSwitchCord({
           </svg>
         </span>
       </button>
+    </>
   );
 }

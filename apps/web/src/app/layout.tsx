@@ -44,7 +44,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <IslandProvider>
                 <MockProvider enabled={env.NEXT_PUBLIC_API_MODE === "mock"}>
                   <PwaRuntime apiMode={env.NEXT_PUBLIC_API_MODE} />
-                  <AppShell>{children}</AppShell>
+                  <div id="cookalong-page-root">
+                    <AppShell>{children}</AppShell>
+                  </div>
                 </MockProvider>
               </IslandProvider>
             </MotionProvider>

@@ -120,6 +120,7 @@ export function createMinimalWallClock(
     alpha: true,
     antialias: !isSoftwareGl,
     powerPreference: "high-performance",
+    preserveDrawingBuffer: true,
   });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;

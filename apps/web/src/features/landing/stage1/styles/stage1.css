@@ -1093,8 +1093,18 @@
   padding-bottom: 36px;
 }
 
-/* Dark mode parity */
+/* Dark mode parity (+ explicit light parity for nested ink-transition snapshot clones) */
+[data-theme="light"] .rv-stage1 {
+  --rv-tomato-text: var(--accent-text, #c83e2b);
+  --rv-basil-text: var(--basil-text, #225430);
+  --rv-butter-text: var(--butter-text, #6b4e08);
+  --rv-blush-text: var(--blush-text, #7c2d22);
+  --rv-muted: var(--ink-muted, #524e48);
+  --rv-amber: var(--amber, #d97706);
+}
+
 :root[data-theme="dark"] .rv-stage1,
+[data-theme="dark"] .rv-stage1,
 :root[data-kitchen-mode="true"] .rv-stage1 {
   --rv-tomato-text: var(--accent-text, #ff8573);
   --rv-basil-text: var(--basil-text, #9fd99a);
@@ -1104,19 +1114,27 @@
   --rv-amber: var(--amber, #f59e0b);
 }
 
+[data-theme="light"] .rv-stage1 .stage {
+  background-color: var(--canvas) !important;
+  color: #0b0b0c !important;
+}
+
 :root[data-theme="dark"] .rv-stage1 .stage,
+[data-theme="dark"] .rv-stage1 .stage,
 :root[data-kitchen-mode="true"] .rv-stage1 .stage {
   background-color: var(--canvas) !important;
   color: #ffffff !important;
 }
 
 :root[data-theme="dark"] .rv-stage1 .hl-butter-mark,
+[data-theme="dark"] .rv-stage1 .hl-butter-mark,
 :root[data-kitchen-mode="true"] .rv-stage1 .hl-butter-mark {
   background: var(--butter);
   color: var(--rv-butter-text);
 }
 
 :root[data-theme="dark"] .rv-stage1 .hero-kicker,
+[data-theme="dark"] .rv-stage1 .hero-kicker,
 :root[data-kitchen-mode="true"] .rv-stage1 .hero-kicker {
   background: var(--surface-2);
   color: #ffffff;
@@ -1124,6 +1142,7 @@
 }
 
 :root[data-theme="dark"] .rv-stage1 .button.secondary,
+[data-theme="dark"] .rv-stage1 .button.secondary,
 :root[data-kitchen-mode="true"] .rv-stage1 .button.secondary {
   background: var(--surface-2);
   color: #ffffff;
@@ -1131,13 +1150,19 @@
 }
 
 :root[data-theme="dark"] .rv-stage1 .button.google,
+[data-theme="dark"] .rv-stage1 .button.google,
 :root[data-kitchen-mode="true"] .rv-stage1 .button.google {
   background: var(--surface-2);
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.18);
 }
 
+[data-theme="light"] .rv-stage1 .closing {
+  background: var(--surface);
+}
+
 :root[data-theme="dark"] .rv-stage1 .closing,
+[data-theme="dark"] .rv-stage1 .closing,
 :root[data-kitchen-mode="true"] .rv-stage1 .closing {
   background: #141416;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
