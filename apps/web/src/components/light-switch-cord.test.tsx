@@ -102,6 +102,17 @@ describe("UI Stage 5 — LightSwitchCord & Kitchen mode", () => {
     expect(useUiStore.getState().themePreference).toBe("dark");
   });
 
+  it("mounts InkTransitionLayer overlay when toggled from mobile switch instance", () => {
+    render(<LightSwitchCord testId="mobile-light-switch" />);
+    const mobileSwitch = screen.getByTestId("mobile-light-switch");
+
+    fireEvent.click(mobileSwitch);
+
+    expect(screen.getByTestId("ink-transition-overlay")).toBeInTheDocument();
+    expect(document.getElementById("liquid-ink-bleed-filter")).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
   it("toggles per-session Kitchen mode without mutating persisted themePreference", () => {
     useUiStore.getState().setThemePreference("light");
     useUiStore.getState().setKitchenMode(true);

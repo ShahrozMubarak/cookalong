@@ -109,11 +109,12 @@ function SnapshotHost({
           ? { width: `${snapshot.width}px`, transform: "translateZ(0)" }
           : undefined
       }
-      className="h-screen w-full overflow-hidden bg-[var(--canvas)] text-[color:var(--text)]"
+      className="h-dvh min-h-screen w-full overflow-hidden bg-[var(--canvas)] text-[color:var(--text)]"
     />
   );
 }
 
+let cancelActiveInkSweep: (() => void) | null = null;
 let sharedCordAudioCtx: AudioContext | null = null;
 
 function playCordClickSound(): void {
@@ -169,16 +170,18 @@ export function LightSwitchCord({
   const [viewport, setViewport] = useState({ w: 1440, h: 900 });
   const [inkState, setInkState] = useState<InkSweepState>(INACTIVE_INK);
 
-  const isPrimarySwitch = testId === "light-switch-cord";
-
   useEffect(() => {
     setMounted(true);
     if (typeof window === "undefined") return;
     const syncViewport = () => {
-      setViewport({ w: Math.max(1, window.innerWidth), h: Math.max(1, window.innerHeight) });
+      setViewport({
+        w: Math.max(1, window.innerWidth),
+        h: Math.max(1, Math.round(window.visualViewport?.height || window.innerHeight)),
+      });
     };
     syncViewport();
     window.addEventListener("resize", syncViewport);
+    window.visualViewport?.addEventListener("resize", syncViewport);
 
     const mql = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
     if (mql) {
@@ -187,10 +190,14 @@ export function LightSwitchCord({
       mql.addEventListener?.("change", onChange);
       return () => {
         window.removeEventListener("resize", syncViewport);
+        window.visualViewport?.removeEventListener("resize", syncViewport);
         mql.removeEventListener?.("change", onChange);
       };
     }
-    return () => window.removeEventListener("resize", syncViewport);
+    return () => {
+      window.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("resize", syncViewport);
+    };
   }, []);
 
   const effectiveTheme: ThemeMode = mounted
@@ -213,14 +220,25 @@ export function LightSwitchCord({
   });
   const suppressClickRef = useRef(false);
 
+  const cancelSelfSweep = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    setInkState(INACTIVE_INK);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = 0;
       }
+      if (cancelActiveInkSweep === cancelSelfSweep) {
+        cancelActiveInkSweep = null;
+      }
     };
-  }, []);
+  }, [cancelSelfSweep]);
 
   const commitTheme = useCallback(
     (nextTheme: ThemeMode) => {
@@ -239,10 +257,10 @@ export function LightSwitchCord({
   );
 
   const toggleTheme = useCallback(() => {
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = 0;
+    if (cancelActiveInkSweep && cancelActiveInkSweep !== cancelSelfSweep) {
+      cancelActiveInkSweep();
     }
+    cancelSelfSweep();
 
     const domTheme: ThemeMode =
       typeof document !== "undefined" && document.documentElement.dataset.theme === "dark"
@@ -265,12 +283,8 @@ export function LightSwitchCord({
     }
 
     // Snapshot the old theme's real DOM BEFORE committing nextTheme underneath.
-    const snapshot = isPrimarySwitch ? capturePageSnapshot(PAGE_ROOT_ID) : null;
+    const snapshot = capturePageSnapshot(PAGE_ROOT_ID);
     commitTheme(nextTheme);
-
-    if (!isPrimarySwitch) {
-      return;
-    }
 
     const rect = buttonRef.current?.getBoundingClientRect();
     const origin: InkOrigin = {
@@ -285,6 +299,7 @@ export function LightSwitchCord({
     seedRef.current = ((seedRef.current + 5) % 97) + 1;
     const nextSeed = seedRef.current;
 
+    cancelActiveInkSweep = cancelSelfSweep;
     setInkState({
       active: true,
       prevTheme: domTheme,
@@ -310,12 +325,15 @@ export function LightSwitchCord({
         rafRef.current = requestAnimationFrame(step);
       } else {
         rafRef.current = 0;
+        if (cancelActiveInkSweep === cancelSelfSweep) {
+          cancelActiveInkSweep = null;
+        }
         setInkState(INACTIVE_INK);
       }
     };
 
     rafRef.current = requestAnimationFrame(step);
-  }, [commitTheme, cordSoundEnabled, isPrimarySwitch, reducedMotion, systemDark, themePreference]);
+  }, [cancelSelfSweep, commitTheme, cordSoundEnabled, reducedMotion, systemDark, themePreference]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
@@ -390,7 +408,7 @@ export function LightSwitchCord({
 
   return (
     <>
-      {mounted && isPrimarySwitch && typeof document !== "undefined"
+      {mounted && inkState.active && typeof document !== "undefined"
         ? createPortal(
             <InkTransitionLayer
               active={inkState.active}

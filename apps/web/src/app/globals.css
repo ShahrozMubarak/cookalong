@@ -369,6 +369,7 @@ html[data-reduced-motion="true"] *::after {
   border: 0;
   background: transparent;
   cursor: pointer;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
@@ -384,6 +385,21 @@ html[data-reduced-motion="true"] *::after {
   --lens-offset-x: -4px;
   --meniscus-y: 9px;
   --meniscus-inset: 8px;
+}
+
+@media (max-width: 639px) {
+  .liquid-switch.is-compact {
+    --track-w: 72px;
+    --track-h: 28px;
+    --lens-size: 36px;
+    --lens-travel: 42px;
+    --label-inset: 9px;
+    --label-size: 9.5px;
+    --icon-size: 14px;
+    --lens-offset-x: -3px;
+    --meniscus-y: 8px;
+    --meniscus-inset: 6px;
+  }
 }
 
 .liquid-switch:focus-visible {

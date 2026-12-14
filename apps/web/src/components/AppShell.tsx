@@ -464,9 +464,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SkipLink href="#main-content" label={copy.shell.skipToMain} />
 
       <header className="rv-liquid-glass sticky top-0 z-30 border-x-0 border-t-0">
-        <div className="relative flex h-14 w-full items-center justify-between gap-2 px-3 sm:px-4 lg:h-16 lg:gap-4 lg:px-5">
+        <div className="relative flex h-14 w-full items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-4 lg:h-16 lg:gap-4 lg:px-5">
           {/* Left: Sidebar toggle (desktop) + Brand */}
-          <div className="flex items-center gap-2 shrink-0 lg:gap-3">
+          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2 lg:gap-3">
             {!hideSidebar ? (
               <button
                 type="button"
@@ -480,7 +480,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : null}
             <Link
               href={`${ROUTES.home}?landing=1`}
-              className="inline-flex items-center gap-2.5 whitespace-nowrap text-lg font-extrabold tracking-[-0.045em] text-[color:var(--ink,var(--text))] lg:text-[19px]"
+              className="inline-flex items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-[-0.045em] text-[color:var(--ink,var(--text))] sm:gap-2.5 sm:text-lg lg:text-[19px]"
             >
               <BrandPotIcon />
               <span>{copy.brandName}</span>
@@ -610,15 +610,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Right: Create + Notifications + LightSwitchCord + Auth */}
-          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
+          <div className="flex items-center gap-1 shrink-0 sm:gap-2">
             {/* Mobile search trigger */}
             <button
               type="button"
               onClick={() => setMobileSearchOpen(true)}
               aria-label="Open search"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] transition-colors hover:bg-[var(--cream)]/70 lg:hidden"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] transition-colors hover:bg-[var(--cream)]/70 sm:h-11 sm:w-11 lg:hidden"
             >
-              <Search aria-hidden="true" strokeWidth={2} className="h-5 w-5" />
+              <Search aria-hidden="true" strokeWidth={2} className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
             </button>
 
             {/* Desktop warm Tomato + Create pill */}
@@ -634,21 +634,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               href={ROUTES.notifications}
               aria-label={`${copy.nav.notifications}${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
-              className="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:bg-[var(--cream)]/70"
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:bg-[var(--cream)]/70 sm:h-11 sm:w-11"
             >
-              <Bell aria-hidden="true" strokeWidth={2} className="h-5 w-5" />
+              <Bell aria-hidden="true" strokeWidth={2} className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
               {unreadCount > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="absolute right-1.5 top-1.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[var(--butter)] px-1 text-[10px] font-extrabold leading-none text-[#0B0B0C] ring-2 ring-[var(--surface)]"
+                  className="absolute right-1 top-1 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[var(--butter)] px-1 text-[10px] font-extrabold leading-none text-[#0B0B0C] ring-2 ring-[var(--surface)] sm:right-1.5 sm:top-1.5 sm:min-w-[18px] sm:h-[18px]"
                 >
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               ) : null}
             </Link>
 
-            {/* Compact Liquid Glass theme switch (md+) */}
-            <div data-testid="desktop-cord-slot" className="hidden md:flex items-center px-1">
+            {/* Compact Liquid Glass theme switch (visible on mobile and desktop) */}
+            <div data-testid="desktop-cord-slot" className="flex items-center px-0.5 sm:px-1">
               <LightSwitchCord variant="inline" />
             </div>
 
@@ -659,7 +659,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <button
                     type="button"
                     aria-label={copy.shell.accountMenuLabel}
-                    className="inline-flex h-10 min-w-[40px] items-center gap-2 rounded-full border-[1.5px] border-[var(--border)] bg-[var(--surface-2)] pl-1 pr-1 lg:pr-3 text-sm font-bold text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--cream)]/70"
+                    className="inline-flex h-9 min-w-[36px] items-center gap-2 rounded-full border-[1.5px] border-[var(--border)] bg-[var(--surface-2)] pl-0.5 pr-0.5 sm:h-10 sm:min-w-[40px] sm:pl-1 sm:pr-1 lg:pr-3 text-sm font-bold text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--cream)]/70"
                   >
                     <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--cream)] text-xs font-extrabold text-[color:var(--ink,var(--text))] border border-[var(--border)]">
                       {getInitials(userDisplayName)}
@@ -674,10 +674,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href={ROUTES.login}
-                className="rv-liquid-pill inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-bold text-[color:var(--ink,var(--text))]"
+                aria-label="Sign in"
+                className="rv-liquid-pill inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-bold text-[color:var(--ink,var(--text))] sm:h-10 sm:gap-2 sm:px-4 sm:text-sm"
               >
                 <GoogleMiniMark />
-                <span>Sign in</span>
+                <span className="hidden min-[420px]:inline">Sign in</span>
               </Link>
             )}
           </div>

@@ -512,7 +512,7 @@ export default function LandingStage1() {
               <span>{copy.listen}</span>
             </Link>
 
-            <div className="hidden sm:flex items-center pl-1">
+            <div className="flex items-center pl-1">
               <LightSwitchCord variant="inline" />
             </div>
 
