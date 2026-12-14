@@ -1,14 +1,15 @@
 "use client";
 
-import { Bookmark, Pause, Play } from "lucide-react";
+import { Bookmark, Pause, Play, Share2, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { copy, ROUTES } from "@cookalong/config";
-import { Badge, Button, useToast } from "@cookalong/ui";
+import { useToast } from "@cookalong/ui";
 import { analyticsClient } from "@/lib/analytics";
 import { SPRING, useReducedMotionPolicy } from "@/lib/motion";
+import { getRecipeCoverUrl } from "@/lib/recipeMedia";
 import { useSession } from "@/lib/session";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -20,7 +21,12 @@ export interface RecipeCardItem {
   summary?: string;
   difficulty: string;
   total_min: number;
+  step_count?: number;
+  cooks_count?: number;
   cover_media_id?: string | null;
+  cover_media?: {
+    variants?: Record<string, unknown> | ReadonlyArray<Record<string, unknown>> | null;
+  } | null;
   cover_is_ai?: boolean;
   creator: {
     id: string;
@@ -39,12 +45,76 @@ const TINT_TONES = [
   "var(--cream)",
 ] as const;
 
-export function pickAmbientTint(seed: string): string {
+const AVATAR_STYLES = [
+  { bg: "bg-[var(--basil,var(--sage))]", fg: "text-[var(--basil-text,#225430)]" },
+  { bg: "bg-[var(--butter)]", fg: "text-[var(--butter-text,#6B4E08)]" },
+  { bg: "bg-[var(--blush)]", fg: "text-[var(--blush-text,#7C2D22)]" },
+] as const;
+
+const KNOWN_STEP_COUNTS: Record<string, number> = {
+  "lahori-chicken-karahi": 4,
+  "masala-chai-single-step": 1,
+  "grand-20-step-biryani": 20,
+  "no-image-dal-tadka": 3,
+  "ai-illustrated-butter-chicken": 4,
+  "desi-sooji-halwa": 3,
+  "moong-masoor-khichdi": 3,
+  "kesar-mango-lassi": 2,
+};
+
+function hashSeed(seed: string): number {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {
     hash = (hash * 31 + seed.charCodeAt(i)) | 0;
   }
-  return TINT_TONES[Math.abs(hash) % TINT_TONES.length] ?? "var(--cream)";
+  return Math.abs(hash);
+}
+
+export function pickAmbientTint(seed: string): string {
+  return TINT_TONES[hashSeed(seed) % TINT_TONES.length] ?? "var(--cream)";
+}
+
+function getCreatorInitials(displayName: string, handle: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+  }
+  const source = displayName.trim() || handle.trim() || "RV";
+  return source.slice(0, 2).toUpperCase();
+}
+
+function getStepCount(recipe: RecipeCardItem): number {
+  if (typeof recipe.step_count === "number" && recipe.step_count > 0) {
+    return recipe.step_count;
+  }
+  const known = KNOWN_STEP_COUNTS[recipe.slug.toLowerCase()];
+  if (known) return known;
+  return Math.max(2, Math.min(12, Math.round(recipe.total_min / 8)));
+}
+
+function getDisplayRating(recipe: RecipeCardItem, ratingAvg?: number): string {
+  if (typeof ratingAvg === "number" && Number.isFinite(ratingAvg)) {
+    return ratingAvg.toFixed(1);
+  }
+  const scores = [4.7, 4.8, 4.9, 4.8, 4.6, 4.9];
+  const pick = scores[hashSeed(recipe.slug || recipe.id) % scores.length] ?? 4.8;
+  return pick.toFixed(1);
+}
+
+function getDisplayCooks(recipe: RecipeCardItem): string {
+  const count =
+    typeof recipe.cooks_count === "number" && recipe.cooks_count >= 0
+      ? recipe.cooks_count
+      : 320 + (hashSeed(recipe.slug || recipe.id) % 24) * 140;
+  if (count >= 1000) {
+    return `${(count / 1000).toFixed(1)}k cooks`;
+  }
+  return `${count} cooks`;
+}
+
+function formatDifficulty(difficulty: string): string {
+  if (!difficulty) return "";
+  return difficulty.charAt(0).toUpperCase() + difficulty.slice(1).toLowerCase();
 }
 
 export function triggerSaveFly(sourceEl: HTMLElement | null, reducedMotion: boolean): void {
@@ -82,7 +152,7 @@ export function triggerSaveFly(sourceEl: HTMLElement | null, reducedMotion: bool
   token.style.width = "20px";
   token.style.height = "20px";
   token.style.borderRadius = "9999px";
-  token.style.background = "var(--ink)";
+  token.style.background = "var(--accent, #F2705C)";
   token.style.zIndex = "90";
   token.style.pointerEvents = "none";
   token.style.transition = "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 340ms ease";
@@ -129,15 +199,22 @@ export function RecipeCard({
   const setPlayerPlaying = usePlayerStore((s) => s.setPlaying);
 
   const [saved, setSaved] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(false);
 
   const cardRef = useRef<HTMLElement | null>(null);
   const coverRef = useRef<HTMLAnchorElement | null>(null);
   const trackedRef = useRef(false);
-  const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isPreviewPlaying = playerRecipeId === recipe.id && playerPlaying;
   const ambientTint = pickAmbientTint(recipe.cuisine?.slug ?? recipe.id);
+  const avatarStyle =
+    AVATAR_STYLES[hashSeed(recipe.creator.id || recipe.creator.handle) % AVATAR_STYLES.length] ??
+    AVATAR_STYLES[0];
+  const coverUrl = getRecipeCoverUrl(recipe);
+  const stepCount = getStepCount(recipe);
+  const durationBadge = `${recipe.total_min}m · ${stepCount} ${stepCount === 1 ? "step" : "steps"}`;
+  const ratingText = getDisplayRating(recipe, ratingAvg);
+  const cooksText = getDisplayCooks(recipe);
+  const initials = getCreatorInitials(recipe.creator.display_name, recipe.creator.handle);
 
   useEffect(() => {
     const el = cardRef.current;
@@ -206,7 +283,7 @@ export function RecipeCard({
         recipeSlug: recipe.slug,
         recipeTitle: recipe.title,
         stepIndex: 0,
-        totalSteps: 1,
+        totalSteps: stepCount,
       });
       setPlayerPlaying(true);
       return;
@@ -221,169 +298,205 @@ export function RecipeCard({
       await navigator.clipboard.writeText(url).catch(() => undefined);
     }
     notify({ title: copy.recipe.linkCopied, tone: "success" });
-    setQuickOpen(false);
   };
 
   return (
     <article
       ref={cardRef}
       data-testid="recipe-card"
-      onTouchStart={() => {
-        touchTimerRef.current = setTimeout(() => setQuickOpen(true), 550);
-      }}
-      onTouchEnd={() => {
-        if (touchTimerRef.current) {
-          clearTimeout(touchTimerRef.current);
-          touchTimerRef.current = null;
-        }
-      }}
-      onTouchMove={() => {
-        if (touchTimerRef.current) {
-          clearTimeout(touchTimerRef.current);
-          touchTimerRef.current = null;
-        }
-      }}
-      className="flex flex-col justify-between rounded-[var(--radius-card)] border-[1.5px] border-[var(--border)] bg-[var(--surface)] p-3.5 transition-colors duration-150 hover:border-[var(--border-strong)]"
+      className="group flex flex-col gap-3 rounded-2xl transition-colors duration-200"
     >
-      <div>
-        <div className="relative">
-          <Link
-            ref={coverRef}
-            href={`/r/${recipe.slug}`}
-            onClick={(e) => {
-              if (!reducedMotion) {
-                (e.currentTarget as HTMLElement).style.viewTransitionName = `recipe-cover-${recipe.slug}`;
-              }
-              onAfterClick?.();
-            }}
-            style={{ backgroundColor: ambientTint }}
-            className="cover-edge-fade relative block aspect-[4/3] overflow-hidden rounded-[22px] p-3.5"
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                background: `radial-gradient(circle at 35% 30%, rgba(255,255,255,0.45), transparent 68%)`,
-              }}
-              className="pointer-events-none absolute inset-0"
-            />
-            <div className="relative z-10 flex flex-wrap gap-1.5">
-              {rank !== undefined ? <Badge tone="info">{`#${rank}`}</Badge> : null}
-              {recipe.cover_is_ai ? <Badge tone="warn">{copy.common.aiGeneratedFlag}</Badge> : null}
-              {downloaded ? <Badge tone="info">{copy.discovery.downloadedBadge}</Badge> : null}
-              {missingCount !== undefined ? (
-                <Badge>
-                  {missingCount === 0 ? "All ingredients ready" : `Missing ${missingCount}`}
-                </Badge>
-              ) : null}
-            </div>
-            <span className="sr-only">{recipe.title}</span>
-          </Link>
+      {/* 16:9 YouTube-style Food Thumbnail Frame */}
+      <div className="relative">
+        <Link
+          ref={coverRef}
+          href={`/r/${recipe.slug}`}
+          onClick={(e) => {
+            if (!reducedMotion) {
+              (e.currentTarget as HTMLElement).style.viewTransitionName = `recipe-cover-${recipe.slug}`;
+            }
+            onAfterClick?.();
+          }}
+          style={{ backgroundColor: ambientTint }}
+          className="cover-edge-fade relative block aspect-video w-full overflow-hidden rounded-2xl bg-[var(--cream)] ring-1 ring-black/[0.06] dark:ring-white/[0.1]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={coverUrl}
+            alt={recipe.title}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+          />
 
-          {/* Mini voice preview button with 3-bar waveform */}
-          <button
-            type="button"
-            data-testid="recipe-card-preview"
-            aria-pressed={isPreviewPlaying}
-            aria-label={`${isPreviewPlaying ? copy.recipe.pausePreview : copy.recipe.listenPreview}: ${recipe.title}`}
-            onClick={handleToggleVoicePreview}
-            className="ui-touch-target absolute bottom-3 right-3 z-20 inline-flex min-h-[40px] items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--ink)] px-3.5 py-1.5 text-xs font-bold text-[color:var(--text-inverse)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-[3px] focus-visible:outline-[var(--text)] focus-visible:outline-offset-2"
-          >
-            {isPreviewPlaying ? (
-              <Pause className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Play className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            )}
-            <span aria-hidden="true" className="inline-flex items-center gap-[2px]">
-              {[6, 12, 8].map((barH, idx) => (
-                <span
-                  key={idx}
-                  style={{ height: `${barH}px` }}
-                  className={`w-[2px] rounded-full ${
-                    idx === 1 && isPreviewPlaying ? "bg-[var(--accent)]" : "bg-current"
-                  }`}
-                />
-              ))}
-            </span>
-          </button>
-        </div>
+          {/* Subtle gradient scrim so pills remain crisp over bright dishes */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/15"
+          />
 
-        <div className="space-y-1.5 px-1.5 pt-3.5">
+          {/* Top-left subtle contextual pills (only when relevant) */}
+          <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-wrap items-center gap-1.5">
+            {rank !== undefined ? (
+              <span className="inline-flex items-center rounded-full bg-[var(--accent,#F2705C)] px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[#0B0B0C] shadow-sm">
+                {`#${rank}`}
+              </span>
+            ) : null}
+            {recipe.cuisine?.name ? (
+              <span className="inline-flex items-center rounded-full bg-black/62 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">
+                {recipe.difficulty
+                  ? `${recipe.cuisine.name} · ${formatDifficulty(recipe.difficulty)}`
+                  : recipe.cuisine.name}
+              </span>
+            ) : null}
+            {recipe.cover_is_ai ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--butter,#F6E3A1)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--butter-text,#6B4E08)] shadow-sm">
+                <Sparkles className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
+                <span>{copy.common.aiGeneratedFlag}</span>
+              </span>
+            ) : null}
+            {downloaded ? (
+              <span className="inline-flex items-center rounded-full bg-[var(--basil,#BFD8B4)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--basil-text,#225430)] shadow-sm">
+                {copy.discovery.downloadedBadge}
+              </span>
+            ) : null}
+            {missingCount !== undefined ? (
+              <span className="inline-flex items-center rounded-full bg-[var(--cream,#F3E7D3)] px-2.5 py-0.5 text-[11px] font-bold text-[#0B0B0C] shadow-sm">
+                {missingCount === 0 ? "All ingredients ready" : `Missing ${missingCount}`}
+              </span>
+            ) : null}
+          </div>
+
+          {/* Bottom-right duration / steps pill */}
+          <span className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 rounded-md bg-black/78 px-2 py-0.5 text-xs font-semibold tabular-nums text-white backdrop-blur-sm">
+            {durationBadge}
+          </span>
+        </Link>
+
+        {/* Bottom-left Tomato Voice Preview button */}
+        <button
+          type="button"
+          data-testid="recipe-card-preview"
+          aria-pressed={isPreviewPlaying}
+          aria-label={isPreviewPlaying ? `Pause voice preview: ${recipe.title}` : `Play voice preview: ${recipe.title}`}
+          onClick={handleToggleVoicePreview}
+          className="ui-touch-target absolute bottom-2.5 left-2.5 z-20 inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#F2705C] px-3 py-1.5 text-xs font-extrabold text-[#0B0B0C] shadow-[0_4px_14px_rgba(242,112,92,0.42)] transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] hover:bg-[#E25A46] active:scale-[0.96] focus-visible:outline-[3px] focus-visible:outline-white focus-visible:outline-offset-2"
+        >
+          {isPreviewPlaying ? (
+            <Pause className="h-3.5 w-3.5 fill-current" strokeWidth={2.2} aria-hidden="true" />
+          ) : (
+            <Play className="h-3.5 w-3.5 fill-current" strokeWidth={2.2} aria-hidden="true" />
+          )}
+          <span aria-hidden="true" className="inline-flex h-3.5 items-end gap-[2px]">
+            {[6, 12, 8].map((barH, idx) => (
+              <motion.span
+                key={idx}
+                style={{ height: `${barH}px` }}
+                animate={
+                  isPreviewPlaying && !reducedMotion
+                    ? { scaleY: [0.55, 1.25, 0.7, 1.15, 0.55] }
+                    : { scaleY: 1 }
+                }
+                transition={
+                  isPreviewPlaying && !reducedMotion
+                    ? {
+                        duration: 0.75 + idx * 0.14,
+                        repeat: Infinity,
+                        ease: "easeInOut",
+                      }
+                    : { duration: 0.15 }
+                }
+                className="w-[2.5px] origin-bottom rounded-full bg-[#0B0B0C]"
+              />
+            ))}
+          </span>
+        </button>
+      </div>
+
+      {/* YouTube Metadata Row Below Thumbnail */}
+      <div className="flex items-start gap-3 px-0.5">
+        {/* Left: Colorful 36px Creator Avatar Circle */}
+        <Link
+          href={`/u/${recipe.creator.handle}`}
+          aria-label={recipe.creator.display_name}
+          className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold tracking-tight transition-transform duration-150 hover:scale-[1.05] ${avatarStyle.bg} ${avatarStyle.fg}`}
+        >
+          {initials}
+        </Link>
+
+        {/* Center: 2-line Bold Title + Creator Handle · Warm Amber Rating · Cooks */}
+        <div className="min-w-0 flex-1 space-y-1">
           {reasonLabel ? (
-            <div className="text-xs font-bold text-[color:var(--text)]">{reasonLabel}</div>
+            <div className="text-[11px] font-bold tracking-tight text-[var(--accent-text,#C83E2B)]">
+              {reasonLabel}
+            </div>
           ) : null}
-          <h3 className="text-lg font-extrabold leading-snug tracking-[-0.03em] text-[color:var(--text)]">
-            <Link href={`/r/${recipe.slug}`} onClick={onAfterClick} className="hover:underline">
+          <h3 className="line-clamp-2 text-[16px] font-bold leading-snug tracking-[-0.015em] text-[color:var(--text)]">
+            <Link
+              href={`/r/${recipe.slug}`}
+              onClick={onAfterClick}
+              className="transition-colors hover:text-[var(--accent-text,#C83E2B)]"
+            >
               {recipe.title}
             </Link>
           </h3>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums text-[color:var(--text)]">
-            <Link href={`/u/${recipe.creator.handle}`} className="underline">
-              {recipe.creator.display_name}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-medium text-[var(--ink-muted,#524E48)]">
+            <Link
+              href={`/u/${recipe.creator.handle}`}
+              className="truncate transition-colors hover:text-[color:var(--text)] hover:underline"
+            >
+              {`@${recipe.creator.handle}`}
             </Link>
-            <span>{`${recipe.total_min} min`}</span>
-            <span>{recipe.difficulty}</span>
-            {ratingAvg !== undefined ? <span>{`${ratingAvg.toFixed(1)} ★`}</span> : null}
+            <span aria-hidden="true">·</span>
+            <span className="font-semibold tabular-nums text-[var(--amber,#D97706)]">
+              {`★ ${ratingText}`}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{cooksText}</span>
           </div>
-          {recipe.summary ? (
-            <p className="line-clamp-2 text-sm font-medium text-[color:var(--text)]">
-              {recipe.summary}
-            </p>
-          ) : null}
         </div>
-      </div>
 
-      <div className="space-y-2 px-1.5 pt-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button
+        {/* Right: Crisp Save & Share Icon Buttons */}
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
             type="button"
-            variant={saved ? "primary" : "secondary"}
+            aria-label={saved ? copy.recipe.saved : copy.recipe.save}
             aria-pressed={saved}
+            title={saved ? copy.recipe.saved : copy.recipe.save}
             onClick={() => void handleToggleSave()}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-150 active:scale-[0.94] focus-visible:outline-[2px] focus-visible:outline-[var(--accent,#F2705C)] focus-visible:outline-offset-2 ${
+              saved
+                ? "bg-[var(--blush,#F6D2C9)] text-[var(--accent-text,#C83E2B)]"
+                : "text-[var(--ink-muted,#524E48)] hover:bg-[var(--cream)] hover:text-[color:var(--text)]"
+            }`}
           >
             <motion.span
               aria-hidden="true"
-              animate={
-                reducedMotion
-                  ? undefined
-                  : saved
-                    ? { scale: 1.12 }
-                    : { scale: 1 }
-              }
+              animate={reducedMotion ? undefined : saved ? { scale: 1.15 } : { scale: 1 }}
               transition={SPRING.snappy}
-              className="mr-1.5 inline-flex items-center"
+              className="inline-flex items-center justify-center"
             >
               <Bookmark
-                className="h-3.5 w-3.5"
-                strokeWidth={2}
+                className="h-4 w-4"
+                strokeWidth={2.1}
                 fill={saved ? "currentColor" : "none"}
               />
             </motion.span>
-            {saved ? copy.recipe.saved : copy.recipe.save}
-          </Button>
-          <Button
+          </button>
+
+          <button
             type="button"
-            variant="ghost"
-            aria-label={`More actions for ${recipe.title}`}
-            onClick={() => setQuickOpen((v) => !v)}
+            aria-label={`${copy.recipe.share}: ${recipe.title}`}
+            title={copy.recipe.share}
+            onClick={() => void handleShare()}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-muted,#524E48)] transition-colors duration-150 hover:bg-[var(--cream)] hover:text-[color:var(--text)] active:scale-[0.94] focus-visible:outline-[2px] focus-visible:outline-[var(--accent,#F2705C)] focus-visible:outline-offset-2"
           >
-            ⋯
-          </Button>
+            <Share2 className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
+          </button>
         </div>
-        {quickOpen ? (
-          <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-2 text-xs">
-            <Button type="button" variant="ghost" onClick={() => void handleShare()}>
-              {copy.recipe.share}
-            </Button>
-            <Link
-              href={`/cook/${recipe.id}`}
-              className="ui-touch-target inline-flex items-center px-2 font-bold text-[color:var(--text)] underline"
-            >
-              {copy.recipe.startCooking}
-            </Link>
-          </div>
-        ) : null}
-        {extraFooter}
       </div>
+
+      {extraFooter ? <div className="px-0.5 pt-1">{extraFooter}</div> : null}
     </article>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ROUTES } from "@cookalong/config";
-import { LandingPageClient } from "@/features/landing/LandingPageClient";
+import LandingStage1 from "@/features/landing/stage1/LandingStage1";
 
 function hasSessionCookie(): boolean {
   if (typeof document === "undefined") return false;
@@ -25,5 +25,6 @@ export default function HomePage() {
     }
   }, [router]);
 
-  return <LandingPageClient isAuthed={isAuthed} />;
+  if (isAuthed) return null;
+  return <LandingStage1 />;
 }

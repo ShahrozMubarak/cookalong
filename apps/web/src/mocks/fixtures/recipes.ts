@@ -1,4 +1,5 @@
 import type { paths } from "@cookalong/client";
+import { getRecipeCoverUrl, getStepImageUrl } from "@/lib/recipeMedia";
 
 export type MockRecipeDetail =
   paths["/v1/recipes/{idOrSlug}"]["get"]["responses"]["200"]["content"]["application/json"];
@@ -17,20 +18,31 @@ function uid(n: number): string {
   return `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
-function makeMedia(id: string, kind: "audio" | "image", ai = false) {
+function makeMedia(id: string, kind: "audio" | "image", ai = false, url?: string) {
   return {
     id,
     kind,
     status: "ready" as const,
-    mime: kind === "audio" ? "audio/wav" : "image/svg+xml",
+    mime: kind === "audio" ? "audio/wav" : "image/png",
     blurhash: kind === "image" ? "LEHV6nWB2yk8pyo0adR*.7kCMdnj" : null,
-    width: kind === "image" ? 640 : null,
-    height: kind === "image" ? 480 : null,
+    width: kind === "image" ? 1280 : null,
+    height: kind === "image" ? 720 : null,
     duration_ms: kind === "audio" ? 12_000 : null,
     ai_generated: ai,
     ai_model: ai ? "mock-image-v1" : null,
     ai_prompt_hash: ai ? "sha256:mock" : null,
-    variants: [],
+    variants:
+      kind === "image" && url
+        ? [
+            {
+              name: "default",
+              url,
+              mime: "image/png",
+              width: 1280,
+              height: 720,
+            },
+          ]
+        : [],
   };
 }
 
@@ -69,7 +81,7 @@ function buildSteps(
               source: opts.aiImage ? ("ai" as const) : ("creator" as const),
               alt_text: `Visual for step ${pos}`,
               approved: true,
-              media: makeMedia(imgId, "image", Boolean(opts.aiImage)),
+              media: makeMedia(imgId, "image", Boolean(opts.aiImage), getStepImageUrl(idx)),
             },
           ]
         : [],
@@ -151,7 +163,9 @@ function makeRecipe(
       : { id: uid(901), slug: "pakistani", name: "Pakistani" },
     tags: [{ id: uid(950 + idx), slug: "weeknight", name: "Weeknight" }],
     cover_media_id: coverId,
-    cover_media: coverId ? makeMedia(coverId, "image", Boolean(cfg.aiCover)) : null,
+    cover_media: coverId
+      ? makeMedia(coverId, "image", Boolean(cfg.aiCover), getRecipeCoverUrl({ slug: cfg.slug, id }))
+      : null,
     allergens: cfg.allergens ?? [],
     auto_allergens: cfg.allergens ?? [],
     may_contain_allergens: [],

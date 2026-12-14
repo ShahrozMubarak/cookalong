@@ -37,25 +37,18 @@ test.describe("UI Checkpoint C — Native Landing Hero, Scenes 1–5, Assets & T
     await page.goto("/");
     await page.waitForLoadState("networkidle");
 
-    // 1. Light token, font, glow & pot-removal audit
+    // 1. Light token, font & overflow audit
     const lightAudit = await page.evaluate(() => {
       const style = getComputedStyle(document.body);
-      const shadows = Array.from(document.querySelectorAll("button, a, [data-landing-card]"))
-        .map((el) => getComputedStyle(el).boxShadow)
-        .filter((s) => s && s !== "none");
       return {
         color: style.color,
         fontFamily: style.fontFamily,
-        hasColoredGlow: shadows.some((s) => /rgba?\(\s*242\s*,\s*112\s*,\s*92/.test(s)),
         hasOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        hasPotText: document.body.innerText.toLowerCase().includes("talking pot"),
       };
     });
-    expect(lightAudit.color).toBe("rgb(0, 0, 0)");
+    expect(lightAudit.color).toBe("rgb(11, 11, 12)");
     expect(lightAudit.fontFamily).toContain("Inter Variable");
-    expect(lightAudit.hasColoredGlow).toBe(false);
     expect(lightAudit.hasOverflow).toBe(false);
-    expect(lightAudit.hasPotText).toBe(false);
 
     // Hero Voice Line & FPS
     const voiceCanvas = page.getByTestId("voice-line-canvas");

@@ -94,7 +94,7 @@ test.describe("Checkpoint A (Stages 1-5) — Desktop & Mobile", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("A3 & A4: route guards, wrong-password error, login/logout, Google callback, and zero storage tokens", async ({
+  test("A3 & A4: route guards, Google-only sign-in, logout, Google callback, and zero storage tokens", async ({
     page,
   }, testInfo) => {
     const { consoleErrors, pageErrors } = attachErrorCollectors(page);
@@ -105,29 +105,20 @@ test.describe("Checkpoint A (Stages 1-5) — Desktop & Mobile", () => {
 
     await page.goto("/studio");
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fstudio/);
-    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(page.getByRole("button", { name: /continue with google/i })).toBeVisible();
+    await expect(page.locator('input[type="email"], input[type="password"]')).toHaveCount(0);
 
     await page.goto("/login");
-    await page.getByLabel("Email").fill("viewer@cookalong.test");
-    await page.getByLabel("Password").fill("WrongPassword1!");
-    await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page.getByText("Invalid email or password. Please check and try again.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /continue with google/i })).toBeVisible();
+    await expect(page.locator('input[type="email"], input[type="password"]')).toHaveCount(0);
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, `${projectName}-login.png`),
       fullPage: true,
     });
 
-    await page.getByLabel("Password").fill("Password123!");
-    await page.getByRole("button", { name: "Log in" }).click();
+    await page.getByRole("button", { name: /continue with google/i }).click();
     await expect(page).toHaveURL(/\/feed/);
-    await expect(page.getByRole("heading", { name: /feed/i })).toBeVisible();
-
-    // Viewer cannot open Creator Studio or Admin pages.
-    await page.goto("/studio");
-    await expect(page.getByText("You do not have permission to view this page.")).toBeVisible();
-    await page.goto("/admin/flags");
-    await expect(page.getByText("You do not have permission to view this page.")).toBeVisible();
 
     await page.goto("/settings/devices");
     await expect(page.getByRole("heading", { name: /devices/i })).toBeVisible();

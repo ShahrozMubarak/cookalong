@@ -4,6 +4,31 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Gauge,
+  Keyboard,
+  LifeBuoy,
+  ListOrdered,
+  MessageCircleQuestion,
+  Mic,
+  MicOff,
+  MoreHorizontal,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  Sparkles,
+  Timer as TimerIcon,
+  UtensilsCrossed,
+  Volume2,
+  X,
+} from "lucide-react";
 import { copy, DEFAULT_FEATURE_FLAGS } from "@cookalong/config";
 import { Badge, Button, Chip, LiveRegion, useToast } from "@cookalong/ui";
 import { analyticsClient } from "@/lib/analytics";
@@ -31,6 +56,7 @@ import {
 import { generateUuid } from "@/lib/idempotency";
 import { offlineManager } from "@/lib/offline";
 import { sessionKeys } from "@/lib/query-keys";
+import { getStepImageUrl } from "@/lib/recipeMedia";
 import { useSession } from "@/lib/session";
 import type { MockRecipeDetail } from "@/mocks/fixtures/recipes";
 import { useCookingStore } from "@/stores/cookingStore";
@@ -763,6 +789,12 @@ export function CookingModeClient({
     }
   };
 
+  const stepStageImageUrl = getStepImageUrl(
+    stepIndex,
+    `${activeStep.title ?? ""} ${activeStep.text}`,
+    currentPhoto?.url,
+  );
+
   return (
     <main
       data-kitchen-active={kitchenMode ? "true" : "false"}
@@ -774,84 +806,278 @@ export function CookingModeClient({
     >
       <LiveRegion>{`Step ${stepIndex + 1} of ${recipe.steps.length}: ${activeStep.title}`}</LiveRegion>
 
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--canvas)]/85 px-4 py-3 backdrop-blur-md">
-        <Button type="button" variant="ghost" onClick={handleRequestExit}>
-          {copy.cooking.exit}
-        </Button>
+      {/* Sleek single-row translucent header (zero multi-row wrapping at 390px) */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--canvas)]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={copy.cooking.exit}
+            onClick={handleRequestExit}
+            className="!min-h-[40px] !px-2.5 !py-1.5 shrink-0 text-sm"
+          >
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+            <span className="hidden sm:inline">{copy.cooking.exit}</span>
+          </Button>
 
-        <div className="flex flex-wrap items-center gap-2 text-sm tabular-nums">
-          <h1 className="font-bold">{`Step ${stepIndex + 1} / ${recipe.steps.length}`}</h1>
-          <Badge tone={online ? "neutral" : "warn"}>
-            {!online
-              ? copy.cooking.syncOffline
-              : syncStatus === "pending"
-                ? copy.cooking.syncPending
-                : copy.cooking.syncSynced}
-          </Badge>
-          <Badge>{wakeLockActive ? copy.cooking.wakeLockOn : copy.cooking.wakeLockOff}</Badge>
-          {voiceAvailable && voiceEnabled ? (
-            <Badge tone="info">
-              {voiceStatus === "paused_for_audio"
-                ? copy.cooking.voicePausedDuringAudio
-                : copy.cooking.voiceListening}
-            </Badge>
-          ) : null}
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+            <h1 className="inline-flex shrink-0 items-center rounded-full bg-[var(--accent,#F2705C)] px-2.5 py-1 text-xs font-extrabold tabular-nums text-[#0B0B0C]">
+              {`Step ${stepIndex + 1} / ${recipe.steps.length}`}
+            </h1>
+            <span className="truncate text-sm font-bold text-[color:var(--text)]">
+              {recipe.title}
+            </span>
+          </div>
+
+          <Button
+            type="button"
+            variant="secondary"
+            aria-label={copy.cooking.moreButton}
+            onClick={() => setMoreOpen(true)}
+            className="!min-h-[40px] !px-3 !py-1.5 shrink-0 text-sm"
+          >
+            <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+            <span className="hidden sm:inline">{copy.cooking.moreButton}</span>
+          </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" onClick={() => setIngredientsOpen(true)}>
-            {copy.cooking.ingredientsButton}
+        {/* Single-line horizontally scrollable utility pill bar */}
+        <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto border-t border-[var(--border)]/60 px-3 py-2 sm:px-5 rv-scrollbar-hide">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setIngredientsOpen(true)}
+            className="!min-h-[36px] shrink-0 !px-3 !py-1 text-xs"
+          >
+            <UtensilsCrossed aria-hidden="true" className="h-3.5 w-3.5 text-[var(--basil-text,#225430)]" />
+            <span>{copy.cooking.ingredientsButton}</span>
           </Button>
-          <Button type="button" variant="secondary" onClick={() => setRescueOpen(true)}>
-            {copy.cooking.ohNoButton}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setRescueOpen(true)}
+            className="!min-h-[36px] shrink-0 !px-3 !py-1 text-xs"
+          >
+            <LifeBuoy aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-text,#C83E2B)]" />
+            <span>{copy.cooking.ohNoButton}</span>
           </Button>
-          <Button type="button" variant="secondary" onClick={() => setAskOpen(true)}>
-            {copy.cooking.askButton}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setAskOpen(true)}
+            className="!min-h-[36px] shrink-0 !px-3 !py-1 text-xs"
+          >
+            <MessageCircleQuestion aria-hidden="true" className="h-3.5 w-3.5 text-[var(--butter-text,#6B4E08)]" />
+            <span>{copy.cooking.askButton}</span>
           </Button>
-          <Button type="button" variant="secondary" onClick={() => setStepsOpen(true)}>
-            {copy.cooking.stepsList}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setStepsOpen(true)}
+            className="!min-h-[36px] shrink-0 !px-3 !py-1 text-xs"
+          >
+            <ListOrdered aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>{copy.cooking.stepsList}</span>
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setMoreOpen(true)}>
-            {copy.cooking.moreButton}
-          </Button>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
+            <Badge tone={online ? "neutral" : "warn"}>
+              {!online
+                ? copy.cooking.syncOffline
+                : syncStatus === "pending"
+                  ? copy.cooking.syncPending
+                  : copy.cooking.syncSynced}
+            </Badge>
+            <Badge>{wakeLockActive ? copy.cooking.wakeLockOn : copy.cooking.wakeLockOff}</Badge>
+            {voiceAvailable && voiceEnabled ? (
+              <Badge tone="info">
+                {voiceStatus === "paused_for_audio"
+                  ? copy.cooking.voicePausedDuringAudio
+                  : copy.cooking.voiceListening}
+              </Badge>
+            ) : null}
+          </div>
         </div>
       </header>
 
-      <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-8 px-4 py-6 md:grid-cols-2 md:px-8">
-        <section aria-label="Step media and playback" className="space-y-5">
+      <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-4 py-5 pb-8 md:grid-cols-2 md:gap-8 md:px-8">
+        {/* Step Visual Stage + Step Text */}
+        <section aria-label="Step instructions and timers" className="order-2 space-y-5">
+          <motion.div
+            key={activeStep.id}
+            initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: EASING.out }}
+            className="space-y-4"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--cream,#F3E7D3)] px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-[var(--accent-text,#C83E2B)]">
+                <Flame aria-hidden="true" className="h-3.5 w-3.5" />
+                {activeStep.heat ? `${activeStep.heat} heat` : `Step ${stepIndex + 1}`}
+              </span>
+              {activeStep.timer_seconds ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--butter,#F6E3A1)] px-3 py-1 text-xs font-bold tabular-nums text-[var(--butter-text,#6B4E08)]">
+                  <TimerIcon aria-hidden="true" className="h-3.5 w-3.5" />
+                  {`${Math.max(1, Math.round(activeStep.timer_seconds / 60))} min ${activeStep.timer_label || "timer"}`}
+                </span>
+              ) : null}
+            </div>
+
+            <h2 className="type-h2 text-[color:var(--text)]">{activeStep.title}</h2>
+            <p
+              className={`${TEXT_SIZE_CLASS[textSize]} break-words font-semibold`}
+              data-text-size={textSize}
+            >
+              {alwaysShowTranscript && activeTrack.words.length > 0
+                ? activeTrack.words.map((word, idx) => (
+                    <span
+                      key={`${word.w}-${idx}`}
+                      data-active-word={idx === activeWordIndex ? "true" : undefined}
+                      className={
+                        idx === activeWordIndex
+                          ? "rounded-xl bg-[var(--accent,#F2705C)] px-1.5 py-0.5 text-[#0B0B0C] font-extrabold shadow-sm"
+                          : undefined
+                      }
+                    >
+                      {`${word.w} `}
+                    </span>
+                  ))
+                : activeStep.text}
+            </p>
+            {activeStep.tip ? (
+              <div className="flex items-start gap-2 rounded-2xl bg-[var(--butter,#F6E3A1)]/50 px-3.5 py-2.5 text-sm font-semibold text-[var(--butter-text,#6B4E08)]">
+                <Sparkles aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{`Tip: ${activeStep.tip}`}</span>
+              </div>
+            ) : null}
+            {timedStepNotice ? (
+              <p
+                role="status"
+                className="rounded-xl bg-[var(--blush,#F6D2C9)]/65 px-3 py-2 text-xs font-bold text-[var(--blush-text,#7C2D22)]"
+              >
+                {copy.cooking.autoAdvanceTimedHint}
+              </p>
+            ) : null}
+          </motion.div>
+
+          {activeTrack.cues.length > 0 ? (
+            <div className="flex flex-wrap gap-2" aria-label="Sensory cues">
+              {activeTrack.cues.map((cue) =>
+                cue.kind === "sound" ? (
+                  <Chip key={cue.id} onClick={() => void handlePlayCue(cue)}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-text,#C83E2B)]" />
+                      {`${copy.cooking.playSoundCue}: ${cue.text}`}
+                    </span>
+                  </Chip>
+                ) : (
+                  <Chip key={cue.id}>{`${cue.kind}: ${cue.text}`}</Chip>
+                ),
+              )}
+            </div>
+          ) : null}
+
+          {/* Active Timers Panel */}
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[color:var(--text)]">
+                <TimerIcon aria-hidden="true" className="h-4 w-4 text-[var(--accent-text,#C83E2B)]" />
+                Timers
+              </span>
+              {timers.length === 0 ? (
+                <span className="text-xs font-medium text-[var(--ink-muted,#524E48)]">
+                  {activeStep.timer_seconds
+                    ? `Ready: ${Math.round(activeStep.timer_seconds / 60)}m step timer`
+                    : "Tap Timer below anytime"}
+                </span>
+              ) : null}
+            </div>
+
+            {timers.length > 0 ? (
+              <ul className="space-y-2 text-sm">
+                {timers.map((timer) => {
+                  const remaining = computeRemainingMs(timer, timerNowMs);
+                  const isPaused = timer.pausedRemainingMs !== null;
+                  return (
+                    <li
+                      key={timer.id}
+                      data-testid="active-timer-row"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--butter,#F6E3A1)]/35 px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[color:var(--text)]">{timer.label}</span>
+                        <span className="rounded-full bg-[var(--ink)] px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[color:var(--text-inverse)]">
+                          {formatTimerMs(remaining)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() =>
+                            upsertTimer(isPaused ? resumeTimer(timer) : pauseTimer(timer))
+                          }
+                          className="!min-h-[36px] !px-2.5 !py-1 text-xs"
+                        >
+                          {isPaused ? copy.cooking.resumeTimer : copy.cooking.pauseTimer}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => removeTimer(timer.id)}
+                          className="!min-h-[36px] !px-2.5 !py-1 text-xs"
+                        >
+                          <X aria-hidden="true" className="h-3.5 w-3.5" />
+                          <span>{copy.cooking.cancelTimer}</span>
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+
+        {/* Visual Photo Stage + Premium Control Dock */}
+        <section aria-label="Step media and playback" className="order-1 space-y-4">
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="space-y-3"
+            className="space-y-2.5"
           >
             <div
               key={`${activeStep.id}-${activePhotoIndex}`}
               data-testid="cooking-photo-stage"
-              className={`cover-edge-fade relative aspect-[4/3] flex flex-col items-center justify-center overflow-hidden rounded-[var(--radius-card)] bg-[var(--surface-2)] p-6 text-center text-sm ${
+              className={`cover-edge-fade relative aspect-video max-h-[34vh] w-full overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--cream)] shadow-[0_14px_36px_rgba(11,11,12,0.12)] ${
                 reducedMotion ? "" : "liquid-wipe-in"
               }`}
             >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={stepStageImageUrl}
+                alt={currentPhoto?.altText || `Step ${stepIndex + 1}: ${activeStep.title}`}
+                className="h-full w-full object-cover"
+              />
               <span
                 aria-hidden="true"
                 style={{
                   background: `radial-gradient(circle at 50% 40%, ${ambientTint}, transparent 75%)`,
                 }}
-                className="pointer-events-none absolute inset-0"
+                className="pointer-events-none absolute inset-0 opacity-20"
               />
-              {currentPhoto ? (
-                <div className="relative z-10">
-                  <div className="font-bold text-[color:var(--text)]">{currentPhoto.altText}</div>
-                  {currentPhoto.aiGenerated ? (
-                    <div className="mt-2">
-                      <Badge tone="warn">{copy.common.aiGeneratedFlag}</Badge>
-                    </div>
-                  ) : null}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"
+              />
+              <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between gap-2">
+                <div className="text-xs font-bold text-white drop-shadow-sm">
+                  {currentPhoto ? currentPhoto.altText : `Audio step ${stepIndex + 1}`}
                 </div>
-              ) : (
-                <div className="relative z-10 font-bold text-[color:var(--text)]">
-                  {`Audio step ${stepIndex + 1}`}
-                </div>
-              )}
+                {currentPhoto?.aiGenerated ? (
+                  <Badge tone="warn">{copy.common.aiGeneratedFlag}</Badge>
+                ) : null}
+              </div>
             </div>
 
             {stepPhotos.length > 1 ? (
@@ -860,8 +1086,10 @@ export function CookingModeClient({
                   type="button"
                   variant="ghost"
                   onClick={() => setActivePhotoIndex((i) => Math.max(0, i - 1))}
+                  className="!min-h-[36px] !px-3 !py-1 text-xs"
                 >
-                  {copy.cooking.prevPhoto}
+                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{copy.cooking.prevPhoto}</span>
                 </Button>
                 <span>{`Photo ${activePhotoIndex + 1} / ${stepPhotos.length}`}</span>
                 <Button
@@ -870,15 +1098,17 @@ export function CookingModeClient({
                   onClick={() =>
                     setActivePhotoIndex((i) => Math.min(stepPhotos.length - 1, i + 1))
                   }
+                  className="!min-h-[36px] !px-3 !py-1 text-xs"
                 >
-                  {copy.cooking.nextPhoto}
+                  <span>{copy.cooking.nextPhoto}</span>
+                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
                 </Button>
               </div>
             ) : null}
           </div>
 
-          {/* Waveform scrubber + single calm control dock */}
-          <div className="space-y-4 rounded-[var(--radius-card)] bg-[var(--surface-2)] p-4">
+          {/* Waveform scrubber + Tactile Control Dock (zero clipping at 390x844) */}
+          <div className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_8px_24px_rgba(11,11,12,0.06)]">
             <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
               <span>{`${formatTimerMs(sliderValue)} / ${formatTimerMs(sliderMax)}`}</span>
               <Button
@@ -886,6 +1116,7 @@ export function CookingModeClient({
                 variant="ghost"
                 aria-pressed={wholeRecipeProgress}
                 onClick={() => setWholeRecipeProgress((v) => !v)}
+                className="!min-h-[34px] !px-3 !py-1 text-xs"
               >
                 {copy.cooking.toggleRecipeProgress}
               </Button>
@@ -905,8 +1136,8 @@ export function CookingModeClient({
                   <span
                     key={i}
                     style={{ height: `${h}px` }}
-                    className={`flex-1 rounded-full ${
-                      filled ? "bg-[var(--accent)]" : "bg-[var(--ink)] opacity-25"
+                    className={`flex-1 rounded-full transition-colors ${
+                      filled ? "bg-[var(--accent,#F2705C)]" : "bg-[var(--ink)] opacity-20"
                     }`}
                   />
                 );
@@ -961,164 +1192,128 @@ export function CookingModeClient({
               className="w-full accent-[var(--accent)]"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {/* Main circular/pill transport dock */}
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                aria-label={copy.cooking.replayStep}
+                onClick={() => void engineRef.current?.replay()}
+                className="!h-11 !w-11 !min-h-[44px] !p-0 shrink-0 rounded-full"
+              >
+                <RotateCcw aria-hidden="true" className="h-4 w-4" />
+              </Button>
+
               <Button
                 type="button"
                 variant="secondary"
                 disabled={stepIndex === 0}
+                aria-label={copy.cooking.prevStep}
                 onClick={() => void engineRef.current?.prev()}
+                className="!h-11 !min-h-[44px] !px-3.5 !py-0 shrink-0 rounded-full text-xs"
               >
-                {copy.cooking.prevStep}
+                <SkipBack aria-hidden="true" className="h-4 w-4" />
+                <span className="hidden sm:inline">{copy.cooking.prevStep}</span>
               </Button>
-              <Button
+
+              <button
                 type="button"
-                variant="ghost"
-                onClick={() => void engineRef.current?.replay()}
-              >
-                {copy.cooking.replayStep}
-              </Button>
-              <Button
-                type="button"
+                aria-label={playing ? copy.cooking.pause : copy.cooking.play}
                 aria-pressed={playing}
                 onClick={() => void handleTogglePlay()}
-                className="min-w-[110px]"
+                className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[#0B0B0C]/15 bg-[var(--accent,#F2705C)] text-[#0B0B0C] shadow-[0_10px_26px_rgba(242,112,92,0.42)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.96]"
               >
-                {playing ? copy.cooking.pause : copy.cooking.play}
-              </Button>
+                {playing ? (
+                  <Pause aria-hidden="true" className="h-6 w-6 fill-current" />
+                ) : (
+                  <Play aria-hidden="true" className="ml-0.5 h-6 w-6 fill-current" />
+                )}
+              </button>
+
               {stepIndex < recipe.steps.length - 1 ? (
                 <Button
                   type="button"
                   variant="secondary"
+                  aria-label={copy.cooking.nextStep}
                   onClick={() => void engineRef.current?.next()}
+                  className="!h-11 !min-h-[44px] !px-3.5 !py-0 shrink-0 rounded-full text-xs"
                 >
-                  {copy.cooking.nextStep}
+                  <span className="hidden sm:inline">{copy.cooking.nextStep}</span>
+                  <SkipForward aria-hidden="true" className="h-4 w-4" />
                 </Button>
               ) : (
-                <Button type="button" onClick={() => void handleCompleteCook()}>
-                  {copy.cooking.completeCook}
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => void handleCompleteCook()}
+                  className="!h-11 !min-h-[44px] !px-3.5 !py-0 shrink-0 rounded-full text-xs !bg-[var(--basil,#BFD8B4)] !text-[var(--basil-text,#225430)] !border-[var(--basil-text,#225430)]/25"
+                >
+                  <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                  <span>{copy.cooking.completeCook}</span>
                 </Button>
               )}
-            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-              <Button type="button" variant="secondary" onClick={handleCycleSpeed}>
-                {`${copy.cooking.speedLabel}: ${speed}x`}
+              <Button
+                type="button"
+                variant="secondary"
+                aria-label={
+                  activeStep.timer_seconds
+                    ? `${copy.cooking.startTimer} (${Math.round(activeStep.timer_seconds / 60)}m)`
+                    : copy.cooking.startTimer
+                }
+                onClick={handleStartStepTimer}
+                className="!h-11 !w-11 !min-h-[44px] !p-0 shrink-0 rounded-full !bg-[var(--butter,#F6E3A1)] !text-[var(--butter-text,#6B4E08)] !border-[var(--butter-text,#6B4E08)]/20"
+              >
+                <TimerIcon aria-hidden="true" className="h-4 w-4" />
               </Button>
-              <Button type="button" variant="ghost" onClick={() => setShortcutsOpen(true)}>
-                {copy.cooking.shortcutsButton}
+            </div>
+
+            {/* Secondary quick controls: Hands-Free Voice, Speed, Shortcuts */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/70 pt-3 text-xs">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!voiceAvailable}
+                  aria-pressed={voiceAvailable ? voiceEnabled : undefined}
+                  onClick={() => {
+                    if (voiceAvailable) setVoiceEnabled(!voiceEnabled);
+                  }}
+                  className={`!min-h-[38px] !px-3 !py-1.5 text-xs ${
+                    voiceAvailable && voiceEnabled
+                      ? "!bg-[var(--basil,#BFD8B4)] !text-[var(--basil-text,#225430)] !border-[var(--basil-text,#225430)]/30"
+                      : ""
+                  }`}
+                >
+                  {voiceAvailable && voiceEnabled ? (
+                    <Mic aria-hidden="true" className="h-3.5 w-3.5" />
+                  ) : (
+                    <MicOff aria-hidden="true" className="h-3.5 w-3.5" />
+                  )}
+                  <span>{voiceEnabled ? "Hands-Free On" : "Hands-Free"}</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleCycleSpeed}
+                  className="!min-h-[38px] !px-3 !py-1.5 text-xs tabular-nums"
+                >
+                  <Gauge aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-text,#C83E2B)]" />
+                  <span>{`${copy.cooking.speedLabel}: ${speed}x`}</span>
+                </Button>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setShortcutsOpen(true)}
+                className="!min-h-[38px] !px-3 !py-1.5 text-xs"
+              >
+                <Keyboard aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>{copy.cooking.shortcutsButton}</span>
               </Button>
             </div>
-          </div>
-        </section>
-
-        <section aria-label="Step instructions and timers" className="space-y-5">
-          <motion.div
-            key={activeStep.id}
-            initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: EASING.out }}
-            className="space-y-4 py-2"
-          >
-            <h2 className="type-h2">{activeStep.title}</h2>
-            <p
-              className={`${TEXT_SIZE_CLASS[textSize]} break-words`}
-              data-text-size={textSize}
-            >
-              {alwaysShowTranscript && activeTrack.words.length > 0
-                ? activeTrack.words.map((word, idx) => (
-                    <span
-                      key={`${word.w}-${idx}`}
-                      data-active-word={idx === activeWordIndex ? "true" : undefined}
-                      className={
-                        idx === activeWordIndex
-                          ? "rounded-[8px] bg-[var(--ink)] px-1.5 py-0.5 text-[color:var(--text-inverse)] underline font-extrabold"
-                          : undefined
-                      }
-                    >
-                      {`${word.w} `}
-                    </span>
-                  ))
-                : activeStep.text}
-            </p>
-            {activeStep.tip ? (
-              <p className="text-sm font-semibold">{`Tip: ${activeStep.tip}`}</p>
-            ) : null}
-            {timedStepNotice ? (
-              <p role="status" className="text-xs font-bold">
-                {copy.cooking.autoAdvanceTimedHint}
-              </p>
-            ) : null}
-          </motion.div>
-
-          {activeTrack.cues.length > 0 ? (
-            <div className="flex flex-wrap gap-2" aria-label="Sensory cues">
-              {activeTrack.cues.map((cue) =>
-                cue.kind === "sound" ? (
-                  <Chip
-                    key={cue.id}
-                    onClick={() => void handlePlayCue(cue)}
-                  >
-                    {`${copy.cooking.playSoundCue}: ${cue.text}`}
-                  </Chip>
-                ) : (
-                  <Chip key={cue.id}>{`${cue.kind}: ${cue.text}`}</Chip>
-                ),
-              )}
-            </div>
-          ) : null}
-
-          <div className="border border-[var(--ui-border)] p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium">Timers</span>
-              {activeStep.timer_seconds ? (
-                <Button type="button" variant="secondary" onClick={handleStartStepTimer}>
-                  {`${copy.cooking.startTimer} (${Math.round(activeStep.timer_seconds / 60)}m)`}
-                </Button>
-              ) : (
-                <Button type="button" variant="ghost" onClick={handleStartStepTimer}>
-                  {copy.cooking.startTimer}
-                </Button>
-              )}
-            </div>
-
-            {timers.length > 0 ? (
-              <ul className="space-y-2 text-sm">
-                {timers.map((timer) => {
-                  const remaining = computeRemainingMs(timer, timerNowMs);
-                  const isPaused = timer.pausedRemainingMs !== null;
-                  return (
-                    <li
-                      key={timer.id}
-                      data-testid="active-timer-row"
-                      className="flex flex-wrap items-center justify-between gap-2 border border-[var(--ui-border)] p-2"
-                    >
-                      <div>
-                        <span className="font-medium">{timer.label}</span>
-                        <span className="ml-2 font-mono">{formatTimerMs(remaining)}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() =>
-                            upsertTimer(isPaused ? resumeTimer(timer) : pauseTimer(timer))
-                          }
-                        >
-                          {isPaused ? copy.cooking.resumeTimer : copy.cooking.pauseTimer}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => removeTimer(timer.id)}
-                        >
-                          {copy.cooking.cancelTimer}
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
           </div>
         </section>
       </div>
