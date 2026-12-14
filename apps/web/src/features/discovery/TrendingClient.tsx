@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Clock, Flame } from "lucide-react";
+import { ChevronDown, Clock } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { copy } from "@cookalong/config";
@@ -121,16 +121,10 @@ export function TrendingClient() {
 
       {/* Header + Time Window Pill Switcher */}
       <header className="flex flex-wrap items-end justify-between gap-4 pt-1">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--blush,#F6D2C9)] px-3 py-1 text-xs font-bold text-[var(--blush-text,#7C2D22)]">
-            <Flame className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-            <span>Top audio kitchens</span>
-          </div>
-          <h1 className="type-h1 text-[color:var(--text)]">
-            {copy.discovery.trendingTitle}{" "}
-            <span className="text-[var(--accent-text,#C83E2B)]">now</span>
-          </h1>
-        </div>
+        <h1 className="type-h1 text-[color:var(--text)]">
+          {copy.discovery.trendingTitle}{" "}
+          <span className="rv-hl-tomato">now</span>
+        </h1>
 
         <div
           role="group"

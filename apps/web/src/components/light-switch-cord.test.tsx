@@ -77,16 +77,7 @@ describe("UI Stage 5 — LightSwitchCord & Kitchen mode", () => {
     expect(button).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("survives 100 rapid toggles cleanly without errors", () => {
-    const mockStartViewTransition = vi.fn((cb: () => void) => {
-      cb();
-      return { ready: Promise.resolve(), finished: Promise.resolve() };
-    });
-    Object.defineProperty(document, "startViewTransition", {
-      configurable: true,
-      value: mockStartViewTransition,
-    });
-
+  it("mounts InkTransitionLayer overlay on toggle and skips under reduced motion", () => {
     render(<LightSwitchCord />);
     const button = screen.getByTestId("light-switch-cord");
 
@@ -94,23 +85,18 @@ describe("UI Stage 5 — LightSwitchCord & Kitchen mode", () => {
       fireEvent.click(button);
     }
 
-    expect(mockStartViewTransition).toHaveBeenCalledTimes(100);
+    expect(screen.getByTestId("ink-transition-overlay")).toBeInTheDocument();
     expect(useUiStore.getState().themePreference).toBe("light");
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
   });
 
-  it("skips startViewTransition under reduced motion", () => {
+  it("skips InkTransitionLayer overlay under reduced motion", () => {
     useUiStore.setState({ reducedMotionOverride: true });
-    const mockStartViewTransition = vi.fn();
-    Object.defineProperty(document, "startViewTransition", {
-      configurable: true,
-      value: mockStartViewTransition,
-    });
 
     render(<LightSwitchCord />);
     fireEvent.click(screen.getByTestId("light-switch-cord"));
 
-    expect(mockStartViewTransition).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("ink-transition-overlay")).not.toBeInTheDocument();
     expect(useUiStore.getState().themePreference).toBe("dark");
   });
 

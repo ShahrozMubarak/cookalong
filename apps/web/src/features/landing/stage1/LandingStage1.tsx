@@ -285,7 +285,6 @@ export default function LandingStage1() {
   });
   const trackLeftX = useTransform(motionStageScroll, [0, 1], [-36, 48]);
   const trackRightX = useTransform(motionStageScroll, [0, 1], [48, -42]);
-  const cueFloatY = useTransform(motionStageScroll, [0, 1], [24, -24]);
 
   const { rowA, rowB } = useMemo(() => {
     const filtered =
@@ -683,17 +682,7 @@ export default function LandingStage1() {
               ))}
             </motion.div>
 
-            <motion.div
-              style={reducedMotion ? undefined : { y: cueFloatY }}
-              className="flex justify-center pt-4"
-            >
-              <div className="rv-liquid-pill inline-flex items-center gap-3 rounded-full px-5 py-2.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)]" />
-                <span className="text-sm font-bold text-[var(--ink)]">
-                  Studio plates · White cyclorama finish
-                </span>
-              </div>
-            </motion.div>
+            <div className="h-1" aria-hidden="true" />
           </div>
         </section>
 

@@ -108,16 +108,9 @@ export function StudioOverviewClient() {
               />
             </div>
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--blush,#F6D2C9)]/75 px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--blush-text,#7C2D22)] mb-1">
-                <Mic aria-hidden="true" className="h-3 w-3" />
-                <span>Creator Voice Studio</span>
-              </div>
-              <h1 className="type-h1 text-[color:var(--text)]">{copy.studio.overviewTitle}</h1>
-              {data ? (
-                <p className="text-xs font-bold text-[var(--ink-muted,#524E48)] mt-0.5">
-                  {data.channel_name}
-                </p>
-              ) : null}
+              <h1 className="type-h1 text-[color:var(--text)]">
+                Creator <span className="rv-hl-tomato">Studio</span>
+              </h1>
             </div>
           </div>
 

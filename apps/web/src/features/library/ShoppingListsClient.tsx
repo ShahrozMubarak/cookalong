@@ -63,7 +63,9 @@ export function ShoppingListsClient() {
   return (
     <main className="mx-auto max-w-4xl p-6 space-y-6">
       <header className="border-b border-[var(--border)] pb-4 space-y-4">
-        <h1 className="type-h1 text-[color:var(--text)]">{copy.library.listsTitle}</h1>
+        <h1 className="type-h1 text-[color:var(--text)]">
+          Shopping <span className="rv-hl-tomato">lists</span>
+        </h1>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -80,7 +82,7 @@ export function ShoppingListsClient() {
               placeholder="e.g. Weekend dinner prep"
             />
           </div>
-          <Button type="submit" disabled={!title.trim() || createMutation.isPending}>
+          <Button type="submit" disabled={!title.trim() || createMutation.isPending} className="!bg-[var(--accent)] !text-[#0B0B0C]">
             {copy.library.createList}
           </Button>
         </form>
