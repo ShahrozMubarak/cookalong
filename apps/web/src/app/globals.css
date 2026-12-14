@@ -157,6 +157,113 @@ html[data-ink-transition="1"]::view-transition-new(root) {
   filter: url(#rv-ink-transition);
 }
 
+/* Liquid Glass / frosted crystal surfaces (iOS 26 inspired tactile glass) */
+.rv-liquid-glass {
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 14px 38px rgba(11, 11, 12, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(11, 11, 12, 0.06);
+}
+
+:root[data-theme="dark"] .rv-liquid-glass,
+:root[data-kitchen-mode="true"] .rv-liquid-glass {
+  background: rgba(24, 24, 28, 0.62);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.rv-liquid-pill {
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--ink);
+  backdrop-filter: blur(16px) saturate(175%);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 6px 20px rgba(11, 11, 12, 0.07),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(11, 11, 12, 0.06);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.rv-liquid-pill:hover {
+  background: rgba(255, 255, 255, 0.82);
+  transform: translateY(-1px);
+  box-shadow:
+    0 10px 26px rgba(11, 11, 12, 0.1),
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(11, 11, 12, 0.08);
+}
+
+:root[data-theme="dark"] .rv-liquid-pill,
+:root[data-kitchen-mode="true"] .rv-liquid-pill {
+  background: rgba(28, 28, 34, 0.78);
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rv-liquid-glass,
+  .rv-liquid-pill {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+    border-color: var(--border);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .rv-liquid-glass,
+  .rv-liquid-pill {
+    background: var(--surface);
+  }
+}
+
+/* Apple Books style 60fps compositor marquee */
+@keyframes rv-marquee-left {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes rv-marquee-right {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+.rv-marquee-track-left {
+  animation: rv-marquee-left 40s linear infinite;
+}
+
+.rv-marquee-track-right {
+  animation: rv-marquee-right 44s linear infinite;
+}
+
+.rv-marquee-viewport:hover .rv-marquee-track-left,
+.rv-marquee-viewport:hover .rv-marquee-track-right,
+.rv-marquee-paused {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-marquee-track-left,
+  .rv-marquee-track-right {
+    animation: none;
+  }
+}
+
 /* RecipeVoice Stage 1 shared editorial primitives */
 .rv-brand-icon {
   display: inline-grid;

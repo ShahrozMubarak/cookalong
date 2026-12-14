@@ -4,9 +4,18 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
+  BookOpen,
+  Gauge,
+  Hand,
+  Headphones,
+  ListChecks,
   Menu,
+  Mic,
   Pause,
+  PenLine,
   Play,
+  Sparkles,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -15,8 +24,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
-import { BRAND_NAME, copy as appCopy, ROUTES } from "@cookalong/config";
+import { BRAND_NAME, ROUTES } from "@cookalong/config";
 import { LightSwitchCord } from "@/components/LightSwitchCord";
 import { unlockSharedAudio } from "@/lib/audio";
 import { useReducedMotionPolicy } from "@/lib/motion";
@@ -71,6 +81,88 @@ function GoogleMarkSvg() {
   );
 }
 
+interface MarqueeDishItem {
+  slug: string;
+  title: string;
+  handle: string;
+  group: "pakistani-indian" | "quick-desserts";
+  duration: string;
+  image: string;
+}
+
+const MARQUEE_DISHES: readonly MarqueeDishItem[] = [
+  {
+    slug: "lahori-chicken-karahi",
+    title: "Lahori Chicken Karahi",
+    handle: "@chef_zainab",
+    group: "pakistani-indian",
+    duration: "35m",
+    image: "/images/recipes/lahori-chicken-karahi.png",
+  },
+  {
+    slug: "grand-20-step-biryani",
+    title: "Hyderabadi Chicken Biryani",
+    handle: "@chef_zainab",
+    group: "pakistani-indian",
+    duration: "95m",
+    image: "/images/recipes/grand-20-step-biryani.png",
+  },
+  {
+    slug: "masala-chai-single-step",
+    title: "Cardamom Masala Chai",
+    handle: "@chef_zainab",
+    group: "quick-desserts",
+    duration: "8m",
+    image: "/images/recipes/masala-chai-single-step.png",
+  },
+  {
+    slug: "ai-illustrated-butter-chicken",
+    title: "Velvet Butter Chicken",
+    handle: "@chef_zainab",
+    group: "pakistani-indian",
+    duration: "40m",
+    image: "/images/recipes/ai-illustrated-butter-chicken.png",
+  },
+  {
+    slug: "desi-sooji-halwa",
+    title: "Sunday Sooji Halwa",
+    handle: "@chef_zainab",
+    group: "quick-desserts",
+    duration: "20m",
+    image: "/images/recipes/desi-sooji-halwa.png",
+  },
+  {
+    slug: "no-image-dal-tadka",
+    title: "Smoky Chana Dal Tadka",
+    handle: "@chef_zainab",
+    group: "pakistani-indian",
+    duration: "25m",
+    image: "/images/recipes/no-image-dal-tadka.png",
+  },
+  {
+    slug: "moong-masoor-khichdi",
+    title: "Soothing Moong Dal Khichdi",
+    handle: "@chef_zainab",
+    group: "quick-desserts",
+    duration: "30m",
+    image: "/images/recipes/moong-masoor-khichdi.png",
+  },
+  {
+    slug: "kesar-mango-lassi",
+    title: "Kesar Mango Lassi",
+    handle: "@chef_zainab",
+    group: "quick-desserts",
+    duration: "5m",
+    image: "/images/recipes/kesar-mango-lassi.png",
+  },
+] as const;
+
+const MARQUEE_TABS = [
+  { id: "all", label: "All Recipes" },
+  { id: "pakistani-indian", label: "Pakistani & Indian" },
+  { id: "quick-desserts", label: "Quick & Desserts" },
+] as const;
+
 const APPLE_REEL_STAGES = [
   {
     id: "prep",
@@ -109,12 +201,12 @@ const APPLE_REEL_STAGES = [
 const PLAYER_CUE_LINES = [
   {
     step: "Step 02",
-    line: "Let the tomatoes soften until oil gathers cleanly at the rim.",
+    line: "Wait for a steady crisp sizzle around the ginger before adding tomatoes.",
     timer: "03:42",
   },
   {
     step: "Step 03",
-    line: "Fold in fresh ginger juliennes and keep the flame brisk.",
+    line: "Drop the flame medium-high and stir until the oil separates neatly.",
     timer: "01:55",
   },
   {
@@ -128,64 +220,87 @@ const PLAYER_WAVE = [
   12, 22, 34, 18, 40, 28, 16, 32, 44, 24, 18, 36, 28, 16, 30, 38, 22, 14, 24, 30, 18, 12,
 ];
 
-const LANDING_DISHES = [
+const UPLOAD_STEPS = [
   {
-    slug: "lahori-chicken-karahi",
-    title: "Lahori Chicken Karahi",
-    handle: "@chef_zainab",
-    category: "Pakistani",
-    duration: "35m",
-    image: "/images/recipes/lahori-chicken-karahi.png",
+    title: "1. Pick audio.",
+    detail: "Choose an audio file or record straight from your phone.",
+    tone: "bg-[var(--cream)] text-[var(--ink)]",
+    iconBg: "bg-[var(--surface)] text-[var(--ink)]",
+    kind: "audio" as const,
   },
   {
-    slug: "grand-20-step-biryani",
-    title: "Hyderabadi Chicken Biryani",
-    handle: "@chef_zainab",
-    category: "Indian",
-    duration: "95m",
-    image: "/images/recipes/grand-20-step-biryani.png",
+    title: "2. Add photos.",
+    detail: "Drop in a title, summary, and dish pictures on one scroll.",
+    tone: "bg-[var(--blush)] text-[var(--ink)]",
+    iconBg: "bg-[var(--surface)] text-[var(--accent-text)]",
+    kind: "photo" as const,
   },
   {
-    slug: "masala-chai-single-step",
-    title: "Cardamom Masala Chai",
-    handle: "@chef_zainab",
-    category: "Quick",
-    duration: "8m",
-    image: "/images/recipes/masala-chai-single-step.png",
-  },
-  {
-    slug: "ai-illustrated-butter-chicken",
-    title: "Velvet Butter Chicken",
-    handle: "@chef_zainab",
-    category: "Indian",
-    duration: "40m",
-    image: "/images/recipes/ai-illustrated-butter-chicken.png",
-  },
-  {
-    slug: "desi-sooji-halwa",
-    title: "Sunday Sooji Halwa",
-    handle: "@chef_zainab",
-    category: "Desserts",
-    duration: "20m",
-    image: "/images/recipes/desi-sooji-halwa.png",
-  },
-  {
-    slug: "no-image-dal-tadka",
-    title: "Smoky Chana Dal Tadka",
-    handle: "@chef_zainab",
-    category: "Pakistani",
-    duration: "25m",
-    image: "/images/recipes/no-image-dal-tadka.png",
+    title: "3. Cook & share.",
+    detail: "Publish instantly so anyone can listen hands-free.",
+    tone: "bg-[var(--butter)] text-[var(--ink)]",
+    iconBg: "bg-[var(--surface)] text-[var(--butter-text)]",
+    kind: "publish" as const,
   },
 ] as const;
 
-const LANDING_CATEGORIES = ["All", "Pakistani", "Indian", "Quick", "Desserts"] as const;
+const FEATURE_TONES = [
+  "bg-[var(--cream)] text-[var(--ink)]",
+  "bg-[var(--blush)] text-[var(--blush-text)]",
+  "bg-[var(--basil)] text-[var(--basil-text)]",
+  "bg-[var(--butter)] text-[var(--butter-text)]",
+] as const;
+
+function FeatureIcon({ kind }: { kind: string }): ReactNode {
+  const props = { size: 22, strokeWidth: 2.2, "aria-hidden": true as const };
+  switch (kind) {
+    case "hand":
+      return <Hand {...props} />;
+    case "steps":
+      return <ListChecks {...props} />;
+    case "type":
+      return <Gauge {...props} />;
+    case "speed":
+      return <Sparkles {...props} />;
+    default:
+      return <Hand {...props} />;
+  }
+}
+
+function MarqueeDishCard({ dish }: { dish: MarqueeDishItem }) {
+  return (
+    <Link
+      href={`/r/${dish.slug}`}
+      className="group w-[224px] shrink-0 space-y-2.5 sm:w-[248px]"
+    >
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-[var(--cream)] shadow-[0_8px_24px_rgba(11,11,12,0.08)] ring-1 ring-black/[0.06] dark:ring-white/[0.1]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={dish.image}
+          alt={dish.title}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+        />
+        <span className="rv-liquid-pill absolute bottom-2 right-2 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-[var(--ink)]">
+          {dish.duration}
+        </span>
+      </div>
+      <div className="px-0.5">
+        <div className="truncate text-[15px] font-bold tracking-[-0.015em] text-[var(--ink)] group-hover:text-[var(--accent-text)]">
+          {dish.title}
+        </div>
+        <div className="truncate text-xs font-medium text-[var(--ink-muted)]">
+          {dish.handle}
+        </div>
+      </div>
+    </Link>
+  );
+}
 
 export default function LandingStage1() {
   const reducedMotion = useReducedMotionPolicy();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Voice sample playback (triggered gently by tapping the hero wave)
+  // Voice sample playback (triggered by tapping the hero wave)
   const [isPlayingSample, setIsPlayingSample] = useState(false);
   const [sampleLevel, setSampleLevel] = useState(0);
   const audioBinsRef = useRef<Uint8Array | null>(null);
@@ -193,18 +308,30 @@ export default function LandingStage1() {
   const meterRafRef = useRef<number>(0);
   const syntheticTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Apple-clean motion showcase state
+  // Interactive sections
+  const [marqueeTab, setMarqueeTab] = useState<(typeof MARQUEE_TABS)[number]["id"]>("all");
+  const [marqueePaused, setMarqueePaused] = useState(false);
   const [playerPlaying, setPlayerPlaying] = useState(true);
   const [playerCueIndex, setPlayerCueIndex] = useState(0);
   const [activeReel, setActiveReel] = useState(0);
   const [reelPaused, setReelPaused] = useState(false);
-  const [selectedCategory, setSelectedCategory] =
-    useState<(typeof LANDING_CATEGORIES)[number]>("All");
 
-  const filteredDishes = useMemo(() => {
-    if (selectedCategory === "All") return LANDING_DISHES;
-    return LANDING_DISHES.filter((d) => d.category === selectedCategory);
-  }, [selectedCategory]);
+  const { rowA, rowB } = useMemo(() => {
+    const filtered =
+      marqueeTab === "all"
+        ? MARQUEE_DISHES
+        : MARQUEE_DISHES.filter((d) => d.group === marqueeTab);
+    const pool =
+      filtered.length >= 6
+        ? filtered
+        : [...filtered, ...MARQUEE_DISHES.filter((d) => d.group !== marqueeTab).slice(0, 6 - filtered.length)];
+    const first = pool;
+    const second = [...pool.slice(Math.floor(pool.length / 2)), ...pool.slice(0, Math.floor(pool.length / 2))];
+    return {
+      rowA: [...first, ...first],
+      rowB: [...second, ...second],
+    };
+  }, [marqueeTab]);
 
   const stopSample = useCallback(() => {
     if (meterRafRef.current) {
@@ -316,9 +443,9 @@ export default function LandingStage1() {
       data-testid="landing-root"
       className="min-h-screen w-full overflow-x-clip bg-[var(--canvas)] text-[var(--ink)]"
     >
-      {/* Clean Minimal Floating Pill Navbar with Hanging Pull-String */}
+      {/* Floating Liquid-Glass Top Navigation + Hanging Pull-String */}
       <header className="sticky top-0 z-40 px-4 pt-4 sm:px-6">
-        <div className="relative mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-4 rounded-full border border-[var(--border)] bg-[var(--surface)]/92 px-5 shadow-[0_8px_28px_rgba(11,11,12,0.05)] backdrop-blur-[18px]">
+        <div className="rv-liquid-glass relative mx-auto flex h-16 max-w-[1160px] items-center justify-between gap-4 rounded-full px-4 sm:px-5">
           <Link
             href="#top"
             className="inline-flex items-center gap-2.5 text-lg font-extrabold tracking-[-0.04em] text-[var(--ink)]"
@@ -329,40 +456,54 @@ export default function LandingStage1() {
             <span>{BRAND_NAME}</span>
           </Link>
 
-          <nav aria-label="Main navigation" className="hidden items-center gap-8 lg:flex">
+          <nav aria-label="Main navigation" className="hidden items-center gap-7 lg:flex">
             <Link
               href={ROUTES.feed}
-              className="text-sm font-semibold text-[var(--ink)]/75 transition-colors hover:text-[var(--ink)]"
+              className="text-sm font-semibold text-[var(--ink)]/80 transition-colors hover:text-[var(--ink)]"
             >
               Feed
             </Link>
             <Link
               href={ROUTES.explore}
-              className="text-sm font-semibold text-[var(--ink)]/75 transition-colors hover:text-[var(--ink)]"
+              className="text-sm font-semibold text-[var(--ink)]/80 transition-colors hover:text-[var(--ink)]"
             >
               Explore
             </Link>
             <Link
+              href={ROUTES.trending}
+              className="text-sm font-semibold text-[var(--ink)]/80 transition-colors hover:text-[var(--ink)]"
+            >
+              Trending
+            </Link>
+            <Link
               href={ROUTES.studioNewRecipe}
-              className="text-sm font-semibold text-[var(--ink)]/75 transition-colors hover:text-[var(--ink)]"
+              className="text-sm font-semibold text-[var(--ink)]/80 transition-colors hover:text-[var(--ink)]"
             >
               Upload
             </Link>
             <Link
               href={ROUTES.dawat}
-              className="text-sm font-semibold text-[var(--ink)]/75 transition-colors hover:text-[var(--ink)]"
+              className="text-sm font-semibold text-[var(--ink)]/80 transition-colors hover:text-[var(--ink)]"
             >
               Dawat
             </Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <Link
               href={ROUTES.login}
-              className="hidden sm:inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-4 text-sm font-bold text-[var(--ink)] transition-colors hover:bg-[var(--cream)]"
+              className="rv-liquid-pill hidden sm:inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-sm font-bold text-[var(--ink)]"
             >
               <GoogleMarkSvg />
               <span>Sign in with Google</span>
+            </Link>
+
+            <Link
+              href={ROUTES.feed}
+              className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-extrabold text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97]"
+            >
+              <Play aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
+              <span>{copy.listen}</span>
             </Link>
 
             {/* Premium Hanging Pull-String dropping cleanly into the Hero */}
@@ -375,7 +516,7 @@ export default function LandingStage1() {
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-label="Open menu"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink)] lg:hidden"
+              className="rv-liquid-pill inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] lg:hidden"
             >
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -384,19 +525,21 @@ export default function LandingStage1() {
 
         {/* Mobile Menu */}
         {menuOpen ? (
-          <div className="mx-auto mt-2 max-w-[1120px] rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl lg:hidden">
+          <div className="rv-liquid-glass mx-auto mt-2 max-w-[1160px] rounded-3xl p-4 lg:hidden">
             <div className="grid grid-cols-2 gap-2">
               {[
                 { href: ROUTES.feed, label: "Feed" },
                 { href: ROUTES.explore, label: "Explore" },
+                { href: ROUTES.trending, label: "Trending" },
                 { href: ROUTES.studioNewRecipe, label: "Upload Recipe" },
+                { href: ROUTES.saved, label: "Saved" },
                 { href: ROUTES.dawat, label: "Dawat" },
               ].map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className="flex min-h-[44px] items-center rounded-2xl bg-[var(--surface-2)] px-4 text-sm font-bold text-[var(--ink)]"
+                  className="flex min-h-[44px] items-center rounded-2xl bg-[var(--surface)]/80 px-4 text-sm font-bold text-[var(--ink)]"
                 >
                   {item.label}
                 </Link>
@@ -406,7 +549,7 @@ export default function LandingStage1() {
               <Link
                 href={ROUTES.login}
                 onClick={() => setMenuOpen(false)}
-                className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-4 text-sm font-bold text-[var(--ink)]"
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--surface)] px-4 text-sm font-bold text-[var(--ink)]"
               >
                 <GoogleMarkSvg />
                 <span>Sign in with Google</span>
@@ -418,15 +561,15 @@ export default function LandingStage1() {
       </header>
 
       <main id="main-content">
-        {/* 1. ULTRA-MINIMAL SPACIOUS HERO (Inter only: "Cook by ear." + bare sound wave) */}
-        <section className="mx-auto flex min-h-[78vh] max-w-[1060px] flex-col items-center justify-center px-6 py-20 text-center">
+        {/* 1. ULTRA-MINIMAL SPACIOUS INTER HERO ("Cook by ear." + bare sound wave) */}
+        <section className="mx-auto flex min-h-[72vh] max-w-[1060px] flex-col items-center justify-center px-6 py-16 text-center sm:py-20">
           <motion.h1
             initial={reducedMotion ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, ease: EASE_OUT }}
             className="text-[clamp(3.6rem,9.5vw,7.5rem)] font-extrabold leading-[0.95] tracking-[-0.045em] text-[var(--ink)]"
           >
-            Cook by ear.
+            Cook by <span className="rv-hl-tomato">ear.</span>
           </motion.h1>
 
           <motion.div
@@ -453,21 +596,88 @@ export default function LandingStage1() {
           </motion.div>
         </section>
 
-        {/* 2. APPLE-CLEAN VOICE PLAYER SHOWCASE ON WHITE CANVAS */}
-        <section className="w-full bg-[var(--surface)] px-6 py-24 sm:py-32">
-          <div className="mx-auto grid max-w-[1120px] items-center gap-12 lg:grid-cols-2 lg:gap-16">
-            <div className="space-y-6">
-              <h2 className="text-[clamp(2.25rem,4.5vw,3.75rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
-                Real cooks walk you through every step.
-              </h2>
-              <p className="max-w-[44ch] text-lg font-medium leading-relaxed text-[var(--ink-muted)]">
-                Keep your eyes on the pan and your hands in the food. Clear spoken cues move at
-                your pace.
-              </p>
+        {/* 2. APPLE BOOKS DUAL-ROW ANIMATED DISH MARQUEE + LIQUID GLASS CONTROLS */}
+        <section className="w-full bg-[var(--surface)] py-20 sm:py-24">
+          <div className="mx-auto max-w-[1160px] px-6 text-center">
+            <h2 className="text-[clamp(2.2rem,4.5vw,3.6rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
+              Dishes worth getting <span className="rv-hl-tomato">lost</span> in.
+            </h2>
+            <p className="mx-auto mt-3 max-w-[52ch] text-base font-medium text-[var(--ink-muted)] sm:text-lg">
+              Listen to real home cooks guide you from prep to plate across curated kitchens.
+            </p>
+
+            {/* Liquid Glass Segmented Switcher */}
+            <div className="mt-8 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full p-1.5 rv-liquid-glass">
+              {MARQUEE_TABS.map((tab) => {
+                const active = marqueeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setMarqueeTab(tab.id)}
+                    aria-pressed={active}
+                    className={`min-h-[40px] rounded-full px-5 text-sm font-bold transition-all ${
+                      active
+                        ? "bg-[var(--ink)] text-[var(--ink-inverse)] shadow-sm"
+                        : "text-[var(--ink)]/80 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Dual Opposite-Scrolling Horizontal Dish Rows */}
+          <div className="rv-marquee-viewport relative mt-12 space-y-8 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+            <div
+              className={`flex w-max gap-6 ${
+                marqueePaused || reducedMotion
+                  ? "rv-marquee-track-left rv-marquee-paused"
+                  : "rv-marquee-track-left"
+              }`}
+            >
+              {rowA.map((dish, idx) => (
+                <MarqueeDishCard key={`a-${dish.slug}-${idx}`} dish={dish} />
+              ))}
             </div>
 
-            {/* Clean Apple-style Motion Player */}
-            <div className="mx-auto w-full max-w-[400px] rounded-[32px] border border-[var(--border)] bg-[#111113] p-6 text-white shadow-[0_28px_72px_rgba(11,11,12,0.16)]">
+            <div
+              className={`flex w-max gap-6 ${
+                marqueePaused || reducedMotion
+                  ? "rv-marquee-track-right rv-marquee-paused"
+                  : "rv-marquee-track-right"
+              }`}
+            >
+              {rowB.map((dish, idx) => (
+                <MarqueeDishCard key={`b-${dish.slug}-${idx}`} dish={dish} />
+              ))}
+            </div>
+          </div>
+
+          {/* Bottom-Right Liquid Glass Marquee Pause/Play Control */}
+          <div className="mx-auto mt-6 flex max-w-[1260px] justify-end px-6">
+            <button
+              type="button"
+              onClick={() => setMarqueePaused((p) => !p)}
+              aria-label={marqueePaused ? "Play dish carousel" : "Pause dish carousel"}
+              className="rv-liquid-pill inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink)]"
+            >
+              {marqueePaused ? (
+                <Play className="h-4 w-4 fill-current" />
+              ) : (
+                <Pause className="h-4 w-4 fill-current" />
+              )}
+            </button>
+          </div>
+        </section>
+
+        {/* 3. RESTORED BASIL SPLIT SHOWCASE CARD ("Two ways to follow along.") */}
+        <section className="mx-auto max-w-[1160px] px-6 py-16 sm:py-24">
+          <div className="grid items-center gap-10 rounded-[36px] bg-[var(--basil)] p-7 sm:p-12 lg:grid-cols-2 lg:gap-14">
+            {/* Left Interactive Dark Player Mockup */}
+            <div className="mx-auto w-full max-w-[420px] -rotate-1 rounded-[28px] bg-[#111113] p-6 text-white shadow-[0_26px_64px_rgba(11,11,12,0.22)]">
               <div className="flex items-center gap-3.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -476,14 +686,16 @@ export default function LandingStage1() {
                   className="h-14 w-14 shrink-0 rounded-2xl object-cover"
                 />
                 <div className="min-w-0">
-                  <div className="truncate text-base font-extrabold">Lahori Chicken Karahi</div>
-                  <div className="text-sm font-medium text-white/60">@chef_zainab</div>
+                  <div className="truncate text-base font-extrabold">{copy.demoTitle}</div>
+                  <div className="text-xs font-semibold text-white/65">
+                    Chef Zainab · Hands-free
+                  </div>
                 </div>
               </div>
 
               <div
                 aria-hidden="true"
-                className="mt-6 flex h-12 items-center justify-between gap-1 rounded-2xl bg-white/[0.06] px-3.5"
+                className="mt-5 flex h-12 items-center justify-between gap-1 rounded-2xl bg-white/[0.06] px-3.5"
               >
                 {PLAYER_WAVE.map((barH, idx) => (
                   <motion.span
@@ -504,13 +716,13 @@ export default function LandingStage1() {
                         : { duration: 0.2 }
                     }
                     className={`w-[3px] origin-center rounded-full ${
-                      idx >= 8 && idx <= 13 ? "bg-[#F4DA47]" : "bg-white/75"
+                      idx >= 8 && idx <= 13 ? "bg-[#F2705C]" : "bg-white/75"
                     }`}
                   />
                 ))}
               </div>
 
-              <div className="mt-5 min-h-[82px]">
+              <div className="mt-4 min-h-[80px] rounded-2xl bg-white/[0.05] p-3.5">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={playerCueIndex}
@@ -518,24 +730,23 @@ export default function LandingStage1() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
                     transition={{ duration: 0.24, ease: EASE_OUT }}
-                    className="space-y-1.5"
                   >
-                    <div className="flex items-center justify-between text-xs font-bold text-[#F4DA47]">
+                    <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#F6E3A1]">
                       <span>{currentCue.step}</span>
                       <span className="tabular-nums">{currentCue.timer}</span>
                     </div>
-                    <p className="text-base font-semibold leading-snug text-white">
+                    <p className="mt-1 text-sm font-semibold leading-snug text-white">
                       {currentCue.line}
                     </p>
                   </motion.div>
                 </AnimatePresence>
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
+              <div className="mt-4 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => setPlayerPlaying((p) => !p)}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#0B0B0C] transition-transform hover:scale-[1.03]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-extrabold text-[#0B0B0C]"
                 >
                   {playerPlaying ? (
                     <Pause className="h-3.5 w-3.5 fill-current" />
@@ -546,217 +757,293 @@ export default function LandingStage1() {
                 </button>
                 <Link
                   href="/cook/20000000-0000-4000-8000-000000000001"
-                  className="inline-flex items-center gap-1 text-sm font-bold text-white/85 hover:text-white"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-white/85 hover:text-white"
                 >
                   <span>Try cooking mode</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </div>
-          </div>
-        </section>
 
-        {/* 3. APPLE-CLEAN STEP MOTION REEL ON WARM PAPER */}
-        <section className="mx-auto max-w-[1120px] px-6 py-24 sm:py-32">
-          <div className="mx-auto max-w-[700px] text-center">
-            <h2 className="text-[clamp(2.2rem,4.5vw,3.75rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
-              Every stage, timed by sound.
-            </h2>
-          </div>
-
-          <div
-            onMouseEnter={() => setReelPaused(true)}
-            onMouseLeave={() => setReelPaused(false)}
-            className="mt-12 grid items-center gap-8 rounded-[32px] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm sm:p-10 lg:grid-cols-[1.25fr_1fr]"
-          >
-            <div className="relative aspect-video overflow-hidden rounded-2xl bg-[var(--surface-2)]">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentReel.id}
-                  initial={reducedMotion ? false : { opacity: 0, scale: 1.03 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reducedMotion ? undefined : { opacity: 0 }}
-                  transition={{ duration: 0.4, ease: EASE_OUT }}
-                  className="relative h-full w-full"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={currentReel.image}
-                    alt={currentReel.title}
-                    className="h-full w-full object-cover"
-                  />
-                  <span className="absolute bottom-3 right-3 rounded-full bg-black/78 px-3 py-1 text-xs font-bold tabular-nums text-white backdrop-blur-sm">
-                    {currentReel.duration}
-                  </span>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
+            {/* Right Copy & Listen / Read Mode Pills */}
             <div className="space-y-6">
-              <div className="flex flex-wrap gap-2">
-                {APPLE_REEL_STAGES.map((stage, idx) => {
-                  const active = idx === activeReel;
-                  return (
-                    <button
-                      key={stage.id}
-                      type="button"
-                      onClick={() => setActiveReel(idx)}
-                      className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
-                        active
-                          ? "bg-[var(--ink)] text-[var(--ink-inverse)]"
-                          : "bg-[var(--surface-2)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {stage.label}
-                    </button>
-                  );
-                })}
+              <h2 className="text-[clamp(2.1rem,4.2vw,3.4rem)] font-extrabold leading-[1.04] tracking-[-0.035em] text-[var(--ink)]">
+                <span className="rv-mark-butter">Two ways</span> to follow along.
+              </h2>
+              <p className="max-w-[42ch] text-base font-semibold leading-relaxed text-[var(--ink)]/85 sm:text-lg">
+                {copy.modesBody}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <span className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--surface)] px-5 text-sm font-extrabold text-[var(--ink)] shadow-sm">
+                  <Headphones className="h-4 w-4 text-[var(--accent-text)]" />
+                  <span>{copy.modeLabels[0]}</span>
+                </span>
+                <span className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--surface)]/80 px-5 text-sm font-extrabold text-[var(--ink)]">
+                  <BookOpen className="h-4 w-4 text-[var(--basil-text)]" />
+                  <span>{copy.modeLabels[1]}</span>
+                </span>
               </div>
-
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentReel.id}
-                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25, ease: EASE_OUT }}
-                  className="space-y-3"
-                >
-                  <h3 className="text-2xl font-extrabold tracking-[-0.03em] text-[var(--ink)] sm:text-3xl">
-                    {currentReel.title}
-                  </h3>
-                  <p className="text-base font-medium leading-relaxed text-[var(--ink-muted)]">
-                    {currentReel.line}
-                  </p>
-                </motion.div>
-              </AnimatePresence>
             </div>
           </div>
         </section>
 
-        {/* 4. SCROLLABLE EXPLORABLE DISHES RIGHT ON THE LANDING PAGE */}
-        <section className="w-full bg-[var(--surface)] px-6 py-24 sm:py-28">
-          <div className="mx-auto max-w-[1160px]">
-            <div className="flex flex-wrap items-end justify-between gap-6">
-              <h2 className="text-[clamp(2rem,4vw,3.2rem)] font-extrabold tracking-[-0.035em] text-[var(--ink)]">
-                Explore dishes
+        {/* 4. APPLE-CLEAN STEP MOTION REEL ("Every stage, timed by sound.") */}
+        <section className="w-full bg-[var(--surface)] px-6 py-20 sm:py-24">
+          <div className="mx-auto max-w-[1120px]">
+            <div className="mx-auto max-w-[700px] text-center">
+              <h2 className="text-[clamp(2.2rem,4.5vw,3.6rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
+                Every stage, timed by <span className="rv-hl-tomato">sound.</span>
               </h2>
-              <div className="flex flex-wrap items-center gap-2">
-                {LANDING_CATEGORIES.map((cat) => {
-                  const active = selectedCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`min-h-[40px] rounded-full px-4 text-sm font-bold transition-colors ${
-                        active
-                          ? "bg-[var(--ink)] text-[var(--ink-inverse)]"
-                          : "bg-[var(--surface-2)] text-[var(--ink-muted)] hover:bg-[var(--cream)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredDishes.map((dish) => (
-                <Link
-                  key={dish.slug}
-                  href={`/r/${dish.slug}`}
-                  className="group block space-y-3.5"
-                >
-                  <div className="relative aspect-video overflow-hidden rounded-2xl bg-[var(--cream)]">
+            <div
+              onMouseEnter={() => setReelPaused(true)}
+              onMouseLeave={() => setReelPaused(false)}
+              className="mt-12 grid items-center gap-8 rounded-[32px] border border-[var(--border)] bg-[var(--surface-2)] p-6 shadow-sm sm:p-10 lg:grid-cols-[1.25fr_1fr]"
+            >
+              <div className="relative aspect-video overflow-hidden rounded-2xl bg-[var(--cream)]">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentReel.id}
+                    initial={reducedMotion ? false : { opacity: 0, scale: 1.03 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reducedMotion ? undefined : { opacity: 0 }}
+                    transition={{ duration: 0.4, ease: EASE_OUT }}
+                    className="relative h-full w-full"
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={dish.image}
-                      alt={dish.title}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      src={currentReel.image}
+                      alt={currentReel.title}
+                      className="h-full w-full object-cover"
                     />
-                    <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/80 px-2 py-0.5 text-xs font-bold tabular-nums text-white">
-                      {dish.duration}
+                    <span className="rv-liquid-pill absolute bottom-3 right-3 rounded-full px-3 py-1 text-xs font-extrabold tabular-nums text-[var(--ink)]">
+                      {currentReel.duration}
                     </span>
-                  </div>
-                  <div className="space-y-1 px-0.5">
-                    <h3 className="text-lg font-bold tracking-[-0.02em] text-[var(--ink)] group-hover:underline">
-                      {dish.title}
-                    </h3>
-                    <div className="text-sm font-medium text-[var(--ink-muted)]">
-                      {dish.handle}
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
 
-            <div className="mt-12 flex justify-center">
-              <Link
-                href={ROUTES.feed}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--ink)] px-6 text-sm font-bold text-[var(--ink-inverse)] transition-transform hover:scale-[1.02]"
-              >
-                <span>See full feed</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              <div className="space-y-6">
+                <div className="flex flex-wrap gap-2">
+                  {APPLE_REEL_STAGES.map((stage, idx) => {
+                    const active = idx === activeReel;
+                    return (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        onClick={() => setActiveReel(idx)}
+                        className={`min-h-[38px] rounded-full px-4 text-xs font-extrabold transition-colors ${
+                          active
+                            ? "bg-[var(--ink)] text-[var(--ink-inverse)]"
+                            : "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--butter)]"
+                        }`}
+                      >
+                        {stage.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentReel.id}
+                    initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
+                    transition={{ duration: 0.25, ease: EASE_OUT }}
+                    className="space-y-3"
+                  >
+                    <h3 className="text-2xl font-extrabold tracking-[-0.03em] text-[var(--ink)] sm:text-3xl">
+                      {currentReel.title}
+                    </h3>
+                    <p className="text-base font-medium leading-relaxed text-[var(--ink-muted)]">
+                      {currentReel.line}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 5. SIMPLE YOUTUBE-STYLE CREATOR STUDIO SECTION */}
-        <section className="mx-auto max-w-[1120px] px-6 py-24 sm:py-28">
-          <div className="grid items-center gap-10 rounded-[32px] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-12 lg:grid-cols-2">
-            <div className="space-y-5">
-              <h2 className="text-[clamp(2rem,3.8vw,3rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-[var(--ink)]">
-                Upload a recipe in one scroll.
-              </h2>
-              <p className="max-w-[42ch] text-base font-medium leading-relaxed text-[var(--ink-muted)]">
-                Drop an audio file from your phone or record your voice, add a title, photos, and
-                publish — just like uploading a video.
-              </p>
-              <Link
-                href={ROUTES.studioNewRecipe}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--ink)] px-6 text-sm font-bold text-[var(--ink-inverse)] transition-transform hover:scale-[1.02]"
+        {/* 5. RESTORED COLORFUL UPLOAD STEP TILES ("Your recipe, in your voice.") */}
+        <section className="mx-auto max-w-[1120px] px-6 py-20 text-center sm:py-24">
+          <h2 className="text-[clamp(2.2rem,4.5vw,3.6rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
+            Your recipe, in <span className="rv-hl-tomato">your voice.</span>
+          </h2>
+
+          <ol className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-3">
+            {UPLOAD_STEPS.map((step) => (
+              <li
+                key={step.title}
+                className={`flex flex-col items-center rounded-[28px] p-8 text-center shadow-xs transition-transform duration-200 hover:-translate-y-1 ${step.tone}`}
               >
-                <span>{copy.share}</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+                <span
+                  className={`inline-flex h-16 w-16 items-center justify-center rounded-2xl shadow-xs ${step.iconBg}`}
+                >
+                  {step.kind === "audio" ? (
+                    <Mic className="h-7 w-7" />
+                  ) : step.kind === "photo" ? (
+                    <PenLine className="h-7 w-7" />
+                  ) : (
+                    <Upload className="h-7 w-7" />
+                  )}
+                </span>
+                <h3 className="mt-5 text-xl font-extrabold tracking-[-0.025em]">{step.title}</h3>
+                <p className="mt-2 max-w-[24ch] text-sm font-semibold opacity-80">{step.detail}</p>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-10">
+            <Link
+              href={ROUTES.studioNewRecipe}
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[var(--accent)] px-7 text-base font-extrabold text-[#0B0B0C] shadow-[0_10px_26px_rgba(242,112,92,0.34)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97]"
+            >
+              <Mic className="h-5 w-5" />
+              <span>{copy.share}</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+
+        {/* 6. RESTORED MADE FOR MESSY HANDS 4-CARD GRID */}
+        <section className="w-full bg-[var(--surface)] px-6 py-20 sm:py-24">
+          <div className="mx-auto max-w-[1120px]">
+            <h2 className="text-center text-[clamp(2rem,4vw,3.2rem)] font-extrabold tracking-[-0.035em] text-[var(--ink)]">
+              Made for <span className="rv-mark-butter">messy hands</span>
+            </h2>
+
+            <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {copy.items.map(([title, body, iconKind], idx) => (
+                <article
+                  key={title ?? idx}
+                  className="rounded-[28px] border border-[var(--border)] bg-[var(--surface-2)] p-6 transition-transform duration-200 hover:-translate-y-1"
+                >
+                  <span
+                    className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl ${
+                      FEATURE_TONES[idx % FEATURE_TONES.length]
+                    }`}
+                  >
+                    <FeatureIcon kind={iconKind ?? "hand"} />
+                  </span>
+                  <h3 className="mt-5 text-lg font-extrabold tracking-[-0.025em] text-[var(--ink)]">
+                    {title}
+                  </h3>
+                  <p className="mt-2 text-sm font-medium leading-relaxed text-[var(--ink-muted)]">
+                    {body}
+                  </p>
+                </article>
+              ))}
             </div>
-            <div className="overflow-hidden rounded-2xl bg-[var(--cream)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/recipes/studio-audio-kitchen.png"
-                alt="Studio kitchen microphone setup"
-                className="aspect-video w-full object-cover"
-              />
+          </div>
+        </section>
+
+        {/* 7. CLEAR DARK CLOSING CTA BAND */}
+        <section className="w-full bg-[#0B0B0C] px-6 py-24 text-center text-white sm:py-28">
+          <div className="mx-auto max-w-[780px] space-y-8">
+            <h2 className="text-[clamp(2.6rem,6vw,4.75rem)] font-extrabold leading-[0.96] tracking-[-0.04em]">
+              Your kitchen has <span className="text-[#F2705C]">a voice.</span>
+            </h2>
+            <div className="flex flex-wrap items-center justify-center gap-3.5">
+              <Link
+                href={ROUTES.feed}
+                className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#F2705C] px-7 text-base font-extrabold text-[#0B0B0C] shadow-[0_10px_26px_rgba(242,112,92,0.34)] transition-transform hover:scale-[1.03]"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>{copy.listen}</span>
+              </Link>
+              <Link
+                href={ROUTES.login}
+                className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-white px-7 text-base font-extrabold text-[#0B0B0C] transition-transform hover:scale-[1.03]"
+              >
+                <GoogleMarkSvg />
+                <span>Sign in with Google</span>
+              </Link>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-[var(--border)] bg-[var(--surface)] px-6 py-12 text-sm">
-        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-4">
-          <div className="inline-flex items-center gap-2.5 font-extrabold text-[var(--ink)]">
-            <span className="rv-brand-icon">
-              <BrandPotSvg />
-            </span>
-            <span>{appCopy.brandName}</span>
+      {/* STRUCTURED 4-COLUMN EDITORIAL FOOTER */}
+      <footer className="border-t border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-sm text-[var(--ink)]">
+        <div className="mx-auto grid max-w-[1160px] grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.8fr_1fr_1fr_1fr]">
+          <div className="space-y-3">
+            <a
+              href="#top"
+              className="inline-flex items-center gap-2.5 text-xl font-extrabold tracking-[-0.04em]"
+            >
+              <span className="rv-brand-icon">
+                <BrandPotSvg />
+              </span>
+              <span>{BRAND_NAME}</span>
+            </a>
+            <p className="max-w-[30ch] text-sm font-medium text-[var(--ink-muted)]">
+              Audio-first recipes crafted by home cooks so your hands stay in the dish.
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-6 font-semibold text-[var(--ink-muted)]">
-            <Link href={ROUTES.feed} className="hover:text-[var(--ink)]">
-              Feed
-            </Link>
-            <Link href={ROUTES.explore} className="hover:text-[var(--ink)]">
-              Explore
-            </Link>
-            <Link href={ROUTES.studioNewRecipe} className="hover:text-[var(--ink)]">
-              Upload
-            </Link>
-            <Link href={ROUTES.dawat} className="hover:text-[var(--ink)]">
-              Dawat
-            </Link>
+
+          <div className="space-y-2.5">
+            <h2 className="text-base font-extrabold tracking-[-0.02em]">{copy.footer[0]}</h2>
+            <div className="flex flex-col gap-2 font-semibold text-[var(--ink-muted)]">
+              <Link href={ROUTES.feed} className="hover:text-[var(--ink)]">
+                Home Feed
+              </Link>
+              <Link href={ROUTES.explore} className="hover:text-[var(--ink)]">
+                Explore
+              </Link>
+              <Link href={ROUTES.trending} className="hover:text-[var(--ink)]">
+                Trending
+              </Link>
+              <Link href={ROUTES.fridge} className="hover:text-[var(--ink)]">
+                What&apos;s in my fridge
+              </Link>
+            </div>
           </div>
+
+          <div className="space-y-2.5">
+            <h2 className="text-base font-extrabold tracking-[-0.02em]">{copy.footer[1]}</h2>
+            <div className="flex flex-col gap-2 font-semibold text-[var(--ink-muted)]">
+              <Link href={ROUTES.studioNewRecipe} className="hover:text-[var(--ink)]">
+                {copy.share}
+              </Link>
+              <Link href={ROUTES.studio} className="hover:text-[var(--ink)]">
+                Creator Studio
+              </Link>
+              <Link href={ROUTES.dawat} className="hover:text-[var(--ink)]">
+                Dawat planner
+              </Link>
+              <Link href={ROUTES.vaults} className="hover:text-[var(--ink)]">
+                Family vaults
+              </Link>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <h2 className="text-base font-extrabold tracking-[-0.02em]">{copy.footer[2]}</h2>
+            <div className="flex flex-col gap-2 font-semibold text-[var(--ink-muted)]">
+              <Link href={ROUTES.about} className="hover:text-[var(--ink)]">
+                {copy.about}
+              </Link>
+              <Link href={ROUTES.howItWorks} className="hover:text-[var(--ink)]">
+                {copy.how}
+              </Link>
+              <Link href={ROUTES.privacy} className="hover:text-[var(--ink)]">
+                Privacy
+              </Link>
+              <Link href={ROUTES.terms} className="hover:text-[var(--ink)]">
+                Terms
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-auto mt-10 flex max-w-[1160px] flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs font-bold text-[var(--ink-muted)]">
+          <span>{`© ${BRAND_NAME}`}</span>
+          <a href="#top" className="hover:text-[var(--ink)]">
+            {copy.back}
+          </a>
         </div>
       </footer>
     </div>

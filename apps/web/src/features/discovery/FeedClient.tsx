@@ -237,7 +237,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
       {/* Editorial Header */}
       <header className="flex flex-wrap items-end justify-between gap-4 pt-2">
         <h1 className="type-h1 text-[color:var(--text)]">
-          Fresh voices in the kitchen
+          Fresh <span className="rv-hl-tomato">voices</span> in the kitchen
         </h1>
         <Button
           type="button"

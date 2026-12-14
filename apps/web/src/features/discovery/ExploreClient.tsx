@@ -173,16 +173,17 @@ export function ExploreClient() {
         </div>
       </div>
 
-      {/* Clean Spacious Header */}
+      {/* Clean Spacious Colorful Header */}
       <header className="flex flex-wrap items-end justify-between gap-4 pb-2">
         <h1 className="type-h1 text-[color:var(--text)]">
-          {copy.discovery.exploreTitle}
+          Discover <span className="rv-hl-tomato">voices</span> &amp;{" "}
+          <span className="rv-mark-butter">kitchens</span>
         </h1>
         <Link
           href={ROUTES.fridge}
-          className="ui-touch-target inline-flex items-center gap-2 rounded-full bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[color:var(--text)] ring-1 ring-[var(--border)] transition-colors hover:bg-[var(--cream)]"
+          className="ui-touch-target inline-flex items-center gap-2 rounded-full bg-[var(--butter)] px-5 py-2.5 text-sm font-bold text-[var(--butter-text,#6B4E08)] shadow-sm ring-1 ring-black/10 transition-transform duration-150 hover:scale-[1.02] dark:ring-white/15"
         >
-          <Refrigerator className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          <Refrigerator className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           <span>{copy.discovery.fridgeShortcut}</span>
         </Link>
       </header>

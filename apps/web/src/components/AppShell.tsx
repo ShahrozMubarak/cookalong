@@ -475,7 +475,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <RouteProgressBar />
       <SkipLink href="#main-content" label={copy.shell.skipToMain} />
 
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-[14px] backdrop-saturate-150">
+      <header className="rv-liquid-glass sticky top-0 z-30 border-x-0 border-t-0">
         <div className="relative flex h-14 w-full items-center justify-between gap-2 px-3 sm:px-4 lg:h-16 lg:gap-4 lg:px-5">
           {/* Left: Sidebar toggle (desktop) + Brand */}
           <div className="flex items-center gap-2 shrink-0 lg:gap-3">
@@ -633,10 +633,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Search aria-hidden="true" strokeWidth={2} className="h-5 w-5" />
             </button>
 
-            {/* Desktop Ink + Create pill goes straight to YouTube-simple upload */}
+            {/* Desktop warm Tomato + Create pill */}
             <Link
               href={ROUTES.studioNewRecipe}
-              className="hidden lg:inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--ink)] px-4 text-sm font-bold text-[var(--ink-inverse)] shadow-xs transition-transform duration-150 hover:scale-[1.02] active:scale-[0.97]"
+              className="hidden lg:inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-extrabold text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] transition-transform duration-150 hover:scale-[1.02] hover:bg-[var(--accent-press)] active:scale-[0.97]"
             >
               <Plus aria-hidden="true" strokeWidth={2.5} className="h-4 w-4" />
               <span>{copy.nav.create}</span>
@@ -686,7 +686,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href={ROUTES.login}
-                className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm font-bold text-[color:var(--ink,var(--text))] transition-all duration-150 hover:bg-[var(--cream)] active:scale-[0.97]"
+                className="rv-liquid-pill inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-bold text-[color:var(--ink,var(--text))]"
               >
                 <GoogleMiniMark />
                 <span>Sign in</span>
@@ -1040,8 +1040,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={tab.active ? "page" : undefined}
                 className="flex min-h-[56px] items-center justify-center py-1.5"
               >
-                <span className="inline-flex h-11 w-12 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--ink-inverse)] shadow-sm transition-transform duration-150 active:scale-[0.94]">
-                  <TabIcon aria-hidden="true" strokeWidth={2.5} className="h-5 w-5" />
+                <span className="inline-flex h-11 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.34)] transition-transform duration-150 active:scale-[0.94]">
+                  <TabIcon aria-hidden="true" strokeWidth={2.6} className="h-5 w-5" />
                 </span>
               </Link>
             );

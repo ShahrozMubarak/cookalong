@@ -213,8 +213,8 @@ export function DawatPlannerClient() {
   return (
     <div className="mx-auto max-w-3xl space-y-10 px-4 py-8 sm:px-6">
       <header>
-        <h1 className="text-3xl font-extrabold tracking-[-0.03em] text-[var(--color-text)]">
-          {copy.dawat.title}
+        <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-[var(--color-text)]">
+          Dawat <span className="rv-hl-tomato">Planner</span>
         </h1>
       </header>
 
