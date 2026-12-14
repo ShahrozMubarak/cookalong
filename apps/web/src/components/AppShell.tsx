@@ -52,7 +52,6 @@ import {
   notificationsKeys,
   searchKeys,
   sessionKeys,
-  studioKeys,
 } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 import { useCookingStore } from "@/stores/cookingStore";
@@ -169,7 +168,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { notify } = useToast();
-  const { user, status, role, credits, clearSession } = useSession();
+  const { user, status, role, clearSession } = useSession();
   const isAuthenticated = status === "authed" && user !== null;
   const isCreator = role === "creator" || role === "admin";
   const isModerator = role === "moderator" || role === "admin";
@@ -280,17 +279,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
   });
 
-  const creditsQuery = useQuery({
-    queryKey: studioKeys.aiUsage(),
-    enabled: !bypassShell && isAuthenticated && isCreator,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const api = getApiClient();
-      const res = await api.GET("/v1/me/ai/credits");
-      return res.data?.balance ?? credits ?? 0;
-    },
-  });
-
   const accountMenuItems = useMemo(() => {
     if (!user) return [];
     const items: Array<{ label: string; onSelect: () => void }> = [
@@ -388,7 +376,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const sectionNav = getSectionNav(pathname);
   const unreadCount = notificationsQuery.data ?? 0;
-  const creditsBalance = creditsQuery.data ?? credits ?? undefined;
   const canPromptSwUpdate =
     swUpdateWaiting && cookingSessionId === null && recorderStatus !== "recording";
   const showInstallBanner = installPromptAvailable && !installDismissed;
@@ -646,24 +633,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Search aria-hidden="true" strokeWidth={2} className="h-5 w-5" />
             </button>
 
-            {/* Creator AI Credits pill (xl+) */}
-            {isAuthenticated && isCreator && creditsBalance !== undefined ? (
-              <Link
-                href="/studio/ai"
-                prefetch={false}
-                aria-label={copy.shell.creditsLabel}
-                className="hidden xl:inline-flex"
-              >
-                <Badge tone="warn">{`${copy.shell.creditsLabel}: ${creditsBalance}`}</Badge>
-              </Link>
-            ) : null}
-
-            {/* Desktop Ink + Create pill (dialed-back red) */}
+            {/* Desktop Ink + Create pill goes straight to YouTube-simple upload */}
             <Link
-              href={ROUTES.studio}
+              href={ROUTES.studioNewRecipe}
               className="hidden lg:inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--ink)] px-4 text-sm font-bold text-[var(--ink-inverse)] shadow-xs transition-transform duration-150 hover:scale-[1.02] active:scale-[0.97]"
             >
-              <Plus aria-hidden="true" strokeWidth={2.5} className="h-4 w-4 text-[var(--sun,#F4DA47)]" />
+              <Plus aria-hidden="true" strokeWidth={2.5} className="h-4 w-4" />
               <span>{copy.nav.create}</span>
             </Link>
 
@@ -684,9 +659,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : null}
             </Link>
 
-            {/* Light switch cord (md+) */}
-            <div data-testid="desktop-cord-slot" className="hidden md:flex items-center">
-              <LightSwitchCord />
+            {/* Hanging pull-string cord (md+) */}
+            <div data-testid="desktop-cord-slot" className="hidden md:flex items-start">
+              <LightSwitchCord variant="hanging" />
             </div>
 
             {/* Auth: Sign in with Google pill OR User Avatar dropdown */}
@@ -1028,7 +1003,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           },
           {
             key: "create",
-            href: ROUTES.studio,
+            href: ROUTES.studioNewRecipe,
             label: "Create",
             icon: Plus,
             active: pathname.startsWith("/studio"),

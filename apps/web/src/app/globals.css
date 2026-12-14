@@ -47,14 +47,6 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-.font-hero-display {
-  font-family: var(--font-hero-display), "Inter Variable", system-ui, sans-serif;
-}
-
-.font-editorial-serif {
-  font-family: var(--font-editorial-serif), Georgia, serif;
-}
-
 .type-display {
   font-size: var(--text-display);
   font-weight: 800;
@@ -158,6 +150,11 @@ h3 {
 
 .rv-scrollbar-hide::-webkit-scrollbar {
   display: none;
+}
+
+/* Organic ink-bleed View Transition reveal when pulling the light-switch cord */
+html[data-ink-transition="1"]::view-transition-new(root) {
+  filter: url(#rv-ink-transition);
 }
 
 /* RecipeVoice Stage 1 shared editorial primitives */

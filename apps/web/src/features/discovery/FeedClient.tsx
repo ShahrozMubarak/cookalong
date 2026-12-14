@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, Flame, Play, RefreshCw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { ChevronDown, Flame, Play, RefreshCw, UtensilsCrossed } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { copy, ROUTES } from "@cookalong/config";
@@ -235,16 +235,10 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
       </div>
 
       {/* Editorial Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4 pt-1">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cream)] px-3 py-1 text-xs font-bold text-[var(--accent-text,#C83E2B)]">
-            <Sparkles className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-            <span>{copy.discovery.feedTitle}</span>
-          </div>
-          <h1 className="type-h1 text-[color:var(--text)]">
-            Fresh <span className="text-[var(--accent-text,#C83E2B)]">voices</span> in the kitchen
-          </h1>
-        </div>
+      <header className="flex flex-wrap items-end justify-between gap-4 pt-2">
+        <h1 className="type-h1 text-[color:var(--text)]">
+          Fresh voices in the kitchen
+        </h1>
         <Button
           type="button"
           variant="secondary"

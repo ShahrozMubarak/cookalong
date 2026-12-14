@@ -122,7 +122,7 @@ describe("Stage 5: AppShell & PWA banners", () => {
 
     await waitFor(() => {
       expect(screen.getByText(copy.auth.unverifiedNotice)).toBeInTheDocument();
-      expect(screen.getByText(/AI credits: 85/i)).toBeInTheDocument();
+      expect(screen.queryByText(/AI credits: 85/i)).not.toBeInTheDocument();
     });
     expect(screen.getByRole("navigation", { name: copy.shell.studioNavLabel })).toBeInTheDocument();
     expect(screen.getByLabelText(copy.shell.miniPlayerLabel)).toHaveTextContent("Chicken Biryani");

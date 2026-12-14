@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Pause, Play, Share2, Sparkles } from "lucide-react";
+import { Bookmark, Pause, Play, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -93,31 +93,6 @@ function getStepCount(recipe: RecipeCardItem): number {
   return Math.max(2, Math.min(12, Math.round(recipe.total_min / 8)));
 }
 
-function getDisplayRating(recipe: RecipeCardItem, ratingAvg?: number): string {
-  if (typeof ratingAvg === "number" && Number.isFinite(ratingAvg)) {
-    return ratingAvg.toFixed(1);
-  }
-  const scores = [4.7, 4.8, 4.9, 4.8, 4.6, 4.9];
-  const pick = scores[hashSeed(recipe.slug || recipe.id) % scores.length] ?? 4.8;
-  return pick.toFixed(1);
-}
-
-function getDisplayCooks(recipe: RecipeCardItem): string {
-  const count =
-    typeof recipe.cooks_count === "number" && recipe.cooks_count >= 0
-      ? recipe.cooks_count
-      : 320 + (hashSeed(recipe.slug || recipe.id) % 24) * 140;
-  if (count >= 1000) {
-    return `${(count / 1000).toFixed(1)}k cooks`;
-  }
-  return `${count} cooks`;
-}
-
-function formatDifficulty(difficulty: string): string {
-  if (!difficulty) return "";
-  return difficulty.charAt(0).toUpperCase() + difficulty.slice(1).toLowerCase();
-}
-
 export function triggerSaveFly(sourceEl: HTMLElement | null, reducedMotion: boolean): void {
   if (typeof document === "undefined") return;
   const target =
@@ -175,8 +150,6 @@ export function triggerSaveFly(sourceEl: HTMLElement | null, reducedMotion: bool
 export function RecipeCard({
   recipe,
   rank,
-  ratingAvg,
-  reasonLabel,
   missingCount,
   onAfterClick,
   extraFooter,
@@ -213,8 +186,6 @@ export function RecipeCard({
   const coverUrl = getRecipeCoverUrl(recipe);
   const stepCount = getStepCount(recipe);
   const durationBadge = `${recipe.total_min}m · ${stepCount} ${stepCount === 1 ? "step" : "steps"}`;
-  const ratingText = getDisplayRating(recipe, ratingAvg);
-  const cooksText = getDisplayCooks(recipe);
   const initials = getCreatorInitials(recipe.creator.display_name, recipe.creator.handle);
 
   useEffect(() => {
@@ -292,15 +263,6 @@ export function RecipeCard({
     setPlayerPlaying(!playerPlaying);
   };
 
-  const handleShare = async () => {
-    const url =
-      typeof window !== "undefined" ? `${window.location.origin}/r/${recipe.slug}` : `/r/${recipe.slug}`;
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url).catch(() => undefined);
-    }
-    notify({ title: copy.recipe.linkCopied, tone: "success" });
-  };
-
   return (
     <article
       ref={cardRef}
@@ -336,18 +298,11 @@ export function RecipeCard({
             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/15"
           />
 
-          {/* Top-left subtle contextual pills (only when relevant) */}
+          {/* Top-left subtle contextual pills (only AI / Downloaded / Missing when relevant) */}
           <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-wrap items-center gap-1.5">
             {rank !== undefined ? (
               <span className="inline-flex items-center rounded-full bg-[var(--butter,#F6E3A1)] px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-[#0B0B0C] shadow-sm">
                 {`#${rank}`}
-              </span>
-            ) : null}
-            {recipe.cuisine?.name ? (
-              <span className="inline-flex items-center rounded-full bg-black/62 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">
-                {recipe.difficulty
-                  ? `${recipe.cuisine.name} · ${formatDifficulty(recipe.difficulty)}`
-                  : recipe.cuisine.name}
               </span>
             ) : null}
             {recipe.cover_is_ai ? (
@@ -431,13 +386,8 @@ export function RecipeCard({
           {initials}
         </Link>
 
-        {/* Center: 2-line Bold Title + Creator Handle · Warm Amber Rating · Cooks */}
+        {/* Center: Clean 2-line Bold Title + Creator Handle (no ratings or micro-clutter) */}
         <div className="min-w-0 flex-1 space-y-1">
-          {reasonLabel ? (
-            <div className="text-[11px] font-bold tracking-tight text-[var(--accent-text,#C83E2B)]">
-              {reasonLabel}
-            </div>
-          ) : null}
           <h3 className="line-clamp-2 text-[16px] font-bold leading-snug tracking-[-0.015em] text-[color:var(--text)]">
             <Link
               href={`/r/${recipe.slug}`}
@@ -447,31 +397,25 @@ export function RecipeCard({
               {recipe.title}
             </Link>
           </h3>
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-medium text-[var(--ink-muted,#524E48)]">
+          <div className="text-[13px] font-medium text-[var(--ink-muted,#524E48)]">
             <Link
               href={`/u/${recipe.creator.handle}`}
               className="truncate transition-colors hover:text-[color:var(--text)] hover:underline"
             >
               {`@${recipe.creator.handle}`}
             </Link>
-            <span aria-hidden="true">·</span>
-            <span className="font-semibold tabular-nums text-[var(--amber,#D97706)]">
-              {`★ ${ratingText}`}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{cooksText}</span>
           </div>
         </div>
 
-        {/* Right: Crisp Save & Share Icon Buttons */}
-        <div className="flex shrink-0 items-center gap-0.5">
+        {/* Right: Single clean Save Icon Button */}
+        <div className="flex shrink-0 items-center">
           <button
             type="button"
             aria-label={saved ? copy.recipe.saved : copy.recipe.save}
             aria-pressed={saved}
             title={saved ? copy.recipe.saved : copy.recipe.save}
             onClick={() => void handleToggleSave()}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-150 active:scale-[0.94] focus-visible:outline-[2px] focus-visible:outline-[var(--accent,#F2705C)] focus-visible:outline-offset-2 ${
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-150 active:scale-[0.94] focus-visible:outline-[2px] focus-visible:outline-[var(--accent,#F2705C)] focus-visible:outline-offset-2 ${
               saved
                 ? "bg-[var(--blush,#F6D2C9)] text-[var(--accent-text,#C83E2B)]"
                 : "text-[var(--ink-muted,#524E48)] hover:bg-[var(--cream)] hover:text-[color:var(--text)]"
@@ -489,16 +433,6 @@ export function RecipeCard({
                 fill={saved ? "currentColor" : "none"}
               />
             </motion.span>
-          </button>
-
-          <button
-            type="button"
-            aria-label={`${copy.recipe.share}: ${recipe.title}`}
-            title={copy.recipe.share}
-            onClick={() => void handleShare()}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-muted,#524E48)] transition-colors duration-150 hover:bg-[var(--cream)] hover:text-[color:var(--text)] active:scale-[0.94] focus-visible:outline-[2px] focus-visible:outline-[var(--accent,#F2705C)] focus-visible:outline-offset-2"
-          >
-            <Share2 className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
           </button>
         </div>
       </div>

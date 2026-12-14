@@ -12,7 +12,6 @@ import {
   Flame,
   FolderPlus,
   Heart,
-  Leaf,
   Mic,
   MoreHorizontal,
   Pause,
@@ -20,7 +19,6 @@ import {
   Share2,
   ShoppingCart,
   Sparkles,
-  Star,
   UserPlus,
   Volume2,
 } from "lucide-react";
@@ -34,7 +32,6 @@ import { usePlayerStore } from "@/stores/playerStore";
 
 export function RecipeHeader({
   recipe,
-  ratingSummary,
   following,
   saved = false,
   liked = false,
@@ -245,39 +242,21 @@ export function RecipeHeader({
         ) : null}
       </figure>
 
-      {/* Title & warm culinary metadata badges */}
-      <div className="relative z-10 space-y-3">
-        <h1 className="text-[clamp(1.65rem,3vw,2.35rem)] font-extrabold leading-[1.1] tracking-[-0.025em] text-[color:var(--text)] [text-wrap:balance]">
+      {/* Clean Title & Essential Info (no star rating clutter) */}
+      <div className="relative z-10 space-y-2.5">
+        <h1 className="text-[clamp(1.75rem,3.2vw,2.45rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-[color:var(--text)] [text-wrap:balance]">
           {recipe.title}
         </h1>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--butter,#F6E3A1)] px-3 py-1.5 text-[var(--butter-text,#6B4E08)]">
-            <Star aria-hidden="true" className="h-3.5 w-3.5 fill-current text-[var(--amber,#D97706)]" />
-            {ratingSummary && ratingSummary.count > 0
-              ? `${ratingSummary.avg.toFixed(1)} ★ (${ratingSummary.count})`
-              : "New"}
+        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--ink-muted,#524E48)]">
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <Clock aria-hidden="true" className="h-4 w-4" />
+            {`${recipe.total_min} min`}
           </span>
-
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cream,#F3E7D3)] px-3 py-1.5 text-[color:var(--text)]">
-            <Clock aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-text,#C83E2B)]" />
-            {`${recipe.total_min} min · ${recipe.difficulty}`}
-          </span>
-
-          {recipe.diets.map((diet) => (
-            <span
-              key={`diet-${diet}`}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--basil,var(--sage))] px-3 py-1.5 text-[var(--basil-text,#225430)]"
-            >
-              <Leaf aria-hidden="true" className="h-3.5 w-3.5" />
-              {diet}
-            </span>
-          ))}
-
           {recipe.allergens.map((allergen) => (
             <span
               key={`allergen-${allergen}`}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--blush,#F6D2C9)] px-3 py-1.5 text-[var(--blush-text,#7C2D22)]"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--blush,#F6D2C9)] px-3 py-1 text-xs font-bold text-[var(--blush-text,#7C2D22)]"
             >
               <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
               {`Contains: ${allergen}`}

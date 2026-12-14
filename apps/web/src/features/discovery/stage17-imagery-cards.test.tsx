@@ -56,7 +56,7 @@ describe("UI Stage 17 — YouTube-style RecipeCard, real food imagery, voice pre
     expect(img).toHaveAttribute("src", "/images/recipes/lahori-chicken-karahi.png");
     expect(screen.getByText("35m · 4 steps")).toBeInTheDocument();
     expect(screen.getByText("@zainab")).toBeInTheDocument();
-    expect(screen.getByText("★ 4.9")).toBeInTheDocument();
+    expect(screen.queryByText(/★/)).not.toBeInTheDocument();
     expect(screen.getByText("AI generated")).toBeInTheDocument();
   });
 

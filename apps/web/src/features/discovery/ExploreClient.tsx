@@ -9,7 +9,6 @@ import {
   Refrigerator,
   Salad,
   Soup,
-  Sparkles,
   Sunrise,
   UtensilsCrossed,
 } from "lucide-react";
@@ -174,25 +173,16 @@ export function ExploreClient() {
         </div>
       </div>
 
-      {/* Header with Colorful Highlighted Words + Fridge Shortcut */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-6">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--basil,#BFD8B4)] px-3 py-1 text-xs font-bold text-[var(--basil-text,#225430)]">
-            <Sparkles className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-            <span>{copy.discovery.exploreTitle}</span>
-          </div>
-          <h1 className="type-h1 text-[color:var(--text)]">
-            Discover <span className="text-[var(--accent-text,#C83E2B)]">voices</span> &amp;{" "}
-            <span className="rounded-lg bg-[var(--butter)] px-2 py-0.5 text-[var(--butter-text,#6B4E08)]">
-              kitchens
-            </span>
-          </h1>
-        </div>
+      {/* Clean Spacious Header */}
+      <header className="flex flex-wrap items-end justify-between gap-4 pb-2">
+        <h1 className="type-h1 text-[color:var(--text)]">
+          {copy.discovery.exploreTitle}
+        </h1>
         <Link
           href={ROUTES.fridge}
-          className="ui-touch-target inline-flex items-center gap-2 rounded-full bg-[var(--butter)] px-5 py-2.5 text-sm font-bold text-[var(--butter-text,#6B4E08)] shadow-sm ring-1 ring-black/10 transition-transform duration-150 hover:scale-[1.02] dark:ring-white/15"
+          className="ui-touch-target inline-flex items-center gap-2 rounded-full bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[color:var(--text)] ring-1 ring-[var(--border)] transition-colors hover:bg-[var(--cream)]"
         >
-          <Refrigerator className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+          <Refrigerator className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           <span>{copy.discovery.fridgeShortcut}</span>
         </Link>
       </header>

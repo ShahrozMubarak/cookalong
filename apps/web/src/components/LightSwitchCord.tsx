@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring } from "motion/react";
 import { copy } from "@cookalong/config";
-import { SPRING, DURATION_MS, useReducedMotionPolicy } from "@/lib/motion";
+import { SPRING, useReducedMotionPolicy } from "@/lib/motion";
 import { resolveEffectiveTheme, THEME_STORAGE_KEY, useUiStore } from "@/stores/uiStore";
 
 const PULL_TRIGGER_PX = 28;
@@ -52,13 +52,13 @@ type DocWithViewTransition = Document & {
 
 export interface LightSwitchCordProps {
   className?: string;
-  variant?: "header" | "inline";
+  variant?: "header" | "inline" | "hanging";
   testId?: string;
 }
 
 export function LightSwitchCord({
   className = "",
-  variant = "header",
+  variant = "hanging",
   testId = "light-switch-cord",
 }: LightSwitchCordProps) {
   const themePreference = useUiStore((s) => s.themePreference);
@@ -145,12 +145,16 @@ export function LightSwitchCord({
     }
 
     const rect = buttonRef.current?.getBoundingClientRect();
-    const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 32;
-    const y = rect ? rect.top + rect.height / 2 : 24;
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 48;
+    const y = rect ? rect.bottom - 12 : 96;
     const maxRadius = Math.hypot(
       Math.max(x, window.innerWidth - x),
       Math.max(y, window.innerHeight - y),
     );
+
+    // Transiently apply an organic SVG ink-bleed edge to the expanding theme layer.
+    const rootEl = document.documentElement;
+    rootEl.dataset.inkTransition = "1";
 
     try {
       const transition = doc.startViewTransition(() => {
@@ -159,11 +163,13 @@ export function LightSwitchCord({
       });
       transition.finished
         .then(() => {
+          delete rootEl.dataset.inkTransition;
           if (pendingThemeRef.current === nextTheme) {
             pendingThemeRef.current = null;
           }
         })
         .catch(() => {
+          delete rootEl.dataset.inkTransition;
           if (pendingThemeRef.current === nextTheme) {
             pendingThemeRef.current = null;
             commitTheme(nextTheme);
@@ -174,17 +180,20 @@ export function LightSwitchCord({
           if (typeof document.documentElement.animate !== "function") return;
           document.documentElement.animate(
             {
-              clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`],
+              clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius * 1.12}px at ${x}px ${y}px)`],
             },
             {
-              duration: DURATION_MS.base,
+              duration: 650,
               easing: "cubic-bezier(0.22, 1, 0.36, 1)",
               pseudoElement: "::view-transition-new(root)",
             },
           );
         })
-        .catch(() => undefined);
+        .catch(() => {
+          delete rootEl.dataset.inkTransition;
+        });
     } catch {
+      delete rootEl.dataset.inkTransition;
       pendingThemeRef.current = null;
       commitTheme(nextTheme);
     }
@@ -262,38 +271,75 @@ export function LightSwitchCord({
     toggleTheme();
   };
 
+  const isHanging = variant === "hanging";
+
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      data-testid={testId}
-      aria-pressed={isDark}
-      aria-label={copy.theme.toggleLabel}
-      title={copy.theme.pullHint}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={(e) => finishPointerDrag(e, false)}
-      onPointerCancel={(e) => finishPointerDrag(e, true)}
-      onKeyDown={handleKeyDown}
-      onClick={handleClick}
-      className={`group relative inline-flex min-h-[44px] min-w-[44px] touch-none select-none flex-col items-center justify-start rounded-[var(--radius-pill)] focus-visible:outline-[3px] focus-visible:outline-[var(--text)] focus-visible:outline-offset-2 ${
-        variant === "inline" ? "border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5" : "pt-0.5"
-      } ${className}`}
-    >
-      <motion.span
-        aria-hidden="true"
-        style={reducedMotion ? undefined : { y: displayedY }}
-        className="flex flex-col items-center"
+    <>
+      {/* Hidden SVG turbulence filter used for the organic ink-bleed theme reveal */}
+      <svg aria-hidden="true" className="pointer-events-none fixed h-0 w-0 overflow-hidden">
+        <defs>
+          <filter id="rv-ink-transition" x="-20%" y="-20%" width="140%" height="140%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="3" seed="7" result="noise" />
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="52" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+      </svg>
+
+      <button
+        ref={buttonRef}
+        type="button"
+        data-testid={testId}
+        aria-pressed={isDark}
+        aria-label={copy.theme.toggleLabel}
+        title={copy.theme.pullHint}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishPointerDrag(e, false)}
+        onPointerCancel={(e) => finishPointerDrag(e, true)}
+        onKeyDown={handleKeyDown}
+        onClick={handleClick}
+        className={`group relative inline-flex min-w-[44px] touch-none select-none flex-col items-center justify-start focus-visible:outline-[3px] focus-visible:outline-[var(--text)] focus-visible:outline-offset-2 ${
+          variant === "inline"
+            ? "min-h-[44px] rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5"
+            : isHanging
+              ? "h-10 overflow-visible pt-0"
+              : "min-h-[44px] rounded-[var(--radius-pill)] pt-0.5"
+        } ${className}`}
       >
-        <span className="block h-3.5 w-[2px] rounded-full bg-[var(--ink)]" />
-        <span className="flex h-5 w-3 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--canvas)] transition-transform duration-150 group-hover:scale-105">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              isDark ? "bg-[var(--accent)]" : "bg-[var(--ink)]"
-            }`}
-          />
-        </span>
-      </motion.span>
-    </button>
+        <motion.span
+          aria-hidden="true"
+          style={reducedMotion ? undefined : { y: displayedY }}
+          className={
+            isHanging
+              ? "pointer-events-auto flex flex-col items-center pt-5"
+              : "flex flex-col items-center"
+          }
+        >
+          {isHanging ? (
+            <>
+              <span className="block h-20 w-[1.5px] bg-[var(--ink)]/65 transition-all duration-200 group-hover:h-24 group-hover:bg-[var(--ink)] sm:h-28 sm:group-hover:h-32" />
+              <span className="flex h-6 w-3.5 items-center justify-center rounded-full border-[1.5px] border-[var(--ink)] bg-[var(--surface)] shadow-sm transition-transform duration-150 group-hover:scale-110">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isDark ? "bg-[var(--sun,#F4DA47)]" : "bg-[var(--ink)]"
+                  }`}
+                />
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="block h-3.5 w-[2px] rounded-full bg-[var(--ink)]" />
+              <span className="flex h-5 w-3 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--canvas)] transition-transform duration-150 group-hover:scale-105">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isDark ? "bg-[var(--accent)]" : "bg-[var(--ink)]"
+                  }`}
+                />
+              </span>
+            </>
+          )}
+        </motion.span>
+      </button>
+    </>
   );
 }
