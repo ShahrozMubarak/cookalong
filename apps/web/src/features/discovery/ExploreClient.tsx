@@ -35,14 +35,12 @@ interface ExploreCategoriesResponse {
 
 const EXPLORE_CATEGORY_CHIPS = [
   { id: "all", label: "All" },
-  { id: "pakistani", label: "Pakistani" },
-  { id: "indian", label: "Indian" },
-  { id: "halal", label: "Halal" },
+  { id: "italian", label: "Italian" },
+  { id: "japanese", label: "Japanese" },
+  { id: "french", label: "French" },
   { id: "quick", label: "Quick" },
   { id: "vegetarian", label: "Vegetarian" },
-  { id: "breakfast", label: "Breakfast" },
   { id: "desserts", label: "Desserts" },
-  { id: "bbq", label: "BBQ" },
 ] as const;
 
 type ExploreCategoryId = (typeof EXPLORE_CATEGORY_CHIPS)[number]["id"];
@@ -92,20 +90,16 @@ function matchesExploreCategory(recipe: RecipeCardItem, category: ExploreCategor
   switch (category) {
     case "quick":
       return recipe.total_min <= 25;
-    case "halal":
-      return diets.includes("halal");
     case "vegetarian":
       return diets.includes("vegetarian") || diets.includes("vegan");
-    case "pakistani":
-      return cuisineSlug === "pakistani" || haystack.includes("lahori") || haystack.includes("karahi");
-    case "indian":
-      return cuisineSlug === "indian" || haystack.includes("hyderabadi") || haystack.includes("butter chicken");
-    case "breakfast":
-      return cuisineSlug === "breakfast" || haystack.includes("chai") || haystack.includes("lassi");
+    case "italian":
+      return cuisineSlug === "italian" || haystack.includes("tagliatelle") || haystack.includes("risotto");
+    case "japanese":
+      return cuisineSlug === "japanese" || haystack.includes("salmon") || haystack.includes("miso");
+    case "french":
+      return cuisineSlug === "french" || haystack.includes("lemon herb") || haystack.includes("chicken");
     case "desserts":
-      return cuisineSlug === "desserts" || haystack.includes("halwa") || haystack.includes("sweet");
-    case "bbq":
-      return cuisineSlug === "bbq" || haystack.includes("kabab") || haystack.includes("tikka");
+      return cuisineSlug === "desserts" || haystack.includes("tiramisu") || haystack.includes("matcha");
     default:
       return true;
   }
@@ -154,10 +148,10 @@ export function ExploreClient() {
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setActiveCategory(chip.id)}
-                className={`shrink-0 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm font-bold tracking-[-0.01em] transition-all duration-150 active:scale-[0.97] ${
+                className={`shrink-0 inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold tracking-[-0.01em] transition-all duration-150 active:scale-[0.97] ${
                   isActive
-                    ? "border-[var(--ink)] bg-[var(--ink)] text-[color:var(--text-inverse)] shadow-sm"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[color:var(--text)] hover:border-[var(--border-strong)] hover:bg-[var(--cream)]"
+                    ? "bg-[var(--ink)] text-[color:var(--text-inverse)] shadow-sm"
+                    : "rv-liquid-pill text-[color:var(--text)]"
                 }`}
               >
                 {isActive && chip.id !== "all" ? (

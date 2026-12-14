@@ -17,10 +17,10 @@ import { COOKING_STEP_IMAGES } from "@/lib/recipeMedia";
 import { AudioRecorderWidget } from "./media/AudioRecorderWidget";
 
 const PRESET_COVERS = [
-  { label: "Karahi", src: "/images/recipes/lahori-chicken-karahi.png" },
-  { label: "Biryani", src: "/images/recipes/grand-20-step-biryani.png" },
-  { label: "Chai", src: "/images/recipes/masala-chai-single-step.png" },
-  { label: "Butter Chicken", src: "/images/recipes/ai-illustrated-butter-chicken.png" },
+  { label: "Tagliatelle", src: "/images/recipes/truffle-tagliatelle.jpg" },
+  { label: "Risotto", src: "/images/recipes/saffron-risotto.jpg" },
+  { label: "Miso Salmon", src: "/images/recipes/miso-glazed-salmon.jpg" },
+  { label: "Matcha Tiramisu", src: "/images/recipes/matcha-tiramisu.jpg" },
 ] as const;
 
 export function StudioNewRecipeClient() {

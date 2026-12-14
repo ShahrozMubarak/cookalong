@@ -1,9 +1,9 @@
-export const BRAND = "RecipeVoice";
+export const BRAND = "Cookalong";
 
 export const colors = {
   paper: "#F7F4EE",
   white: "#FFFFFF",
-  ink: "#000000",
+  ink: "#0B0B0C",
   dark: "#0B0B0C",
   cream: "#F3E7D3",
   basil: "#BFD8B4",
@@ -51,27 +51,24 @@ export const copy = {
   signInGoogle: "Sign in with Google",
   how: "How it works",
   explore: "Explore",
-  see: "See how it works",
   modes: "Two ways to follow along.",
-  modesBody:
-    "Listen with your hands busy, or read at your own pace. Switch any time, even mid-recipe.",
-  featuredHeading: "Fresh voices in the kitchen.",
-  featuredSub: "Real home cooks, real dish photography, and hands-free audio steps ready to play.",
+  modesBody: "Switch seamlessly between hands-free voice guidance and crisp full-screen step text.",
   upload: "Your recipe, in your voice.",
-  steps: ["Write it down.", "Record it.", "Share it."],
-  features: "Made for messy hands",
+  features: "Made for messy hands.",
   items: [
-    ["Hands-free play", "Start, pause and skip by voice or one big tap.", "hand"],
-    ["Step by step", "Every step has its own audio, so you can replay just that one.", "steps"],
-    ["Big readable text", "Large type you can read from across the kitchen.", "type"],
-    ["Any speed", "Slow it down or speed it up to match your cooking.", "speed"],
+    ["Hands-free voice", "Pause, replay, and jump steps without touching glass.", "hand"],
+    ["Live timer sync", "Sculpted 3D clock & Dynamic Island stay on every route.", "timer"],
+    ["Audio step cues", "Hear exact sizzle and simmer transitions as they happen.", "steps"],
+    ["Works offline", "Save full dish audio and timers before heading off-grid.", "offline"],
+    ["Single-scroll upload", "Drop voice notes and studio photos in under a minute.", "upload"],
+    ["Any playback speed", "Slow tricky emulsions or speed through mise en place.", "speed"],
   ],
   closing: "Your kitchen has a voice.",
   scroll: "Scroll to explore",
   modeLabels: ["Listen mode", "Read mode"],
-  demoTitle: "Lahori Chicken Karahi",
-  demoMeta: "35m · 4 voice steps · Chef Zainab",
-  demoImage: "/images/recipes/lahori-chicken-karahi.png",
+  demoTitle: "Truffle Mushroom Tagliatelle",
+  demoMeta: "25m · 4 steps · Chef Zainab",
+  demoImage: "/images/recipes/truffle-tagliatelle.jpg",
   footer: ["Product", "Community", "Company"],
   about: "About",
   back: "Back to top",
@@ -84,43 +81,39 @@ export interface LandingFeaturedDish {
   cuisine: string;
   duration: string;
   steps: string;
-  rating: string;
   image: string;
   tone: "basil" | "butter" | "blush";
 }
 
 export const featuredDishes: readonly LandingFeaturedDish[] = [
   {
-    slug: "lahori-chicken-karahi",
-    title: "Lahori Chicken Karahi",
+    slug: "truffle-tagliatelle",
+    title: "Truffle Mushroom Tagliatelle",
     cook: "@chef_zainab",
-    cuisine: "Pakistani",
-    duration: "35m",
+    cuisine: "Italian",
+    duration: "25m",
     steps: "4 steps",
-    rating: "4.9",
-    image: "/images/recipes/lahori-chicken-karahi.png",
+    image: "/images/recipes/truffle-tagliatelle.jpg",
     tone: "blush",
   },
   {
-    slug: "grand-20-step-biryani",
-    title: "Grand 20-Step Hyderabadi Biryani",
+    slug: "saffron-risotto",
+    title: "Saffron Risotto Milanese",
     cook: "@chef_zainab",
-    cuisine: "Indian",
-    duration: "95m",
-    steps: "20 steps",
-    rating: "4.9",
-    image: "/images/recipes/grand-20-step-biryani.png",
+    cuisine: "Italian",
+    duration: "35m",
+    steps: "4 steps",
+    image: "/images/recipes/saffron-risotto.jpg",
     tone: "butter",
   },
   {
-    slug: "masala-chai-single-step",
-    title: "One-Pot Cardamom Masala Chai",
+    slug: "miso-glazed-salmon",
+    title: "Miso-Glazed Seared Salmon",
     cook: "@chef_zainab",
-    cuisine: "Quick · Halal",
-    duration: "8m",
-    steps: "1 step",
-    rating: "4.8",
-    image: "/images/recipes/masala-chai-single-step.png",
+    cuisine: "Japanese",
+    duration: "20m",
+    steps: "3 steps",
+    image: "/images/recipes/miso-glazed-salmon.jpg",
     tone: "basil",
   },
 ];
@@ -167,6 +160,7 @@ export const motion = {
     [0.4, 9, -4, 30],
   ],
 };
+
 export const lighting = {
   sky: colors.white,
   ground: colors.cream,

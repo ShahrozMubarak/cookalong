@@ -67,7 +67,7 @@ describe("Stage 5: AppShell & PWA banners", () => {
     fireEvent.change(searchInput, { target: { value: "Chicken" } });
 
     await waitFor(() => {
-      expect(screen.getByRole("listbox")).toHaveTextContent(/Lahori Chicken Karahi/i);
+      expect(screen.getByRole("listbox")).toHaveTextContent(/French Lemon Herb Chicken/i);
     });
 
     fireEvent.submit(screen.getByRole("search"));

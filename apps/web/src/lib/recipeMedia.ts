@@ -5,86 +5,75 @@ export interface CookingStepImage {
   readonly caption: string;
 }
 
-export const STUDIO_AUDIO_HERO_IMAGE = "/images/recipes/studio-audio-kitchen.png";
+export const STUDIO_AUDIO_HERO_IMAGE = "/images/recipes/studio-sear.jpg";
 
 export const COOKING_STEP_IMAGES: ReadonlyArray<CookingStepImage> = [
   {
     id: "prep",
-    label: "Prep",
-    src: "/images/recipes/step-prep.png",
-    caption: "Freshly chopped tomatoes, onions, ginger, chilies, and whole spices on warm oak",
+    label: "Mise en Place",
+    src: "/images/recipes/truffle-tagliatelle.jpg",
+    caption: "Fresh pasta ribbons, shaved black truffle, and measured herbs ready at the station",
   },
   {
-    id: "sizzle",
-    label: "Sizzle",
-    src: "/images/recipes/step-sizzle.png",
-    caption: "Whole spices, garlic, and onions blooming in glistening oil",
+    id: "sear",
+    label: "Sear",
+    src: "/images/recipes/studio-sear.jpg",
+    caption: "Shallots, garlic cloves, and rosemary gently blistering in olive oil",
   },
   {
     id: "simmer",
     label: "Simmer",
-    src: "/images/recipes/step-simmer.png",
-    caption: "Rich tomato-spiced curry gently simmering in a dark iron wok",
+    src: "/images/recipes/studio-simmer.jpg",
+    caption: "Golden saffron stock reducing slowly until glossy",
   },
   {
     id: "plate",
     label: "Plate",
-    src: "/images/recipes/step-plate.png",
-    caption: "Finishing the steaming dish with fresh cilantro leaves and lime",
+    src: "/images/recipes/studio-plate.jpg",
+    caption: "Finishing the pasta ribbons with aged parmigiano curls and microgreens",
   },
 ] as const;
 
 const DISH_COVER_LIST = [
-  "/images/recipes/lahori-chicken-karahi.png",
-  "/images/recipes/masala-chai-single-step.png",
-  "/images/recipes/grand-20-step-biryani.png",
-  "/images/recipes/no-image-dal-tadka.png",
-  "/images/recipes/ai-illustrated-butter-chicken.png",
-  "/images/recipes/desi-sooji-halwa.png",
-  "/images/recipes/moong-masoor-khichdi.png",
-  "/images/recipes/kesar-mango-lassi.png",
+  "/images/recipes/truffle-tagliatelle.jpg",
+  "/images/recipes/saffron-risotto.jpg",
+  "/images/recipes/miso-glazed-salmon.jpg",
+  "/images/recipes/herb-roast-chicken.jpg",
+  "/images/recipes/matcha-tiramisu.jpg",
 ] as const;
 
 export const RECIPE_COVER_MAP: Record<string, string> = {
-  "lahori-chicken-karahi": "/images/recipes/lahori-chicken-karahi.png",
-  "chicken-karahi": "/images/recipes/lahori-chicken-karahi.png",
-  karahi: "/images/recipes/lahori-chicken-karahi.png",
+  "truffle-tagliatelle": "/images/recipes/truffle-tagliatelle.jpg",
+  "truffle-mushroom-tagliatelle": "/images/recipes/truffle-tagliatelle.jpg",
+  tagliatelle: "/images/recipes/truffle-tagliatelle.jpg",
+  pasta: "/images/recipes/truffle-tagliatelle.jpg",
 
-  "masala-chai-single-step": "/images/recipes/masala-chai-single-step.png",
-  "masala-chai": "/images/recipes/masala-chai-single-step.png",
-  chai: "/images/recipes/masala-chai-single-step.png",
+  "saffron-risotto": "/images/recipes/saffron-risotto.jpg",
+  "saffron-risotto-milanese": "/images/recipes/saffron-risotto.jpg",
+  risotto: "/images/recipes/saffron-risotto.jpg",
 
-  "grand-20-step-biryani": "/images/recipes/grand-20-step-biryani.png",
-  "hyderabadi-biryani": "/images/recipes/grand-20-step-biryani.png",
-  biryani: "/images/recipes/grand-20-step-biryani.png",
+  "miso-glazed-salmon": "/images/recipes/miso-glazed-salmon.jpg",
+  "miso-salmon": "/images/recipes/miso-glazed-salmon.jpg",
+  salmon: "/images/recipes/miso-glazed-salmon.jpg",
 
-  "no-image-dal-tadka": "/images/recipes/no-image-dal-tadka.png",
-  "dal-tadka": "/images/recipes/no-image-dal-tadka.png",
-  "chana-dal-tadka": "/images/recipes/no-image-dal-tadka.png",
-  dal: "/images/recipes/no-image-dal-tadka.png",
+  "herb-roast-chicken": "/images/recipes/herb-roast-chicken.jpg",
+  "french-lemon-herb-chicken": "/images/recipes/herb-roast-chicken.jpg",
+  chicken: "/images/recipes/herb-roast-chicken.jpg",
 
-  "ai-illustrated-butter-chicken": "/images/recipes/ai-illustrated-butter-chicken.png",
-  "velvet-butter-chicken": "/images/recipes/ai-illustrated-butter-chicken.png",
-  "butter-chicken": "/images/recipes/ai-illustrated-butter-chicken.png",
+  "matcha-tiramisu": "/images/recipes/matcha-tiramisu.jpg",
+  "matcha-mascarpone-tiramisu": "/images/recipes/matcha-tiramisu.jpg",
+  tiramisu: "/images/recipes/matcha-tiramisu.jpg",
 
-  "desi-sooji-halwa": "/images/recipes/desi-sooji-halwa.png",
-  "sunday-sooji-halwa": "/images/recipes/desi-sooji-halwa.png",
-  "sooji-halwa": "/images/recipes/desi-sooji-halwa.png",
-  halwa: "/images/recipes/desi-sooji-halwa.png",
-
-  "moong-masoor-khichdi": "/images/recipes/moong-masoor-khichdi.png",
-  "moong-dal-khichdi": "/images/recipes/moong-masoor-khichdi.png",
-  khichdi: "/images/recipes/moong-masoor-khichdi.png",
-
-  "kesar-mango-lassi": "/images/recipes/kesar-mango-lassi.png",
-  "mango-lassi": "/images/recipes/kesar-mango-lassi.png",
-  lassi: "/images/recipes/kesar-mango-lassi.png",
-
-  // Deterministic aliases for additional fixture slugs
-  "unlisted-seekh-kabab": "/images/recipes/lahori-chicken-karahi.png",
-  "private-draft-haleem": "/images/recipes/no-image-dal-tadka.png",
-  "family-heirloom-nihari": "/images/recipes/ai-illustrated-butter-chicken.png",
-  "removed-archive-recipe": "/images/recipes/moong-masoor-khichdi.png",
+  // Legacy route slug aliases so older links resolve cleanly without 404 images
+  "lahori-chicken-karahi": "/images/recipes/herb-roast-chicken.jpg",
+  "masala-chai-single-step": "/images/recipes/matcha-tiramisu.jpg",
+  "grand-20-step-biryani": "/images/recipes/saffron-risotto.jpg",
+  "no-image-dal-tadka": "/images/recipes/truffle-tagliatelle.jpg",
+  "ai-illustrated-butter-chicken": "/images/recipes/miso-glazed-salmon.jpg",
+  "unlisted-seekh-kabab": "/images/recipes/miso-glazed-salmon.jpg",
+  "private-draft-haleem": "/images/recipes/saffron-risotto.jpg",
+  "family-heirloom-nihari": "/images/recipes/herb-roast-chicken.jpg",
+  "removed-archive-recipe": "/images/recipes/truffle-tagliatelle.jpg",
 };
 
 type MediaVariantsInput =

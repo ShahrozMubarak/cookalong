@@ -53,14 +53,11 @@ const AVATAR_STYLES = [
 ] as const;
 
 const KNOWN_STEP_COUNTS: Record<string, number> = {
-  "lahori-chicken-karahi": 4,
-  "masala-chai-single-step": 1,
-  "grand-20-step-biryani": 20,
-  "no-image-dal-tadka": 3,
-  "ai-illustrated-butter-chicken": 4,
-  "desi-sooji-halwa": 3,
-  "moong-masoor-khichdi": 3,
-  "kesar-mango-lassi": 2,
+  "truffle-tagliatelle": 4,
+  "saffron-risotto": 4,
+  "miso-glazed-salmon": 3,
+  "herb-roast-chicken": 4,
+  "matcha-tiramisu": 3,
 };
 
 function hashSeed(seed: string): number {
@@ -280,8 +277,7 @@ export function RecipeCard({
             }
             onAfterClick?.();
           }}
-          style={{ backgroundColor: ambientTint }}
-          className="cover-edge-fade relative block aspect-video w-full overflow-hidden rounded-2xl bg-[var(--cream)] ring-1 ring-black/[0.06] dark:ring-white/[0.1]"
+          className="relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.06] dark:bg-[#FFFFFF] dark:ring-white/[0.14]"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -289,13 +285,14 @@ export function RecipeCard({
             alt={recipe.title}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+            className="h-full w-full object-cover object-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
           />
 
-          {/* Subtle gradient scrim so pills remain crisp over bright dishes */}
+          {/* Subtle ambient highlight without darkening the white studio backdrop */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/15"
+            style={{ backgroundColor: ambientTint }}
+            className="pointer-events-none absolute inset-0 opacity-[0.04] mix-blend-multiply"
           />
 
           {/* Top-left subtle contextual pills (only AI / Downloaded / Missing when relevant) */}

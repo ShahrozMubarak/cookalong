@@ -659,9 +659,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : null}
             </Link>
 
-            {/* Hanging pull-string cord (md+) */}
-            <div data-testid="desktop-cord-slot" className="hidden md:flex items-start">
-              <LightSwitchCord variant="hanging" />
+            {/* Compact Liquid Glass theme switch (md+) */}
+            <div data-testid="desktop-cord-slot" className="hidden md:flex items-center px-1">
+              <LightSwitchCord variant="inline" />
             </div>
 
             {/* Auth: Sign in with Google pill OR User Avatar dropdown */}
