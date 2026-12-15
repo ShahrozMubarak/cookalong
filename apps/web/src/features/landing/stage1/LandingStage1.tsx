@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { QueryClientContext } from "@tanstack/react-query";
 import {
   AnimatePresence,
   motion,
@@ -10,7 +12,9 @@ import {
 import {
   ArrowRight,
   BookOpen,
+  CalendarClock,
   Clock,
+  Film,
   Gauge,
   Hand,
   Headphones,
@@ -19,13 +23,16 @@ import {
   Mic,
   Pause,
   Play,
+  Refrigerator,
   Sparkles,
   Upload,
+  Volume2,
   WifiOff,
   X,
 } from "lucide-react";
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -37,6 +44,7 @@ import { LightSwitchCord } from "@/components/LightSwitchCord";
 import { unlockSharedAudio } from "@/lib/audio";
 import { island } from "@/lib/island";
 import { useReducedMotionPolicy } from "@/lib/motion";
+import { prefetchNavTarget, prefetchRecipeDetail } from "@/lib/prefetch";
 import { getLandingAudio } from "../assets";
 import { MinimalHeroClock } from "../clock/MinimalHeroClock";
 import { VoiceLineCanvas } from "../VoiceLineCanvas";
@@ -226,10 +234,99 @@ function FeatureIcon({ kind }: { kind: string }): ReactNode {
   }
 }
 
+const HIGHLIGHT_PILLS = [
+  { label: "Instant Cache", detail: "Prefetched routes" },
+  { label: "Hands-Free Audio", detail: "Voice cues & timers" },
+  { label: "Offline Packs", detail: "Zero signal required" },
+  { label: "Dynamic Timers", detail: "Live Island pill" },
+] as const;
+
+const MOTION_REELS = [
+  {
+    id: "reel-salmon",
+    slug: "miso-glazed-salmon",
+    title: "Searing Miso Salmon",
+    cue: "Crisp skin · 4m voice guide",
+    duration: "0:42",
+    image: "/images/recipes/miso-glazed-salmon.jpg",
+  },
+  {
+    id: "reel-pasta",
+    slug: "truffle-tagliatelle",
+    title: "Folding Truffle Butter",
+    cue: "Silk emulsion · off direct heat",
+    duration: "0:58",
+    image: "/images/recipes/truffle-tagliatelle.jpg",
+  },
+  {
+    id: "reel-risotto",
+    slug: "saffron-risotto",
+    title: "Saffron Stock Simmer",
+    cue: "Steady ladle cadence",
+    duration: "1:15",
+    image: "/images/recipes/saffron-risotto.jpg",
+  },
+  {
+    id: "reel-tiramisu",
+    slug: "matcha-tiramisu",
+    title: "Dusting Matcha Cream",
+    cue: "Chilled mascarpone whip",
+    duration: "0:34",
+    image: "/images/recipes/matcha-tiramisu.jpg",
+  },
+] as const;
+
+const EDITORIAL_STORIES = [
+  {
+    step: "01 · Fridge Match",
+    titleBefore: "Speak what's in your ",
+    highlight: "fridge.",
+    body: "Say three ingredients aloud and jump straight into dishes tailored to what you already have on the counter.",
+    cta: "Try fridge match",
+    href: ROUTES.fridge,
+    image: "/images/recipes/studio-sear.jpg",
+    badge: "Voice search",
+    icon: Refrigerator,
+  },
+  {
+    step: "02 · Multi-Dish Timing",
+    titleBefore: "Plan every burner on one ",
+    highlight: "timeline.",
+    body: "Coordinate mains, sides, and oven windows so every hot dish lands on the table at the exact same minute.",
+    cta: "Open Dawat planner",
+    href: ROUTES.dawat,
+    image: "/images/recipes/herb-roast-chicken.jpg",
+    badge: "Smart schedule",
+    icon: CalendarClock,
+  },
+  {
+    step: "03 · Creator Studio",
+    titleBefore: "Record once, publish ",
+    highlight: "step-by-step.",
+    body: "Drop an audio clip from your phone or mic, add cover photos, and walk friends through your recipe with clarity.",
+    cta: "Upload a recipe",
+    href: ROUTES.studioNewRecipe,
+    image: "/images/recipes/saffron-risotto.jpg",
+    badge: "Guided wizard",
+    icon: Mic,
+  },
+] as const;
+
 function MarqueeDishCard({ dish }: { dish: MarqueeDishItem }) {
+  const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
+
+  const warm = () => {
+    router.prefetch(`/r/${dish.slug}`);
+    prefetchRecipeDetail(queryClient, dish.slug, dish.image);
+  };
+
   return (
     <Link
       href={`/r/${dish.slug}`}
+      onPointerEnter={warm}
+      onTouchStart={warm}
+      onFocus={warm}
       className="rv-liquid-glass group w-[236px] shrink-0 rounded-[26px] p-3 transition-transform duration-200 hover:-translate-y-1 sm:w-[264px]"
     >
       <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-white ring-1 ring-black/[0.06] dark:ring-white/[0.12]">
@@ -237,6 +334,8 @@ function MarqueeDishCard({ dish }: { dish: MarqueeDishItem }) {
         <img
           src={dish.image}
           alt={dish.title}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
         />
         <span className="rv-liquid-pill absolute bottom-2 right-2 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-[var(--ink)]">
@@ -257,6 +356,8 @@ function MarqueeDishCard({ dish }: { dish: MarqueeDishItem }) {
 }
 
 export default function LandingStage1() {
+  const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
   const reducedMotion = useReducedMotionPolicy();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -598,7 +699,7 @@ export default function LandingStage1() {
             <MinimalHeroClock />
           </motion.div>
 
-          {/* Pushed-Down Lower-Center Hero Title + Minimal Scroll Mouse Indicator */}
+          {/* Pushed-Down Lower-Center Hero Title + Mobile Quick CTA + Scroll Indicator */}
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -608,29 +709,70 @@ export default function LandingStage1() {
             <h1 className="text-[clamp(2.8rem,6.5vw,5.25rem)] font-extrabold leading-[0.96] tracking-[-0.045em] text-[var(--ink)]">
               Cook by <span className="rv-hl-tomato">ear.</span>
             </h1>
+            <Link
+              href={ROUTES.feed}
+              onTouchStart={() => prefetchNavTarget(queryClient, ROUTES.feed)}
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-extrabold text-[#0B0B0C] shadow-[0_8px_22px_rgba(242,112,92,0.32)] sm:hidden"
+            >
+              <Play aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
+              <span>{copy.listen}</span>
+            </Link>
             <a
               href="#motion-showcase"
               aria-label="Scroll to explore dishes and motion showcase"
-              className="rv-liquid-pill inline-flex h-9 w-6 items-start justify-center rounded-full pt-1.5"
+              className="rv-liquid-pill hidden sm:inline-flex h-9 w-6 items-start justify-center rounded-full pt-1.5"
             >
               <span className="h-2 w-1 rounded-full bg-[var(--ink)]" />
             </a>
           </motion.div>
         </section>
 
-        {/* 2. SCROLL-DRIVEN CULINARY MOTION SHOWCASE (Opposing White-Studio Depth Planes) */}
+        {/* 2. SCROLL-DRIVEN CULINARY MOTION SHOWCASE (Desktop Parallax + Mobile Snap-X Swipe) */}
         <section
           id="motion-showcase"
           ref={motionStageRef}
-          className="w-full overflow-hidden py-24 sm:py-32"
+          className="w-full overflow-hidden py-20 sm:py-32"
         >
-          <div className="mx-auto max-w-[1200px] px-6 text-center">
-            <h2 className="text-[clamp(2.2rem,4.5vw,3.6rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
+          <div className="mx-auto max-w-[1200px] px-5 text-center sm:px-6">
+            <h2 className="text-[clamp(2.1rem,4.5vw,3.6rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
               Every stage, timed by <span className="rv-hl-tomato">sound.</span>
             </h2>
           </div>
 
-          <div className="mt-12 space-y-6">
+          {/* Mobile Horizontal Swipeable Showcase (< 768px) */}
+          <div className="rv-scrollbar-hide mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 md:hidden">
+            {SCROLL_STAGE_PLATES.map((stage) => (
+              <div
+                key={`mob-${stage.id}`}
+                className="rv-liquid-glass w-[78vw] max-w-[310px] shrink-0 snap-center rounded-[28px] p-3.5"
+              >
+                <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] bg-white ring-1 ring-black/[0.05]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={stage.image}
+                    alt={stage.label}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover object-center"
+                  />
+                  <span className="rv-liquid-pill absolute bottom-2.5 right-2.5 rounded-full px-3 py-1 text-xs font-extrabold tabular-nums text-[var(--ink)]">
+                    {stage.duration}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 px-1 pt-3">
+                  <span className="truncate text-sm font-extrabold tracking-[-0.015em] text-[var(--ink)]">
+                    {stage.label}
+                  </span>
+                  <span className="truncate text-xs font-semibold text-[var(--ink-muted)]">
+                    {stage.cue}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Scroll-Linked Opposing Parallax Rows (>= 768px) */}
+          <div className="mt-12 hidden space-y-6 md:block">
             {/* Scroll Row 1 */}
             <motion.div
               style={reducedMotion ? undefined : { x: trackLeftX }}
@@ -646,6 +788,8 @@ export default function LandingStage1() {
                     <img
                       src={stage.image}
                       alt={stage.label}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover object-center"
                     />
                     <span className="rv-liquid-pill absolute bottom-2.5 right-2.5 rounded-full px-3 py-1 text-xs font-extrabold tabular-nums text-[var(--ink)]">
@@ -664,7 +808,7 @@ export default function LandingStage1() {
               ))}
             </motion.div>
 
-            {/* Scroll Row 2 + Floating Liquid Crystal Audio Pill */}
+            {/* Scroll Row 2 */}
             <motion.div
               style={reducedMotion ? undefined : { x: trackRightX }}
               className="flex items-center justify-center gap-6 px-6"
@@ -679,6 +823,8 @@ export default function LandingStage1() {
                     <img
                       src={stage.image}
                       alt={stage.label}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover object-center"
                     />
                     <span className="rv-liquid-pill absolute bottom-2.5 left-2.5 rounded-full px-3 py-1 text-xs font-extrabold text-[var(--ink)]">
@@ -688,20 +834,93 @@ export default function LandingStage1() {
                 </div>
               ))}
             </motion.div>
+          </div>
+        </section>
 
-            <div className="h-1" aria-hidden="true" />
+        {/* 2B. VIDEO-STYLE LIQUID CRYSTAL MOTION REELS (Interactive Sound & Step Clips) */}
+        <section
+          id="kitchen-reels"
+          className="mx-auto max-w-[1200px] px-5 py-20 sm:px-6 sm:py-32"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2 className="text-[clamp(2.1rem,4.5vw,3.5rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
+              Watch &amp; listen in <span className="rv-hl-tomato">motion.</span>
+            </h2>
+            <Link
+              href={ROUTES.trending}
+              onPointerEnter={() => prefetchNavTarget(queryClient, ROUTES.trending)}
+              className="rv-liquid-pill inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 text-sm font-extrabold text-[var(--ink)]"
+            >
+              <Film aria-hidden="true" className="h-4 w-4 text-[var(--accent-text)]" />
+              <span>Trending now</span>
+            </Link>
+          </div>
+
+          <div
+            data-testid="landing-motion-reels"
+            className="rv-scrollbar-hide -mx-5 mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-3 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4"
+          >
+            {MOTION_REELS.map((reel) => {
+              const warmReel = () => {
+                router.prefetch(`/r/${reel.slug}`);
+                prefetchRecipeDetail(queryClient, reel.slug, reel.image);
+              };
+              return (
+                <article
+                  key={reel.id}
+                  onPointerEnter={warmReel}
+                  onTouchStart={warmReel}
+                  className="rv-liquid-glass group relative w-[76vw] max-w-[300px] shrink-0 snap-center overflow-hidden rounded-[30px] p-2.5 transition-transform duration-200 hover:-translate-y-1 md:w-auto md:max-w-none"
+                >
+                  <Link href={`/r/${reel.slug}`} className="relative block aspect-[4/5] overflow-hidden rounded-[22px] bg-white">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={reel.image}
+                      alt={reel.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="rv-reel-media h-full w-full object-cover object-center"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"
+                    />
+
+                    {/* Top Liquid Crystal Clip Telemetry Pill */}
+                    <div className="rv-liquid-pill absolute left-2.5 right-2.5 top-2.5 flex items-center justify-between rounded-full px-3 py-1.5 text-[11px] font-extrabold text-[var(--ink)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+                        <span>Audio clip</span>
+                      </span>
+                      <span className="tabular-nums">{reel.duration}</span>
+                    </div>
+
+                    {/* Bottom Frosted Reel HUD */}
+                    <div className="rv-liquid-glass absolute bottom-2.5 left-2.5 right-2.5 rounded-[18px] p-3 text-left">
+                      <div className="truncate text-sm font-extrabold tracking-[-0.015em] text-[var(--ink)]">
+                        {reel.title}
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+                        <span className="truncate">{reel.cue}</span>
+                        <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--ink)]" />
+                      </div>
+                    </div>
+                  </Link>
+                </article>
+              );
+            })}
           </div>
         </section>
 
         {/* 3. APPLE BOOKS DUAL-ROW ANIMATED DISH MARQUEE (5 White-Studio Global Dishes) */}
         <section className="w-full bg-[var(--surface)] py-24 sm:py-32">
-          <div className="mx-auto max-w-[1200px] px-6 text-center">
+          <div className="mx-auto max-w-[1200px] px-5 text-center sm:px-6">
             <h2 className="text-[clamp(2.2rem,4.5vw,3.6rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
               Dishes worth getting <span className="rv-hl-tomato">lost</span> in.
             </h2>
 
             {/* Liquid Crystal Segmented Category Switcher */}
-            <div className="rv-liquid-glass mt-8 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full p-1.5">
+            <div className="rv-liquid-glass rv-scrollbar-hide mt-8 inline-flex max-w-full items-center gap-1.5 overflow-x-auto whitespace-nowrap rounded-full p-1.5">
               {MARQUEE_TABS.map((tab) => {
                 const active = marqueeTab === tab.id;
                 return (
@@ -909,8 +1128,71 @@ export default function LandingStage1() {
           </div>
         </section>
 
+        {/* 4B. 3-STEP LIQUID CRYSTAL EDITORIAL STORY CARDS ("From fridge to plated.") */}
+        <section className="mx-auto max-w-[1200px] px-5 py-20 sm:px-6 sm:py-32">
+          <h2 className="text-center text-[clamp(2.1rem,4.5vw,3.5rem)] font-extrabold leading-[1.04] tracking-[-0.04em] text-[var(--ink)]">
+            From fridge to <span className="rv-hl-tomato">plated.</span>
+          </h2>
+
+          <div
+            data-testid="landing-editorial-stories"
+            className="mt-12 space-y-8"
+          >
+            {EDITORIAL_STORIES.map((story, idx) => {
+              const StoryIcon = story.icon;
+              return (
+                <article
+                  key={story.step}
+                  onPointerEnter={() => prefetchNavTarget(queryClient, story.href)}
+                  onTouchStart={() => prefetchNavTarget(queryClient, story.href)}
+                  className="rv-liquid-glass grid items-center gap-8 rounded-[34px] p-5 sm:p-8 lg:grid-cols-2 lg:gap-12 lg:p-10"
+                >
+                  <div className={idx % 2 === 1 ? "lg:order-2" : undefined}>
+                    <div className="relative aspect-[16/10] overflow-hidden rounded-[24px] bg-white ring-1 ring-black/[0.06]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={story.image}
+                        alt={story.highlight}
+                        loading="lazy"
+                        decoding="async"
+                        className="rv-reel-media h-full w-full object-cover object-center"
+                      />
+                      <span className="rv-liquid-pill absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold text-[var(--ink)]">
+                        <StoryIcon aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+                        <span>{story.badge}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <span className="text-xs font-extrabold uppercase tracking-[0.09em] text-[var(--ink-muted)]">
+                      {story.step}
+                    </span>
+                    <h3 className="text-[clamp(1.8rem,3.4vw,2.7rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-[var(--ink)]">
+                      {story.titleBefore}
+                      <span className="rv-hl-tomato">{story.highlight}</span>
+                    </h3>
+                    <p className="max-w-[46ch] text-base font-medium leading-relaxed text-[var(--ink-muted)]">
+                      {story.body}
+                    </p>
+                    <div className="pt-1">
+                      <Link
+                        href={story.href}
+                        className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-extrabold text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] transition-transform duration-150 hover:scale-[1.02] hover:bg-[var(--accent-press)]"
+                      >
+                        <span>{story.cta}</span>
+                        <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
         {/* 5. 6-CARD LIQUID CRYSTAL BENTO GRID ("Made for messy hands.") */}
-        <section className="w-full bg-[var(--surface)] px-6 py-24 sm:py-32">
+        <section className="w-full bg-[var(--surface)] px-5 py-24 sm:px-6 sm:py-32">
           <div className="mx-auto max-w-[1200px]">
             <h2 className="text-center text-[clamp(2.1rem,4.2vw,3.4rem)] font-extrabold tracking-[-0.035em] text-[var(--ink)]">
               Made for <span className="rv-mark-butter">messy hands.</span>
@@ -936,6 +1218,21 @@ export default function LandingStage1() {
                     {body}
                   </p>
                 </article>
+              ))}
+            </div>
+
+            {/* 5B. LIQUID CRYSTAL HIGHLIGHTS STRIP */}
+            <div className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {HIGHLIGHT_PILLS.map((pill) => (
+                <div
+                  key={pill.label}
+                  className="rv-liquid-pill flex flex-col justify-center rounded-2xl px-4 py-3.5 text-center"
+                >
+                  <span className="text-sm font-extrabold text-[var(--ink)]">{pill.label}</span>
+                  <span className="mt-0.5 text-xs font-semibold text-[var(--ink-muted)]">
+                    {pill.detail}
+                  </span>
+                </div>
               ))}
             </div>
           </div>

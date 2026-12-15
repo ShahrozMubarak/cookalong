@@ -48,6 +48,7 @@ import { computeRemainingMs, formatTimerMs } from "@/lib/cooking/timers";
 import { mapApiError } from "@/lib/errors";
 import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
 import { isOpenAccessTesting } from "@/lib/open-access";
+import { prefetchNavTarget } from "@/lib/prefetch";
 import {
   notificationsKeys,
   searchKeys,
@@ -413,6 +414,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             key={item.href}
             href={item.href}
             prefetch={item.prefetch}
+            onPointerEnter={() => prefetchNavTarget(queryClient, item.href)}
+            onTouchStart={() => prefetchNavTarget(queryClient, item.href)}
             title={sidebarCollapsed ? item.label : undefined}
             aria-current={active ? "page" : undefined}
             className={`group relative flex min-h-[44px] items-center rounded-[14px] transition-colors duration-150 ${
@@ -963,10 +966,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
       ) : null}
 
-      {/* Mobile YouTube-style 5-tab bottom navigation (< 1024px) */}
+      {/* Mobile YouTube-style 5-tab bottom navigation (< 1024px) with frosted Liquid Crystal */}
       <nav
         aria-label={copy.shell.mobileNavLabel}
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 items-center border-t border-[var(--border)] bg-[var(--surface)]/92 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-[14px] backdrop-saturate-150 lg:hidden"
+        className="rv-liquid-glass fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 items-center border-x-0 border-b-0 px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {[
           {
@@ -1038,6 +1041,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               key={tab.key}
               href={tab.href}
               prefetch={tab.prefetch}
+              onPointerEnter={() => prefetchNavTarget(queryClient, tab.href)}
+              onTouchStart={() => prefetchNavTarget(queryClient, tab.href)}
               data-saved-tab={tab.href === ROUTES.saved ? "true" : undefined}
               aria-current={tab.active ? "page" : undefined}
               className={`flex min-h-[56px] min-w-[44px] flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] transition-colors duration-150 ${

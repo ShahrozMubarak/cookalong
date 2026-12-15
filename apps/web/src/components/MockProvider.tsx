@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
+import { scheduleIdleWarmup } from "@/lib/prefetch";
 import { setMockScenario } from "@/mocks/handlers";
 
 export function MockProvider({
@@ -10,7 +13,13 @@ export function MockProvider({
   enabled: boolean;
   children: ReactNode;
 }) {
+  const queryClient = useQueryClient();
   const [ready, setReady] = useState(!enabled);
+
+  useEffect(() => {
+    if (!ready) return;
+    scheduleIdleWarmup(queryClient);
+  }, [queryClient, ready]);
 
   useEffect(() => {
     if (!enabled) {
@@ -53,8 +62,8 @@ export function MockProvider({
 
   if (!ready) {
     return (
-      <div className="p-6 text-sm" role="status" aria-live="polite">
-        Loading workspace...
+      <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)]">
+        <GlowBowlLoader size={64} state="loading" />
       </div>
     );
   }

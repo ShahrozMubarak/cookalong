@@ -2,13 +2,15 @@
 
 import { Bookmark, Pause, Play, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
+import { QueryClientContext } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { copy, ROUTES } from "@cookalong/config";
 import { useToast } from "@cookalong/ui";
 import { analyticsClient } from "@/lib/analytics";
 import { SPRING, useReducedMotionPolicy } from "@/lib/motion";
+import { prefetchRecipeDetail } from "@/lib/prefetch";
 import { getRecipeCoverUrl } from "@/lib/recipeMedia";
 import { isOpenAccessTesting } from "@/lib/open-access";
 import { useSession } from "@/lib/session";
@@ -160,6 +162,7 @@ export function RecipeCard({
   extraFooter?: React.ReactNode;
 }) {
   const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
   const { notify } = useToast();
   const reducedMotion = useReducedMotionPolicy();
   const { status: sessionStatus } = useSession();
@@ -271,6 +274,18 @@ export function RecipeCard({
         <Link
           ref={coverRef}
           href={`/r/${recipe.slug}`}
+          onPointerEnter={() => {
+            router.prefetch(`/r/${recipe.slug}`);
+            prefetchRecipeDetail(queryClient, recipe.slug, coverUrl);
+          }}
+          onTouchStart={() => {
+            router.prefetch(`/r/${recipe.slug}`);
+            prefetchRecipeDetail(queryClient, recipe.slug, coverUrl);
+          }}
+          onFocus={() => {
+            router.prefetch(`/r/${recipe.slug}`);
+            prefetchRecipeDetail(queryClient, recipe.slug, coverUrl);
+          }}
           onClick={(e) => {
             if (!reducedMotion) {
               (e.currentTarget as HTMLElement).style.viewTransitionName = `recipe-cover-${recipe.slug}`;
