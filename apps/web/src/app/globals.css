@@ -310,12 +310,12 @@ html[data-reduced-motion="true"] *::after {
   .cook-tab:active svg { scale: .9; }
   .cook-grid > * { animation: cook-arrive .32s ease-out both; }
   @supports (animation-timeline: view()) {
-    [data-testid="landing-root"] section h2, .cook-grid > * {
+    [data-testid="landing-root"]:not(.kt) section h2, .cook-grid > * {
       animation: cook-arrive linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 85%;
     }
-    [data-testid="landing-root"]::before {
+    html:not([data-reduced-motion="true"]) [data-testid="landing-root"]::before {
       content: "";
       position: fixed;
       inset: 0 0 auto;
