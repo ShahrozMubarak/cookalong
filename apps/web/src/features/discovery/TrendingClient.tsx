@@ -1,10 +1,11 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { copy } from "@cookalong/config";
 import { Button, ErrorState, InfiniteList, Skeleton } from "@cookalong/ui";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
+import { useCategories } from "./useCategories";
 import { feedKeys } from "@/lib/query-keys";
 
 type TrendingWindow = "24h" | "7d" | "30d" | "all";
@@ -23,29 +24,23 @@ export function TrendingClient() {
   const [cuisine, setCuisine] = useState<string>("");
   const [diet, setDiet] = useState<string>("");
 
-  const categoriesQuery = useQuery({
-    queryKey: feedKeys.explore(),
-    queryFn: async () => {
-      const res = await fetch("/api/v1/explore/categories", { credentials: "include" });
-      if (!res.ok) return { cuisines: [], diets: [] };
-      return (await res.json()) as {
-        cuisines: Array<{ slug: string; name: string }>;
-        diets: Array<{ slug: string; name: string }>;
-      };
-    },
-  });
+  const categoriesQuery = useCategories();
 
   const trendingQuery = useInfiniteQuery({
     queryKey: feedKeys.trending({ window: windowRange, cuisine, diet }),
     initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) => {
+    queryFn: async ({ pageParam, signal }) => {
       const qs = new URLSearchParams({ window: windowRange, limit: "4" });
       if (cuisine) qs.set("cuisine", cuisine);
       if (diet) qs.set("diet", diet);
       if (pageParam) qs.set("cursor", pageParam);
-      const res = await fetch(`/api/v1/trending?${qs.toString()}`, { credentials: "include" });
+      const res = await fetch(`/api/v1/trending?${qs.toString()}`, { credentials: "include", signal });
       if (!res.ok) throw new Error("Failed to load trending recipes.");
-      return (await res.json()) as TrendingResponse;
+      const result = (await res.json()) as TrendingResponse;
+      if (!Array.isArray(result?.data) || result.data.some(row => !row?.recipe?.id)) {
+        throw new Error("Invalid trending results");
+      }
+      return result;
     },
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
@@ -53,7 +48,7 @@ export function TrendingClient() {
   const items = trendingQuery.data?.pages.flatMap((p) => p.data) ?? [];
 
   return (
-    <main className="mx-auto max-w-6xl p-6 space-y-6">
+    <main className="mx-auto max-w-6xl sm:p-6 space-y-6">
       <header className="space-y-4 pb-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="type-h1 text-[color:var(--text)]">{copy.discovery.trendingTitle}</h1>
@@ -72,7 +67,8 @@ export function TrendingClient() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Trending filters">
+        {categoriesQuery.isError && <ErrorState message="Filters unavailable." onRetry={() => void categoriesQuery.refetch()} />}
+        <div className="cook-rail" role="group" aria-label="Trending filters">
           <Button
             type="button"
             variant={!cuisine && !diet ? "primary" : "secondary"}
@@ -117,13 +113,17 @@ export function TrendingClient() {
       ) : null}
 
       {trendingQuery.isError ? (
-        <ErrorState message={copy.errors.unknown} onRetry={() => void trendingQuery.refetch()} />
+        <ErrorState message="Couldn’t load trending recipes." onRetry={() => void (trendingQuery.isFetchNextPageError ? trendingQuery.fetchNextPage() : trendingQuery.refetch())} />
       ) : null}
 
-      {!trendingQuery.isPending && !trendingQuery.isError ? (
+      {trendingQuery.isSuccess && !items.length ? (
+        <p role="status">No recipes match these filters. Try another time range or select All.</p>
+      ) : null}
+
+      {items.length > 0 ? (
         <InfiniteList
           items={items}
-          hasNextPage={trendingQuery.hasNextPage}
+          hasNextPage={!trendingQuery.isError && trendingQuery.hasNextPage}
           isFetchingNextPage={trendingQuery.isFetchingNextPage}
           fetchNextPage={() => void trendingQuery.fetchNextPage()}
           renderItem={(item, idx) => (
@@ -131,7 +131,7 @@ export function TrendingClient() {
               key={item.recipe.id}
               recipe={item.recipe}
               rank={idx + 1}
-              ratingAvg={item.stats.ratings_avg}
+              ratingAvg={item.stats?.ratings_avg}
             />
           )}
         />

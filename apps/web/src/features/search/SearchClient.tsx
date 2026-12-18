@@ -78,7 +78,7 @@ export function SearchClient() {
   const searchParamsString = searchParams.toString();
   const stableParams = useMemo(() => new URLSearchParams(searchParamsString), [searchParamsString]);
 
-  const urlQ = stableParams.get("q") ?? "";
+  const urlQ = stableParams.get("q") ?? stableParams.get("tag") ?? "";
   const urlCuisines = useMemo(
     () => (stableParams.get("cuisine") ?? "").split(",").filter(Boolean),
     [stableParams],
@@ -210,7 +210,7 @@ export function SearchClient() {
     if (!clean || typeof window === "undefined") return;
     const next = [clean, ...recentSearches.filter((x) => x !== clean)].slice(0, 8);
     setRecentSearches(next);
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    try { window.localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* History stays in memory. */ }
   };
 
   const handleSubmitQuery = (qValue: string) => {
@@ -295,7 +295,7 @@ export function SearchClient() {
   const searchQuery = useInfiniteQuery({
     queryKey: searchKeys.query(filterParamsObj),
     initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) => {
+    queryFn: async ({ pageParam, signal }) => {
       const qs = new URLSearchParams({ limit: "6" });
       if (urlQ) qs.set("q", urlQ);
       if (urlCuisines.length > 0) qs.set("cuisine", urlCuisines.join(","));
@@ -307,9 +307,13 @@ export function SearchClient() {
       if (urlCreator) qs.set("creator", urlCreator);
       if (urlSort) qs.set("sort", urlSort);
       if (pageParam) qs.set("cursor", pageParam);
-      const res = await fetch(`/api/v1/search?${qs.toString()}`, { credentials: "include" });
+      const res = await fetch(`/api/v1/search?${qs.toString()}`, { signal, credentials: "include" });
       if (!res.ok) throw new Error("Failed to search recipes.");
-      return (await res.json()) as SearchResponse;
+      const result = (await res.json()) as SearchResponse;
+      if (!Array.isArray(result?.data) || result.data.some(row => !row?.recipe?.id)) {
+        throw new Error("Invalid search results");
+      }
+      return result;
     },
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
@@ -457,7 +461,7 @@ export function SearchClient() {
   );
 
   return (
-    <main className="mx-auto max-w-6xl p-6 space-y-6">
+    <main className="mx-auto max-w-6xl sm:p-6 space-y-6">
       <header className="space-y-4 border-b border-[var(--border)] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="type-h1 text-[color:var(--text)]">{copy.search.title}</h1>
@@ -507,7 +511,7 @@ export function SearchClient() {
           <Button type="button" variant="secondary" className="md:hidden" onClick={() => setFiltersOpen(true)}>
             {copy.search.filtersButton}
           </Button>
-          <Button type="button" variant="ghost" onClick={() => void handleSaveCurrentSearch()}>
+          <Button type="button" variant="ghost" onClick={() => void handleSaveCurrentSearch().catch(() => notify({ title: "Couldn’t save this search.", tone: "error" }))}>
             {copy.search.saveSearch}
           </Button>
         </form>
@@ -592,7 +596,7 @@ export function SearchClient() {
                   className="underline text-[var(--ui-muted)]"
                   onClick={() => {
                     setRecentSearches([]);
-                    window.localStorage.removeItem(RECENT_KEY);
+                    try { window.localStorage.removeItem(RECENT_KEY); } catch { notify({ title: "Couldn’t clear browser history.", tone: "error" }); }
                   }}
                 >
                   {copy.search.clearRecent}
@@ -619,8 +623,8 @@ export function SearchClient() {
         ) : null}
       </header>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-[260px_1fr]">
-        <aside aria-label={copy.search.filtersButton} className="hidden md:block border border-[var(--ui-border)] p-4 self-start">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
+        <aside aria-label={copy.search.filtersButton} className="hidden md:block rounded-3xl border border-[var(--ui-border)] p-4 self-start">
           {filterForm}
         </aside>
 
@@ -631,16 +635,19 @@ export function SearchClient() {
             </div>
           ) : null}
 
+          {searchQuery.isError && rows.length > 0 && (
+            <ErrorState message="Couldn’t update results." onRetry={() => void (searchQuery.isFetchNextPageError ? searchQuery.fetchNextPage() : searchQuery.refetch())} />
+          )}
           {searchQuery.isPending ? (
             <Skeleton className="h-48 w-full" />
-          ) : searchQuery.isError ? (
+          ) : searchQuery.isError && !rows.length ? (
             <ErrorState message={copy.errors.unknown} onRetry={() => void searchQuery.refetch()} />
           ) : rows.length === 0 ? (
             <EmptyState
               title={copy.search.emptyTitle}
               description={copy.search.emptyBody}
               action={
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="secondary" onClick={handleClearAll}>
                     {copy.search.clearAll}
                   </Button>
@@ -655,7 +662,7 @@ export function SearchClient() {
             />
           ) : (
             <InfiniteList
-              hasNextPage={Boolean(searchQuery.hasNextPage)}
+              hasNextPage={!searchQuery.isError && Boolean(searchQuery.hasNextPage)}
               isFetchingNextPage={searchQuery.isFetchingNextPage}
               fetchNextPage={() => void searchQuery.fetchNextPage()}
               items={rows}

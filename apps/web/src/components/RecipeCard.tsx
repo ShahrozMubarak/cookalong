@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Pause, Play } from "lucide-react";
+import { Bookmark, Pause, Play, Soup, Salad, Croissant, Coffee, CookingPot, CakeSlice } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -20,6 +20,7 @@ export interface RecipeCardItem {
   summary?: string;
   difficulty: string;
   total_min: number;
+  cover_url?: string | null;
   cover_media_id?: string | null;
   cover_is_ai?: boolean;
   creator: {
@@ -123,6 +124,7 @@ export function RecipeCard({
   const loadRecipe = usePlayerStore((s) => s.loadRecipe);
   const setPlayerPlaying = usePlayerStore((s) => s.setPlaying);
 
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
 
@@ -132,6 +134,12 @@ export function RecipeCard({
   const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isPreviewPlaying = playerRecipeId === recipe.id && playerPlaying;
+  const [failedCover, setFailedCover] = useState<string | null>(null);
+  const CoverIcon = /tea|coffee|chai|smoothie/i.test(recipe.title) ? Coffee
+    : /bread|toast|naan|roti/i.test(recipe.title) ? Croissant
+    : /cake|dessert|pudding/i.test(recipe.title) ? CakeSlice
+    : /salad|slaw/i.test(recipe.title) ? Salad
+    : /soup|ramen|noodle/i.test(recipe.title) ? Soup : CookingPot;
   const ambientTint = pickAmbientTint(recipe.cuisine?.slug ?? recipe.id);
 
   useEffect(() => {
@@ -176,21 +184,22 @@ export function RecipeCard({
       router.push(`${ROUTES.login}?returnTo=${encodeURIComponent(`/r/${recipe.slug}`)}`);
       return;
     }
+    if (saving) return;
     const prev = saved;
     const next = !prev;
     setSaved(next);
-    if (next) {
-      triggerSaveFly(coverRef.current, reducedMotion);
-    }
+    setSaving(true);
     const res = await fetch(`/api/v1/recipes/${encodeURIComponent(recipe.id)}/save`, {
       method: prev ? "DELETE" : "POST",
       credentials: "include",
     }).catch(() => null);
+    setSaving(false);
     if (!res?.ok) {
       setSaved(prev);
       notify({ title: copy.errors.unknown, tone: "error" });
       return;
     }
+    if (next) triggerSaveFly(coverRef.current, reducedMotion);
     void analyticsClient.track({ kind: "save", recipeId: recipe.id });
   };
 
@@ -212,8 +221,11 @@ export function RecipeCard({
   const handleShare = async () => {
     const url =
       typeof window !== "undefined" ? `${window.location.origin}/r/${recipe.slug}` : `/r/${recipe.slug}`;
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url).catch(() => undefined);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      notify({ title: "Couldn’t copy the link. Check clipboard access and try again.", tone: "error" });
+      return;
     }
     notify({ title: copy.recipe.linkCopied, tone: "success" });
     setQuickOpen(false);
@@ -225,6 +237,10 @@ export function RecipeCard({
       data-testid="recipe-card"
       onTouchStart={() => {
         touchTimerRef.current = setTimeout(() => setQuickOpen(true), 550);
+      }}
+      onTouchCancel={() => {
+        if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+        touchTimerRef.current = null;
       }}
       onTouchEnd={() => {
         if (touchTimerRef.current) {
@@ -251,7 +267,7 @@ export function RecipeCard({
               }
               onAfterClick?.();
             }}
-            className="cover-edge-fade relative block aspect-[4/3] overflow-hidden rounded-[24px] bg-[var(--surface-2)] p-3.5"
+            className="cover-edge-fade relative block aspect-video overflow-hidden rounded-[24px] bg-[var(--surface-2)] p-3.5"
           >
             <span
               aria-hidden="true"
@@ -260,6 +276,16 @@ export function RecipeCard({
               }}
               className="pointer-events-none absolute inset-0"
             />
+            {recipe.cover_url && recipe.cover_url !== failedCover ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img alt="" src={recipe.cover_url} loading="lazy" className="absolute inset-0 h-full w-full object-cover"
+                onError={() => setFailedCover(recipe.cover_url ?? null)} />
+            ) : (
+              <div aria-hidden="true" className="absolute inset-0 grid place-items-center">
+                <CoverIcon className="h-2/5 w-auto -rotate-6 text-[var(--ink)]" strokeWidth={1.25} />
+                <span className="absolute bottom-4 left-4 max-w-[55%] truncate text-sm font-bold">{recipe.cuisine?.name}</span>
+              </div>
+            )}
             <div className="relative z-10 flex flex-wrap gap-1.5">
               {rank !== undefined ? <Badge tone="info">{`#${rank}`}</Badge> : null}
               {recipe.cover_is_ai ? <Badge tone="warn">{copy.common.aiGeneratedFlag}</Badge> : null}
@@ -316,10 +342,10 @@ export function RecipeCard({
             </Link>
             <span>{`${recipe.total_min} min`}</span>
             <span>{recipe.difficulty}</span>
-            {ratingAvg !== undefined ? <span>{`${ratingAvg.toFixed(1)} ★`}</span> : null}
+            {typeof ratingAvg === "number" ? <span>{`${ratingAvg.toFixed(1)} ★`}</span> : null}
           </div>
           {recipe.summary ? (
-            <p className="line-clamp-2 text-sm font-medium text-[color:var(--text)]">
+            <p className="hidden sm:line-clamp-2 text-sm font-medium text-[color:var(--text)]">
               {recipe.summary}
             </p>
           ) : null}
@@ -332,6 +358,8 @@ export function RecipeCard({
             type="button"
             variant={saved ? "primary" : "secondary"}
             aria-pressed={saved}
+            disabled={saving}
+            aria-busy={saving}
             onClick={() => void handleToggleSave()}
           >
             <motion.span
@@ -357,6 +385,7 @@ export function RecipeCard({
           <Button
             type="button"
             variant="ghost"
+            aria-expanded={quickOpen}
             aria-label={`More actions for ${recipe.title}`}
             onClick={() => setQuickOpen((v) => !v)}
           >

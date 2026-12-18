@@ -329,3 +329,22 @@ html[data-reduced-motion="true"] *::after {
     }
   }
 }
+
+.cook-rail {
+  display: flex;
+  gap: .5rem;
+  overflow-x: auto;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.cook-rail > button { flex: none; border-radius: 999px; min-height: 44px; }
+.cook-actions { bottom: calc(61px + env(safe-area-inset-bottom, 0px)); }
+.cook-actions > button { min-height: 44px; }
+@media (max-width: 420px) {
+  .cook-actions > button:first-child { flex-basis: 100%; }
+  .cook-actions > button:not(:first-child) { flex: 1; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-testid="recipe-card"] .cover-edge-fade img { transition: scale .35s ease; }
+  [data-testid="recipe-card"] .cover-edge-fade:hover img { scale: 1.035; }
+}

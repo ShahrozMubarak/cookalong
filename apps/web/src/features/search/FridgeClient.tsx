@@ -114,9 +114,8 @@ export function FridgeClient() {
         credentials: "include",
         body: JSON.stringify({ prefs: { pantry_staples: pantryStaples } }),
       });
-      if (res.ok) {
-        await queryClient.invalidateQueries({ queryKey: sessionKeys.me() });
-      }
+      if (!res.ok) throw new Error("Pantry update failed");
+      await queryClient.invalidateQueries({ queryKey: sessionKeys.me() });
     }
     setPantryOpen(false);
     fridgeMutation.mutate();
@@ -145,7 +144,7 @@ export function FridgeClient() {
         targetListId = ((await created.json()) as { id: string }).id;
       }
     }
-    if (!targetListId) return;
+    if (!targetListId) throw new Error("Shopping list unavailable");
 
     const addRes = await fetch(`/api/v1/shopping-lists/${encodeURIComponent(targetListId)}/items`, {
       method: "POST",
@@ -167,7 +166,7 @@ export function FridgeClient() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl p-6 space-y-6">
+    <main className="mx-auto max-w-6xl sm:p-6 space-y-6">
       <header className="space-y-2 border-b border-[var(--border)] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="type-h1 text-[color:var(--text)]">{copy.fridge.title}</h1>
@@ -269,6 +268,7 @@ export function FridgeClient() {
         </div>
       </section>
 
+      {fridgeMutation.isPending && <p role="status">Finding recipes for your ingredients…</p>}
       {fridgeMutation.isError ? (
         <ErrorState message={copy.errors.unknown} onRetry={() => fridgeMutation.mutate()} />
       ) : null}
@@ -278,7 +278,7 @@ export function FridgeClient() {
       ) : null}
 
       {fridgeMutation.data && fridgeMutation.data.data.length > 0 ? (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="cook-grid grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {fridgeMutation.data.data.map((entry) => (
             <RecipeCard
               key={entry.recipe.id}
@@ -303,7 +303,7 @@ export function FridgeClient() {
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => void handleAddMissingToShoppingList(entry)}
+                      onClick={() => void handleAddMissingToShoppingList(entry).catch(() => notify({ title: "Couldn’t update your shopping list.", tone: "error" }))}
                     >
                       {copy.fridge.addMissingToList}
                     </Button>
@@ -352,7 +352,7 @@ export function FridgeClient() {
               {copy.fridge.addIngredient}
             </Button>
           </form>
-          <Button type="button" onClick={() => void handleSavePantry()}>
+          <Button type="button" onClick={() => void handleSavePantry().catch(() => notify({ title: "Couldn’t save pantry. Try again.", tone: "error" }))}>
             {copy.fridge.savePantry}
           </Button>
         </div>
