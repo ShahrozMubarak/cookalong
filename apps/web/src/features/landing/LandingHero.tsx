@@ -21,19 +21,19 @@ export function LandingHero({ isAuthed = false }: LandingHeroProps) {
   const audioBinsRef = useRef<Uint8Array | null>(null);
   const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
   const meterRafRef = useRef<number>(0);
-  const syntheticTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const stopSample = useCallback(() => {
     if (meterRafRef.current) {
       cancelAnimationFrame(meterRafRef.current);
       meterRafRef.current = 0;
     }
-    if (syntheticTimerRef.current) {
-      clearInterval(syntheticTimerRef.current);
-      syntheticTimerRef.current = null;
-    }
+    request.current?.abort();
+    request.current = null;
     if (sourceNodeRef.current) {
       try {
+        sourceNodeRef.current.onended = null;
         sourceNodeRef.current.stop();
         sourceNodeRef.current.disconnect();
       } catch {
@@ -58,23 +58,24 @@ export function LandingHero({ isAuthed = false }: LandingHeroProps) {
       return;
     }
 
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    setFailed(false);
     setIsPlayingSample(true);
     try {
       const ctx = await unlockSharedAudio();
       if (!ctx || typeof ctx.decodeAudioData !== "function") {
-        // Synthetic fallback meter keeps waveform active even when AudioContext is absent
-        syntheticTimerRef.current = setInterval(() => {
-          setSampleLevel(0.45 + Math.random() * 0.4);
-        }, 180);
-        return;
+        throw new Error("Audio unavailable");
       }
 
       const audioAsset = getLandingAudio("sample-voice");
-      const res = await fetch(audioAsset.src);
+      const res = await fetch(audioAsset.src, { signal });
       if (!res.ok) throw new Error("Failed to fetch sample audio");
       const arrayBuf = await res.arrayBuffer();
       const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
 
+      if (signal.aborted) return;
       const source = ctx.createBufferSource();
       source.buffer = decoded;
       const analyser = ctx.createAnalyser();
@@ -104,17 +105,14 @@ export function LandingHero({ isAuthed = false }: LandingHeroProps) {
       source.start(0);
       meterRafRef.current = requestAnimationFrame(updateMeter);
     } catch {
-      // Safe fallback to synthetic waveform pulse if audio fails or is blocked
-      if (!syntheticTimerRef.current) {
-        syntheticTimerRef.current = setInterval(() => {
-          setSampleLevel(0.42 + Math.random() * 0.35);
-        }, 180);
-      }
+      if (signal.aborted) return;
+      stopSample();
+      setFailed(true);
     }
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="cook-hero relative flex min-h-[95svh] flex-col">
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[color:var(--canvas)]/82 backdrop-blur-[18px] saturate-[1.6]">
         <div className="mx-auto flex h-16 w-full max-w-[var(--content-max)] items-center justify-between gap-3 px-5 md:px-8 lg:px-12">
           <Link
@@ -151,7 +149,7 @@ export function LandingHero({ isAuthed = false }: LandingHeroProps) {
               href={startHref}
               className="ui-touch-target inline-flex items-center justify-center rounded-[var(--radius-pill)] bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[color:var(--text-inverse)] transition-transform duration-150 active:scale-[0.97]"
             >
-              {copy.landing.startListening}
+              {isAuthed ? "Open feed" : "Explore recipes"}
             </Link>
           </div>
         </div>
@@ -160,17 +158,17 @@ export function LandingHero({ isAuthed = false }: LandingHeroProps) {
       <section
         data-testid="landing-hero"
         aria-labelledby="landing-hero-heading"
-        className="mx-auto flex w-full max-w-[var(--content-max)] flex-1 flex-col items-center justify-center gap-8 px-5 py-12 text-center md:gap-10 md:px-8 md:py-16 lg:px-12"
+        className="mx-auto flex w-full max-w-[var(--content-max)] flex-1 flex-col items-center justify-center gap-4 px-5 py-7 text-center md:gap-10 md:px-8 md:py-16 lg:px-12"
       >
         <div className="space-y-4">
           <h1
             id="landing-hero-heading"
             className="type-display mx-auto max-w-[14ch] text-balance text-[color:var(--text)]"
           >
-            {copy.landing.heroHeadline}
+            Cook with your ears.
           </h1>
           <p className="type-body mx-auto max-w-[44ch] text-[color:var(--text)]">
-            {copy.landing.heroSubtitle}
+            Pick a recipe and listen step by step. Pause or repeat whenever you need, hands free.
           </p>
         </div>
 
@@ -188,14 +186,7 @@ export function LandingHero({ isAuthed = false }: LandingHeroProps) {
             href={startHref}
             className="ui-touch-target inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-pill)] bg-[var(--ink)] px-6 py-3 text-base font-semibold text-[color:var(--text-inverse)] transition-transform duration-150 active:scale-[0.97]"
           >
-            {copy.landing.startListening}
-          </Link>
-
-          <Link
-            href={ROUTES.studio}
-            className="ui-touch-target inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-transparent px-6 py-3 text-base font-semibold text-[color:var(--text)] transition-transform duration-150 active:scale-[0.97]"
-          >
-            {copy.landing.shareRecipe}
+            {isAuthed ? "Open feed" : "Explore recipes"}
           </Link>
 
           <button
@@ -215,6 +206,7 @@ export function LandingHero({ isAuthed = false }: LandingHeroProps) {
             </span>
           </button>
         </div>
+        {failed && <p role="status">The sample couldn’t play. Tap the play button to retry.</p>}
       </section>
     </div>
   );

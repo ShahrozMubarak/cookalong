@@ -6,6 +6,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Bell,
+  Flame,
+  Refrigerator,
   Bookmark,
   Compass,
   Download,
@@ -294,7 +296,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const suggestions = suggestQuery.data ?? [];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[color:var(--text)] pb-24 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[color:var(--text)] pb-24 lg:pb-0">
       <SkipLink href="#main-content" label={copy.shell.skipToMain} />
 
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--canvas-translucent)] backdrop-blur-lg backdrop-saturate-150">
@@ -567,7 +569,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </aside>
         ) : null}
 
-        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 py-6">
+        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 py-3 sm:py-6">
           {children}
         </div>
       </div>
@@ -589,7 +591,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {playerRecipeId || (cookingRecipeId && cookingTimers.length > 0) ? (
         <aside
           aria-label={copy.shell.miniPlayerLabel}
-          className="fixed bottom-20 left-3 right-3 z-30 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[color:var(--text)] shadow-[var(--shadow-float)] md:bottom-5 md:left-5 md:right-auto md:w-[400px]"
+          className="fixed bottom-20 left-3 right-3 z-30 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[color:var(--text)] shadow-[var(--shadow-float)] lg:bottom-5 lg:left-5 lg:right-auto lg:w-[400px]"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -642,9 +644,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label={copy.shell.mobileNavLabel}
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--canvas-translucent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-lg backdrop-saturate-150 md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--canvas-translucent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-lg backdrop-saturate-150 lg:hidden"
       >
-        {[
+        {(isAuthenticated ? [
           {
             href: ROUTES.feed,
             label: copy.nav.home,
@@ -663,7 +665,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             href: isAuthenticated
               ? ROUTES.studioNewRecipe
               : `${ROUTES.login}?returnTo=${encodeURIComponent(ROUTES.studioNewRecipe)}`,
-            label: `+${copy.nav.create}`,
+            label: copy.nav.create,
             icon: PlusCircle,
             active: pathname.startsWith("/studio/recipes/new"),
             prefetch: false as const,
@@ -682,7 +684,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             active: pathname.startsWith("/settings"),
             prefetch: false as const,
           },
-        ].map((tab) => {
+        ] : [
+          { href: ROUTES.explore, label: "Explore", icon: Compass },
+          { href: ROUTES.search, label: "Search", icon: Search },
+          { href: ROUTES.trending, label: "Trending", icon: Flame },
+          { href: ROUTES.fridge, label: "Fridge", icon: Refrigerator },
+          { href: ROUTES.login, label: "Sign in", icon: User },
+        ].map(item => ({ ...item, active: pathname === item.href, prefetch: false as const }))).map((tab) => {
           const TabIcon = tab.icon;
           return (
             <Link
@@ -691,13 +699,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               prefetch={tab.prefetch}
               data-saved-tab={tab.href === ROUTES.saved ? "true" : undefined}
               aria-current={tab.active ? "page" : undefined}
-              className="ui-touch-target flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-semibold text-[color:var(--text)]"
+              className="cook-tab ui-touch-target flex flex-col items-center justify-center gap-1 py-2 text-xs font-semibold text-[color:var(--text)]"
             >
-              <TabIcon aria-hidden="true" strokeWidth={tab.active ? 2.25 : 1.75} className="h-4 w-4" />
+              <TabIcon aria-hidden="true" strokeWidth={tab.active ? 2.25 : 1.75} className="h-5 w-5" />
               <span>{tab.label}</span>
-              {tab.active ? (
-                <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent)]" />
-              ) : null}
+
             </Link>
           );
         })}

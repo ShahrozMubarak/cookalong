@@ -121,7 +121,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
 
   return (
     <main
-      className="mx-auto max-w-6xl p-6 space-y-8"
+      className="mx-auto max-w-6xl sm:p-6 space-y-6"
       onTouchStart={(e) => {
         touchStartYRef.current = e.touches[0]?.clientY ?? null;
       }}
@@ -186,7 +186,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
       ) : null}
 
       {feedQuery.isPending ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+        <div className="cook-grid grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <Skeleton className="h-56 w-full" />
           <Skeleton className="h-56 w-full" />
           <Skeleton className="h-56 w-full" />
@@ -291,7 +291,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
               ) : null}
 
               {sec.id === "from_following" ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                <div className="cook-grid grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {followingEntries.slice(0, 3).map((entry) => (
                     <RecipeCard key={`follow-${entry.recipe.id}`} recipe={entry.recipe} />
                   ))}
@@ -299,7 +299,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
               ) : null}
 
               {sec.id === "because_you_cooked" ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                <div className="cook-grid grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {allEntries.slice(1, 4).map((entry) => (
                     <RecipeCard key={`because-${entry.recipe.id}`} recipe={entry.recipe} />
                   ))}

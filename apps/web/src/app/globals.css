@@ -246,3 +246,86 @@ html[data-reduced-motion="true"] *::after {
     animation: none !important;
   }
 }
+
+/* Discovery and listening */
+.cook-tab { position: relative; isolation: isolate; min-height: 60px; }
+.cook-tab::before {
+  content: "";
+  position: absolute;
+  inset: 5px 3px;
+  z-index: -1;
+  border-radius: 18px;
+  background: color-mix(in srgb, #ff885c 24%, var(--canvas));
+  opacity: 0;
+}
+.cook-tab[aria-current]::before { opacity: 1; }
+.cook-tab[aria-current] { font-weight: 800; }
+.cook-chips { scroll-snap-type: x proximity; scrollbar-width: thin; padding: 3px 2px; }
+.cook-chips a, .cook-filters a {
+  flex: none;
+  scroll-snap-align: start;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 5%, var(--canvas));
+  border: 0;
+  min-height: 44px;
+  padding: .5rem 1rem;
+}
+.cook-chips a:hover, .cook-filters a:hover {
+  background: color-mix(in srgb, #ffa56a 28%, var(--canvas));
+}
+.cook-filters { margin-top: .25rem; }
+.cook-grid { grid-auto-rows: auto; }
+.cook-hero {
+  background: radial-gradient(ellipse 62% 43% at 50% 58%, #ffb27838, transparent),
+              linear-gradient(165deg, #ffdeaf1f, transparent 70%), var(--canvas);
+}
+.cook-hero h1 {
+  font-size: clamp(3.2rem, 9vw, 8.5rem);
+  letter-spacing: -.065em;
+  line-height: .99;
+  max-width: 10ch;
+}
+.cook-hero section a {
+  background: #ff9769;
+  color: #160e09;
+  min-height: 50px;
+  box-shadow: 0 9px 28px #c9582424;
+}
+.cook-hero section button { min-height: 50px; }
+@media (max-width: 480px) {
+  .cook-hero section a, .cook-hero section button { width: min(100%, 21rem); }
+  .cook-hero header a { font-size: .875rem; white-space: nowrap; }
+  .cook-hero header > div { gap: .35rem; padding-inline: .75rem; }
+  .cook-hero section p { font-size: 1rem; }
+}
+@keyframes cook-arrive {
+  from { opacity: .25; translate: 0 18px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes cook-progress { from { scale: 0 1; } to { scale: 1 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .cook-hero h1, .cook-hero p { animation: cook-arrive .55s ease-out both; }
+  .cook-hero p { animation-delay: .09s; }
+  .cook-tab::before, .cook-chips a, .cook-filters a { transition: opacity .18s, background-color .18s; }
+  .cook-tab:active svg { scale: .9; }
+  .cook-grid > * { animation: cook-arrive .32s ease-out both; }
+  @supports (animation-timeline: view()) {
+    [data-testid="landing-root"] section h2, .cook-grid > * {
+      animation: cook-arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+    [data-testid="landing-root"]::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 45;
+      height: 3px;
+      background: #ef7545;
+      transform-origin: left;
+      animation: cook-progress linear both;
+      animation-timeline: scroll(root);
+      pointer-events: none;
+    }
+  }
+}
