@@ -8,6 +8,7 @@ import { copy, ROUTES } from "@cookalong/config";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Tabs, useToast } from "@cookalong/ui";
 import { SpiceJar, StickerPeel } from "@/components/delight";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
+import { isOpenAccessTesting } from "@/lib/open-access";
 import { profileKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 
@@ -72,7 +73,7 @@ export function ProfileClient({ handle }: { handle: string }) {
 
   const handleToggleFollow = async () => {
     if (!profile) return;
-    if (sessionStatus !== "authed") {
+    if (sessionStatus !== "authed" && !isOpenAccessTesting()) {
       router.push(`${ROUTES.login}?returnTo=${encodeURIComponent(`/u/${profile.handle}`)}`);
       return;
     }
@@ -92,7 +93,7 @@ export function ProfileClient({ handle }: { handle: string }) {
 
   const handleReport = async () => {
     if (!profile) return;
-    if (sessionStatus !== "authed") {
+    if (sessionStatus !== "authed" && !isOpenAccessTesting()) {
       router.push(`${ROUTES.login}?returnTo=${encodeURIComponent(`/u/${profile.handle}`)}`);
       return;
     }

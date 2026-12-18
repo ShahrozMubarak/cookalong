@@ -2,6 +2,11 @@
 @source "../../../../packages/ui/src";
 @import "@cookalong/ui/tokens.css";
 
+:root {
+  --scene-height: 700vh;
+  --mobile-scene-height: 650vh;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -11,27 +16,30 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--canvas);
-  color: var(--text);
+  color: var(--ink);
+  scroll-padding-top: var(--bar-h);
 }
 
 body {
   margin: 0;
   background: var(--canvas);
-  color: var(--text);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-size: var(--text-body);
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: -0.015em;
   line-height: 1.55;
 }
 
 h1,
 h2,
 h3 {
+  font-weight: 780;
   text-wrap: balance;
 }
 
 :focus-visible {
-  outline: 3px solid var(--text);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -42,36 +50,268 @@ h3 {
 .type-display {
   font-size: var(--text-display);
   font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 0.96;
+  letter-spacing: -0.06em;
+  line-height: 0.94;
 }
 
 .type-h1 {
   font-size: var(--text-h1);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
 }
 
 .type-h2 {
   font-size: var(--text-h2);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.15;
+  font-weight: 780;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
 }
 
 .type-h3 {
   font-size: var(--text-h3);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
 }
 
 .type-step {
   font-size: var(--text-step);
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+/* RecipeVoice Stage 1 culinary word highlights & phrase marks */
+.rv-hl-tomato {
+  color: var(--accent-text);
+}
+
+.rv-hl-basil {
+  color: var(--basil-text);
+}
+
+.rv-hl-butter {
+  color: var(--butter-text);
+}
+
+.rv-hl-blush {
+  color: var(--blush-text);
+}
+
+.rv-hl-amber {
+  color: var(--amber);
+}
+
+.rv-mark-butter {
+  display: inline;
+  background: var(--butter);
+  color: var(--butter-text);
+  padding: 0.08em 0.36em;
+  border-radius: 0.38em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.rv-mark-blush {
+  display: inline;
+  background: var(--blush);
+  color: var(--blush-text);
+  padding: 0.08em 0.36em;
+  border-radius: 0.38em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.rv-mark-basil {
+  display: inline;
+  background: var(--basil);
+  color: var(--basil-text);
+  padding: 0.08em 0.36em;
+  border-radius: 0.38em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.rv-mark-tomato {
+  display: inline;
+  background: var(--accent);
+  color: #0B0B0C;
+  padding: 0.08em 0.36em;
+  border-radius: 0.38em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.rv-scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.rv-scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* View Transitions baseline below handles clip-path reveal cleanly */
+
+/* Liquid Glass / frosted crystal surfaces (theme variables isolate light vs dark snapshot clones) */
+:root,
+:root[data-theme="light"],
+[data-theme="light"] {
+  --rv-glass-bg: rgba(255, 255, 255, 0.56);
+  --rv-glass-border: rgba(255, 255, 255, 0.72);
+  --rv-glass-shadow:
+    0 14px 38px rgba(11, 11, 12, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(11, 11, 12, 0.06);
+  --rv-pill-bg: rgba(255, 255, 255, 0.78);
+  --rv-pill-hover-bg: rgba(255, 255, 255, 0.86);
+  --rv-pill-border: rgba(255, 255, 255, 0.85);
+  --rv-pill-shadow:
+    0 6px 20px rgba(11, 11, 12, 0.07),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(11, 11, 12, 0.06);
+}
+
+:root[data-theme="dark"],
+[data-theme="dark"],
+:root[data-kitchen-mode="true"] {
+  --rv-glass-bg: rgba(24, 24, 28, 0.62);
+  --rv-glass-border: rgba(255, 255, 255, 0.2);
+  --rv-glass-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --rv-pill-bg: rgba(28, 28, 34, 0.78);
+  --rv-pill-hover-bg: rgba(36, 36, 42, 0.86);
+  --rv-pill-border: rgba(255, 255, 255, 0.24);
+  --rv-pill-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+.rv-liquid-glass {
+  background: var(--rv-glass-bg);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--rv-glass-border);
+  box-shadow: var(--rv-glass-shadow);
+}
+
+.rv-liquid-pill {
+  background: var(--rv-pill-bg);
+  color: var(--ink);
+  backdrop-filter: blur(16px) saturate(175%);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  border: 1px solid var(--rv-pill-border);
+  box-shadow: var(--rv-pill-shadow);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.rv-liquid-pill:hover {
+  background: var(--rv-pill-hover-bg);
+  transform: translateY(-1px);
+  box-shadow: var(--rv-pill-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rv-liquid-glass,
+  .rv-liquid-pill {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+    border-color: var(--border);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .rv-liquid-glass,
+  .rv-liquid-pill {
+    background: var(--surface);
+  }
+}
+
+/* Apple Books style 60fps compositor marquee */
+@keyframes rv-marquee-left {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes rv-marquee-right {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+.rv-marquee-track-left {
+  animation: rv-marquee-left 40s linear infinite;
+}
+
+.rv-marquee-track-right {
+  animation: rv-marquee-right 44s linear infinite;
+}
+
+.rv-marquee-viewport:hover .rv-marquee-track-left,
+.rv-marquee-viewport:hover .rv-marquee-track-right,
+.rv-marquee-paused {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-marquee-track-left,
+  .rv-marquee-track-right {
+    animation: none;
+  }
+}
+
+/* RecipeVoice Stage 1 shared editorial primitives */
+.rv-brand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  overflow: hidden;
+  flex: none;
+}
+
+.rv-pill-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0 18px;
+  font-size: 0.9375rem;
   font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.rv-pill-link:hover {
+  border-color: var(--border-hover);
+  background: var(--cream);
+  transform: translateY(-1px);
+}
+
+.rv-pill-link:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.rv-panel {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--surface);
 }
 
 html[data-text-size="large"],
@@ -92,11 +332,313 @@ html[data-reduced-motion="true"] *::after {
   scroll-behavior: auto !important;
 }
 
-/* View Transitions circular theme reveal */
+/* View Transitions baseline */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Liquid Glass Morphing Theme Toggle Switch */
+.liquid-switch {
+  --track-w: 184px;
+  --track-h: 58px;
+  --lens-size: 94px;
+  --lens-travel: 118px;
+  --label-inset: 26px;
+  --label-size: 21px;
+  --icon-size: 34px;
+  --lens-offset-x: -14px;
+  --meniscus-y: 19px;
+  --meniscus-inset: 16px;
+
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--track-w);
+  height: var(--track-h);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.liquid-switch.is-compact {
+  --track-w: 88px;
+  --track-h: 30px;
+  --lens-size: 42px;
+  --lens-travel: 54px;
+  --label-inset: 12px;
+  --label-size: 10.5px;
+  --icon-size: 16px;
+  --lens-offset-x: -4px;
+  --meniscus-y: 9px;
+  --meniscus-inset: 8px;
+}
+
+@media (max-width: 639px) {
+  .liquid-switch.is-compact {
+    --track-w: 72px;
+    --track-h: 28px;
+    --lens-size: 36px;
+    --lens-travel: 42px;
+    --label-inset: 9px;
+    --label-size: 9.5px;
+    --icon-size: 14px;
+    --lens-offset-x: -3px;
+    --meniscus-y: 8px;
+    --meniscus-inset: 6px;
+  }
+}
+
+.liquid-switch:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 8px;
+  border-radius: 9999px;
+}
+
+.liquid-switch-glow {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -10px;
+  height: 20px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.24) 48%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  filter: blur(7px);
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+
+.liquid-switch.is-dark .liquid-switch-glow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(216, 228, 255, 0.46) 0%,
+    rgba(190, 206, 240, 0.14) 50%,
+    rgba(255, 255, 255, 0) 76%
+  );
+}
+
+.liquid-switch-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #1b1d22 0%, #090a0c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.5),
+    0 8px 22px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+.liquid-switch.is-dark .liquid-switch-track {
+  background: linear-gradient(180deg, #141519 0%, #050507 100%);
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.26),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.65),
+    0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+.liquid-switch-label {
+  position: absolute;
+  font-size: var(--label-size);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  transition: opacity 240ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.liquid-switch.is-dark .liquid-switch-label {
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.3);
+}
+
+.liquid-switch-label-light {
+  right: var(--label-inset);
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.liquid-switch-label-dark {
+  left: var(--label-inset);
+  opacity: 0;
+  transform: translateX(-6px);
+}
+
+.liquid-switch.is-dark .liquid-switch-label-light {
+  opacity: 0;
+  transform: translateX(6px);
+}
+
+.liquid-switch.is-dark .liquid-switch-label-dark {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.liquid-switch-lens {
+  position: absolute;
+  top: calc((var(--track-h) - var(--lens-size)) / 2);
+  left: var(--lens-offset-x);
+  width: var(--lens-size);
+  height: var(--lens-size);
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 38% 24%,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(64, 68, 78, 0.62) 48%,
+    rgba(18, 20, 26, 0.88) 86%,
+    rgba(255, 255, 255, 0.26) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.44);
+  backdrop-filter: blur(6px) saturate(140%);
+  -webkit-backdrop-filter: blur(6px) saturate(140%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.52),
+    inset 0 -4px 10px rgba(255, 255, 255, 0.3),
+    inset 6px 0 12px rgba(0, 0, 0, 0.4),
+    inset -4px 0 8px rgba(255, 255, 255, 0.2),
+    0 12px 24px rgba(0, 0, 0, 0.34);
+  transform: translateX(0);
+  transition: transform 540ms cubic-bezier(0.34, 1.24, 0.64, 1),
+    box-shadow 300ms ease,
+    border-color 300ms ease;
+}
+
+.liquid-switch:hover .liquid-switch-lens {
+  border-color: rgba(255, 255, 255, 0.78);
+}
+
+.liquid-switch.is-dark .liquid-switch-lens {
+  transform: translateX(var(--lens-travel));
+  background: radial-gradient(
+    circle at 62% 24%,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(108, 116, 136, 0.16) 48%,
+    rgba(22, 26, 36, 0.48) 86%,
+    rgba(220, 232, 255, 0.26) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.4);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.48),
+    inset 0 -4px 10px rgba(210, 226, 255, 0.28),
+    inset -6px 0 12px rgba(0, 0, 0, 0.46),
+    0 12px 26px rgba(0, 0, 0, 0.54);
+}
+
+.liquid-switch-meniscus {
+  position: absolute;
+  top: var(--meniscus-y);
+  bottom: var(--meniscus-y);
+  left: var(--meniscus-inset);
+  right: -6px;
+  border-radius: 9999px 0 0 9999px;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.78);
+  border-left: 1px solid rgba(255, 255, 255, 0.42);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.26);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(146, 152, 166, 0.22) 54%,
+    rgba(104, 110, 124, 0.28) 100%
+  );
+  transition: all 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.liquid-switch.is-dark .liquid-switch-meniscus {
+  left: -6px;
+  right: var(--meniscus-inset);
+  border-radius: 0 9999px 9999px 0;
+  border-left: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.34);
+  border-top-color: rgba(255, 255, 255, 0.56);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(72, 78, 94, 0.24) 54%,
+    rgba(30, 34, 44, 0.38) 100%
+  );
+}
+
+.liquid-switch-specular {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background:
+    radial-gradient(ellipse 30% 15% at 76% 18%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 38% 18% at 68% 86%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.liquid-switch.is-dark .liquid-switch-specular {
+  background:
+    radial-gradient(ellipse 30% 15% at 24% 18%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 38% 18% at 32% 86%, rgba(226, 236, 255, 0.72) 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.liquid-switch-icon {
+  position: relative;
+  grid-area: 1 / 1;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: #ffffff;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.95));
+  transition: opacity 280ms ease, transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.liquid-switch-sun {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.liquid-switch-moon {
+  opacity: 0;
+  transform: scale(0.55) rotate(-42deg);
+}
+
+.liquid-switch.is-dark .liquid-switch-sun {
+  opacity: 0;
+  transform: scale(0.55) rotate(60deg);
+}
+
+.liquid-switch.is-dark .liquid-switch-moon {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* Adaptive Obsidian Dynamic Island Hardware Glass */
+.island-obsidian {
+  background: #050507;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 @keyframes island-alert-pulse {
@@ -235,14 +777,30 @@ html[data-reduced-motion="true"] *::after {
   animation: liquid-wipe-in 360ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
 }
 
+@keyframes rv-reel-pan {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(-1.5%, -1.5%, 0);
+  }
+}
+
+.rv-reel-media {
+  will-change: transform;
+  animation: rv-reel-pan 11s ease-in-out infinite alternate;
+}
+
 [data-reduced-motion="true"] .saved-tab-bump,
-[data-reduced-motion="true"] .liquid-wipe-in {
+[data-reduced-motion="true"] .liquid-wipe-in,
+[data-reduced-motion="true"] .rv-reel-media {
   animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .saved-tab-bump,
-  .liquid-wipe-in {
+  .liquid-wipe-in,
+  .rv-reel-media {
     animation: none !important;
   }
 }

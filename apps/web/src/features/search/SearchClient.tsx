@@ -17,6 +17,7 @@ import {
   useToast,
 } from "@cookalong/ui";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
+import { isOpenAccessTesting } from "@/lib/open-access";
 import { searchKeys } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 
@@ -258,7 +259,7 @@ export function SearchClient() {
   };
 
   const handleSaveCurrentSearch = async () => {
-    if (sessionStatus !== "authed") {
+    if (sessionStatus !== "authed" && !isOpenAccessTesting()) {
       router.push(`${ROUTES.login}?returnTo=${encodeURIComponent(`${pathname}?${searchParams.toString()}`)}`);
       return;
     }

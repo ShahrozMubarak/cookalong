@@ -10,7 +10,7 @@ const SCREENSHOT_DIR = path.resolve(
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 test.describe("UI Stage 1 — Tokens, Inter Typography, Theme & /dev/ui", () => {
-  test("renders /dev/ui in light and dark themes with pure black/white text and no horizontal overflow", async ({
+  test("renders /dev/ui in light and dark themes with RecipeVoice ink/white text and no horizontal overflow", async ({
     page,
   }, testInfo) => {
     const projectName = testInfo.project.name;
@@ -25,7 +25,7 @@ test.describe("UI Stage 1 — Tokens, Inter Typography, Theme & /dev/ui", () => 
     await page.getByRole("button", { name: "Light", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     const lightBodyColor = await page.evaluate(() => getComputedStyle(document.body).color);
-    expect(lightBodyColor).toBe("rgb(0, 0, 0)");
+    expect(lightBodyColor).toBe("rgb(11, 11, 12)");
 
     const fontFamily = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
     expect(fontFamily).toContain("Inter Variable");

@@ -24,6 +24,13 @@ function requiresAuth(pathname: string): boolean {
 }
 
 export function middleware(request: NextRequest) {
+  if (
+    (process.env.NEXT_PUBLIC_API_MODE ?? "mock") === "mock" &&
+    process.env.NODE_ENV !== "test"
+  ) {
+    return NextResponse.next();
+  }
+
   const { pathname, search } = request.nextUrl;
   if (!requiresAuth(pathname)) {
     return NextResponse.next();

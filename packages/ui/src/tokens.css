@@ -1,70 +1,96 @@
 :root,
-:root[data-theme="light"] {
+:root[data-theme="light"],
+[data-theme="light"] {
   color-scheme: light;
 
-  /* 60% Canvas & Neutral Surfaces */
+  /* 60% Canvas & Warm Paper Surfaces (RecipeVoice Stage 1 Culinary Palette) */
   --canvas: #F7F4EE;
-  --canvas-translucent: rgba(247, 244, 238, 0.84);
+  --canvas-translucent: rgba(247, 244, 238, 0.88);
   --surface: #FFFFFF;
   --surface-2: #FBF9F4;
+  --paper: #F7F4EE;
+  --white: #FFFFFF;
+  --dark: #0B0B0C;
 
-  /* 30% Ink & Pastels */
+  /* 30% Ink & Culinary Pastels (WCAG AA Paired Text) */
   --ink: #0B0B0C;
-  --butter: #F6E3A1;
-  --butter-deep: #EED47C;
-  --sage: #CFE0C3;
-  --sage-deep: #BBD3AC;
-  --blush: #F4D3C9;
-  --blush-deep: #EBBDB0;
+  --ink-muted: #524E48;
+  --ink-inverse: #FFFFFF;
+
   --cream: #F3E7D3;
   --cream-deep: #E8D5B8;
 
-  /* 10% Accent & Island */
+  --basil: #BFD8B4;
+  --basil-deep: #A9CA9B;
+  --basil-text: #225430;
+  --sage: var(--basil);
+  --sage-deep: var(--basil-deep);
+
+  --butter: #F6E3A1;
+  --butter-deep: #EED47C;
+  --butter-text: #6B4E08;
+
+  --blush: #F6D2C9;
+  --blush-deep: #EDBFB4;
+  --blush-text: #7C2D22;
+
+  /* 10% Culinary Accents & Island */
   --accent: #F2705C;
   --accent-press: #E25A46;
-  --island: #000000;
-  --island-border: transparent;
+  --accent-text: #C83E2B;
+  --tomato: var(--accent);
+  --sun: #F4DA47;
+  --sun-text: #1B1806;
+  --sky: #4AA8FF;
+  --amber: #D97706;
+  --danger: #DC2626;
+  --danger-press: #B91C1C;
 
-  /* Strict Pure Black / White Text Rules */
-  --text: #000000;
-  --text-inverse: #FFFFFF;
+  --island: #0B0B0C;
+  --island-border: rgba(255, 255, 255, 0.14);
+
+  /* Text Aliases */
+  --text: var(--ink);
+  --text-muted: var(--ink-muted);
+  --text-inverse: var(--ink-inverse);
 
   /* Borders & Hairlines */
-  --border: rgba(11, 11, 12, 0.14);
+  --border: rgba(11, 11, 12, 0.12);
+  --border-hover: rgba(11, 11, 12, 0.26);
   --border-strong: #0B0B0C;
 
   /* Legacy & App Token Bindings */
   --ui-bg: var(--canvas);
-  --ui-fg: var(--text);
-  --ui-muted: var(--text);
+  --ui-fg: var(--ink);
+  --ui-muted: var(--ink-muted);
   --ui-surface: var(--surface);
   --ui-border: var(--border);
-  --ui-focus: var(--text);
+  --ui-focus: var(--accent);
   --bg: var(--canvas);
-  --fg: var(--text);
-  --muted: var(--text);
-  --focus: var(--text);
+  --fg: var(--ink);
+  --muted: var(--ink-muted);
+  --focus: var(--accent);
   --color-bg: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-2);
   --color-border: var(--border);
-  --color-text: var(--text);
-  --color-muted: var(--text);
-  --color-danger: var(--text);
+  --color-text: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-danger: var(--danger);
 
-  /* Font Family & Scale */
+  /* Font Family & Scale (RecipeVoice Stage 1 Editorial Hierarchy) */
   --font-sans: "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --text-display: clamp(4rem, 8vw, 7.5rem);
-  --text-h1: clamp(2.5rem, 4.5vw, 4rem);
-  --text-h2: clamp(1.75rem, 3vw, 2.5rem);
-  --text-h3: clamp(1.375rem, 2.2vw, 1.75rem);
-  --text-body: clamp(1.0625rem, 1.2vw, 1.125rem);
+  --text-display: clamp(3.25rem, 8vw, 7.5rem);
+  --text-h1: clamp(2.25rem, 4.8vw, 4.25rem);
+  --text-h2: clamp(1.625rem, 3vw, 2.5rem);
+  --text-h3: clamp(1.25rem, 2vw, 1.75rem);
+  --text-body: clamp(1rem, 1.15vw, 1.125rem);
   --text-ui: 1rem;
   --text-step: clamp(1.75rem, 3.2vw, 3rem);
 
-  /* Radii & Spacing (8px base grid) */
-  --radius-control: 14px;
-  --radius-card: 32px;
+  /* Radii & Spacing (8px base grid + Stage 1 card & pill radii) */
+  --radius-control: 16px;
+  --radius-card: 28px;
   --radius-sheet: 28px;
   --radius-pill: 999px;
   --ui-radius: var(--radius-control);
@@ -75,56 +101,92 @@
   --ui-space-3: 12px;
   --ui-space-4: 16px;
   --ui-space-6: 24px;
+  --bar-h: 64px;
   --gutter-mobile: 20px;
   --gutter-tablet: 32px;
   --gutter-desktop: 48px;
-  --content-max: 1200px;
+  --content-max: 1280px;
 
-  /* Minimal Floating Elevation (no glow) */
-  --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.08);
-  --shadow-contact: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0) 70%);
+  /* Restrained Tactile Elevation (no cheap glow) */
+  --shadow-sm: 0 2px 8px rgba(11, 11, 12, 0.06);
+  --shadow-float: 0 12px 32px rgba(11, 11, 12, 0.09);
+  --shadow-accent: 0 6px 18px rgba(242, 112, 92, 0.28);
+  --shadow-contact: radial-gradient(ellipse at center, rgba(11, 11, 12, 0.18) 0%, rgba(11, 11, 12, 0) 70%);
 
   /* Motion Tokens */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-micro: 120ms;
-  --dur-fast: 200ms;
+  --dur-fast: 170ms;
   --dur-base: 360ms;
   --dur-slow: 600ms;
   --dur-scene: 900ms;
 }
 
 :root[data-theme="dark"],
+[data-theme="dark"],
 :root[data-kitchen-mode="true"] {
   color-scheme: dark;
 
+  /* 60% Dark Charcoal Surfaces */
   --canvas: #0B0B0C;
-  --canvas-translucent: rgba(11, 11, 12, 0.84);
-  --surface: #151516;
-  --surface-2: #1E1E20;
+  --canvas-translucent: rgba(11, 11, 12, 0.88);
+  --surface: #151517;
+  --surface-2: #1E1E22;
+  --paper: #0B0B0C;
+  --white: #FFFFFF;
+  --dark: #0B0B0C;
 
+  /* 30% Crisp Light Ink & Rich Dark Culinary Tints */
   --ink: #FFFFFF;
-  --butter: #2B2713;
-  --butter-deep: #3A341A;
-  --sage: #1B2418;
-  --sage-deep: #263322;
-  --blush: #2A1A16;
-  --blush-deep: #3B241F;
-  --cream: #221E17;
-  --cream-deep: #302A20;
+  --ink-muted: #B4B0A8;
+  --ink-inverse: #0B0B0C;
 
+  --cream: #241F17;
+  --cream-deep: #322B20;
+
+  --basil: #1D2D1B;
+  --basil-deep: #273B24;
+  --basil-text: #9FD99A;
+  --sage: var(--basil);
+  --sage-deep: var(--basil-deep);
+
+  --butter: #2E2712;
+  --butter-deep: #3D3418;
+  --butter-text: #F6DC84;
+
+  --blush: #2F1A16;
+  --blush-deep: #40241E;
+  --blush-text: #F7ACA0;
+
+  /* 10% Culinary Accents & Island */
   --accent: #F2705C;
-  --accent-press: #E25A46;
-  --island: #000000;
-  --island-border: rgba(255, 255, 255, 0.14);
+  --accent-press: #FF816E;
+  --accent-text: #FF8573;
+  --tomato: var(--accent);
+  --sun: #D9BE26;
+  --sun-text: #0B0B0C;
+  --sky: #3B8EE0;
+  --amber: #F59E0B;
+  --danger: #DC2626;
+  --danger-press: #EF4444;
 
-  --text: #FFFFFF;
-  --text-inverse: #000000;
+  --island: #0B0B0C;
+  --island-border: rgba(255, 255, 255, 0.16);
 
-  --border: rgba(255, 255, 255, 0.16);
+  /* Text Aliases */
+  --text: var(--ink);
+  --text-muted: var(--ink-muted);
+  --text-inverse: var(--ink-inverse);
+
+  /* Borders & Hairlines */
+  --border: rgba(255, 255, 255, 0.14);
+  --border-hover: rgba(255, 255, 255, 0.28);
   --border-strong: #FFFFFF;
 
-  --shadow-float: none;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.48);
+  --shadow-accent: 0 6px 20px rgba(242, 112, 92, 0.34);
   --shadow-contact: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 70%);
 }
 
@@ -150,11 +212,12 @@
   top: 8px;
   left: 8px;
   z-index: 100;
-  padding: 10px 16px;
+  padding: 10px 18px;
   border-radius: var(--radius-pill);
+  border: 2px solid var(--border-strong);
   background: var(--ink);
-  color: var(--text-inverse);
-  outline: 3px solid var(--text);
+  color: var(--ink-inverse);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -188,4 +251,3 @@
 .group:focus-within .ui-waveform-idle-bar:nth-child(even) {
   transform: scaleY(1.3);
 }
-

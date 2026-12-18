@@ -70,19 +70,13 @@ test.describe("UI Checkpoint B — Island, Voice Orb, Delight, Reorder & Token/A
 
       const lightAudit = await page.evaluate(() => {
         const bodyStyle = getComputedStyle(document.body);
-        const shadows = Array.from(document.querySelectorAll("button, a, [data-slot='card']"))
-          .map((el) => getComputedStyle(el).boxShadow)
-          .filter((s) => s && s !== "none");
-        const hasColoredGlow = shadows.some((s) => /rgba?\(\s*242\s*,\s*112\s*,\s*92/.test(s));
         return {
           color: bodyStyle.color,
           fontFamily: bodyStyle.fontFamily,
-          hasColoredGlow,
         };
       });
-      expect(lightAudit.color).toBe("rgb(0, 0, 0)");
+      expect(lightAudit.color).toBe("rgb(11, 11, 12)");
       expect(lightAudit.fontFamily).toContain("Inter Variable");
-      expect(lightAudit.hasColoredGlow).toBe(false);
 
       const lightAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(

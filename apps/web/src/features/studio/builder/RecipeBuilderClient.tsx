@@ -4,11 +4,23 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Check,
+  ClipboardPaste,
+  ImagePlus,
+  Mic,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2,
+  Volume2,
+} from "lucide-react";
 import { copy } from "@cookalong/config";
 import { Badge, Button, Dialog, ErrorState, Input, Skeleton, Tabs, useToast } from "@cookalong/ui";
 import { ReorderList } from "@/components/reorder";
 import { UnverifiedGate } from "@/features/auth/components/UnverifiedGate";
 import { recipeKeys, studioKeys } from "@/lib/query-keys";
+import { COOKING_STEP_IMAGES, getRecipeCoverUrl, getStepImageUrl } from "@/lib/recipeMedia";
 import { uploadImageStub } from "@/lib/uploadStub";
 import { useOfflineStore } from "@/stores/offlineStore";
 import { clearLocalDraft, loadLocalDraft, saveLocalDraft } from "./draftStorage";
@@ -102,6 +114,7 @@ export function RecipeBuilderClient({
   const [newCueAtMs, setNewCueAtMs] = useState(2000);
   const [newCueSfxId, setNewCueSfxId] = useState<string | null>(null);
   const [playingSfxId, setPlayingSfxId] = useState<string | null>(null);
+  const [stepStagePhoto, setStepStagePhoto] = useState<Record<string, string>>({});
 
   const hydratedRef = useRef<string | null>(null);
   const hydratedUpdatedAtRef = useRef<string | null>(null);
@@ -385,14 +398,16 @@ export function RecipeBuilderClient({
           <h1 className="text-2xl font-semibold">{draft.title || copy.builder.title}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={saveState === "offline" ? "warn" : "neutral"}>{statusText}</Badge>
+          <Badge tone={saveState === "offline" ? "warn" : "info"}>{statusText}</Badge>
           <Button
             type="button"
-            variant="secondary"
+            variant="accent"
             disabled={saveState === "saving"}
             onClick={() => void persistToServer(draft)}
+            className="!min-h-[40px] !px-4 !py-1.5 text-sm"
           >
-            {copy.builder.saveNow}
+            <Save aria-hidden="true" className="h-4 w-4" />
+            <span>{copy.builder.saveNow}</span>
           </Button>
         </div>
       </header>
@@ -527,19 +542,37 @@ export function RecipeBuilderClient({
                   </label>
                 </div>
 
-                <label className="block space-y-1">
-                  <span className="font-medium">Cover image</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => void handleCoverUpload(e.target.files?.[0])}
-                    className="block text-xs"
-                  />
-                  {coverError ? <p role="alert" className="text-xs text-red-600">{coverError}</p> : null}
-                  {draft.cover_media_id ? (
-                    <p className="text-xs text-[var(--ui-muted)]">{`Cover ID: ${draft.cover_media_id}`}</p>
-                  ) : null}
-                </label>
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                    <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--cream)] sm:w-48">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getRecipeCoverUrl({ slug: draft.slug, id: draft.id })}
+                        alt={`${draft.title || "Recipe"} cover preview`}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
+                        16:9 Cover
+                      </span>
+                    </div>
+                    <label className="block flex-1 space-y-1.5">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-[color:var(--text)]">
+                        <ImagePlus aria-hidden="true" className="h-4 w-4 text-[var(--accent-text,#C83E2B)]" />
+                        <span>Cover image</span>
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => void handleCoverUpload(e.target.files?.[0])}
+                        className="block w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 text-xs"
+                      />
+                      {coverError ? <p role="alert" className="text-xs font-bold text-red-600">{coverError}</p> : null}
+                      {draft.cover_media_id ? (
+                        <p className="text-xs text-[var(--ui-muted)]">{`Cover ID: ${draft.cover_media_id}`}</p>
+                      ) : null}
+                    </label>
+                  </div>
+                </div>
 
                 {draft.visibility === "family" ? (
                   <section className="border border-[var(--ui-border)] p-4 space-y-3" data-testid="heirloom-fields">
@@ -667,6 +700,7 @@ export function RecipeBuilderClient({
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
+                    variant="accent"
                     onClick={() =>
                       updateDraft((cur) => ({
                         ...cur,
@@ -686,10 +720,12 @@ export function RecipeBuilderClient({
                       }))
                     }
                   >
-                    {copy.builder.addIngredient}
+                    <Plus aria-hidden="true" className="h-4 w-4" />
+                    <span>{copy.builder.addIngredient}</span>
                   </Button>
                   <Button type="button" variant="secondary" onClick={() => setPasteOpen(true)}>
-                    {copy.builder.pasteListCta}
+                    <ClipboardPaste aria-hidden="true" className="h-4 w-4" />
+                    <span>{copy.builder.pasteListCta}</span>
                   </Button>
                 </div>
 
@@ -786,6 +822,7 @@ export function RecipeBuilderClient({
               <div className="space-y-4">
                 <Button
                   type="button"
+                  variant="accent"
                   onClick={() =>
                     updateDraft((cur) => ({
                       ...cur,
@@ -809,7 +846,8 @@ export function RecipeBuilderClient({
                     }))
                   }
                 >
-                  {copy.builder.addStep}
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  <span>{copy.builder.addStep}</span>
                 </Button>
 
                 <ReorderList
@@ -844,7 +882,26 @@ export function RecipeBuilderClient({
                   renderItem={(step, idx, controls) => (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold">{`Step ${idx + 1}`}</span>
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[var(--accent,#F2705C)] px-2 text-xs font-extrabold text-[#0B0B0C]">
+                            {idx + 1}
+                          </span>
+                          <span className="font-extrabold text-base">{`Step ${idx + 1}`}</span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              step.audio_media_id
+                                ? "bg-[var(--basil,#BFD8B4)] text-[var(--basil-text,#225430)]"
+                                : "bg-[var(--cream,#F3E7D3)] text-[var(--ink-muted,#524E48)]"
+                            }`}
+                          >
+                            <Mic aria-hidden="true" className="h-3 w-3" />
+                            <span>
+                              {step.audio_media_id
+                                ? `Attached audio clip: ${step.audio_media_id.slice(0, 8)}…`
+                                : "No audio clip recorded yet."}
+                            </span>
+                          </span>
+                        </div>
                         <div className="flex flex-wrap items-center gap-1">
                           {controls.dragHandle}
                           {controls.moveUpButton}
@@ -860,8 +917,10 @@ export function RecipeBuilderClient({
                                   .map((s, p) => ({ ...s, position: p + 1 })),
                               }))
                             }
+                            className="!min-h-[36px] !px-2.5 !py-1 text-xs"
                           >
-                            Remove step
+                            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                            <span>Remove step</span>
                           </Button>
                         </div>
                       </div>
@@ -957,10 +1016,75 @@ export function RecipeBuilderClient({
                         />
                       </div>
 
-                      <div className="text-xs text-[var(--ui-muted)]">
-                        {step.audio_media_id
-                          ? `Attached audio clip: ${step.audio_media_id.slice(0, 8)}…`
-                          : "No audio clip recorded yet."}
+                      {/* Visual Stage Photo Preview & One-Click Picker beside Cooking Audio */}
+                      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5 space-y-3">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                          <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--cream)] sm:w-44">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={
+                                stepStagePhoto[step.id] ??
+                                getStepImageUrl(idx, `${step.title} ${step.text}`)
+                              }
+                              alt={`Step ${idx + 1} cooking stage photo`}
+                              className="h-full w-full object-cover"
+                            />
+                            <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <Volume2 aria-hidden="true" className="h-3 w-3 text-[var(--accent,#F2705C)]" />
+                              {step.audio_media_id ? "Audio synced" : "Stage visual"}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[color:var(--text)]">
+                              <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-text,#C83E2B)]" />
+                              <span>Pick a cooking stage photo for this audio step</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                              {COOKING_STEP_IMAGES.map((stage) => {
+                                const currentSrc =
+                                  stepStagePhoto[step.id] ??
+                                  getStepImageUrl(idx, `${step.title} ${step.text}`);
+                                const isSelected = currentSrc === stage.src;
+                                return (
+                                  <button
+                                    key={stage.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setStepStagePhoto((cur) => ({
+                                        ...cur,
+                                        [step.id]: stage.src,
+                                      }))
+                                    }
+                                    className={`group overflow-hidden rounded-xl border text-left transition-all ${
+                                      isSelected
+                                        ? "border-[var(--accent,#F2705C)] ring-2 ring-[var(--accent,#F2705C)]/35 bg-[var(--blush,#F6D2C9)]/40"
+                                        : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]"
+                                    }`}
+                                  >
+                                    <div className="aspect-video w-full overflow-hidden bg-[var(--cream)]">
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={stage.src}
+                                        alt={stage.caption}
+                                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                                      />
+                                    </div>
+                                    <div className="flex items-center justify-between px-2 py-1 text-[11px] font-bold text-[color:var(--text)]">
+                                      <span>{stage.label}</span>
+                                      {isSelected ? (
+                                        <Check
+                                          aria-hidden="true"
+                                          className="h-3 w-3 text-[var(--accent-text,#C83E2B)]"
+                                        />
+                                      ) : null}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
                       {renderStepRecorderSlot ? (
@@ -1218,26 +1342,44 @@ export function RecipeBuilderClient({
                 </div>
                 <h2 className="text-lg font-semibold">{copy.builder.previewHeading}</h2>
                 <ol className="space-y-3">
-                  {draft.steps.map((step) => {
+                  {draft.steps.map((step, idx) => {
                     const visibleMedia = step.media.filter(
                       (m) => m.source === "creator" || m.approved,
                     );
+                    const previewThumb =
+                      stepStagePhoto[step.id] ?? getStepImageUrl(idx, `${step.title} ${step.text}`);
                     return (
-                      <li key={step.id} className="border border-[var(--ui-border)] p-4 space-y-2">
-                        <div className="font-semibold">{`Step ${step.position}: ${step.title}`}</div>
-                        <p>{step.text}</p>
-                        <div className="flex flex-wrap gap-2">
-                          {visibleMedia.map((m) => (
-                            <div
-                              key={m.id}
-                              className="border border-[var(--ui-border)] p-2 text-xs space-y-1"
-                            >
-                              <div>{m.alt_text || "Step visual"}</div>
-                              {m.source === "ai" || m.media?.ai_generated ? (
-                                <Badge tone="info">AI generated</Badge>
-                              ) : null}
-                            </div>
-                          ))}
+                      <li
+                        key={step.id}
+                        className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row"
+                      >
+                        <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-[var(--cream)] sm:w-44">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={previewThumb}
+                            alt={`Step ${step.position} preview`}
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute left-2 top-2 inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-[var(--accent,#F2705C)] px-1.5 text-xs font-extrabold text-[#0B0B0C]">
+                            {step.position}
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="font-extrabold text-[color:var(--text)]">{`Step ${step.position}: ${step.title}`}</div>
+                          <p className="text-sm text-[color:var(--text)]">{step.text}</p>
+                          <div className="flex flex-wrap gap-2">
+                            {visibleMedia.map((m) => (
+                              <div
+                                key={m.id}
+                                className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs space-y-1"
+                              >
+                                <div className="font-semibold">{m.alt_text || "Step visual"}</div>
+                                {m.source === "ai" || m.media?.ai_generated ? (
+                                  <Badge tone="info">AI generated</Badge>
+                                ) : null}
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </li>
                     );

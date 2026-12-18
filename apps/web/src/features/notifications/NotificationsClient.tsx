@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { copy } from "@cookalong/config";
-import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@cookalong/ui";
+import { Badge, Button, EmptyState, ErrorState } from "@cookalong/ui";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
 import { notificationsKeys } from "@/lib/query-keys";
 import { island } from "@/lib/island";
 import { ReconnectableSseClient } from "@/lib/sseClient";
@@ -116,17 +116,14 @@ export function NotificationsClient() {
 
   return (
     <main className="mx-auto max-w-4xl p-6 space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ui-border)] pb-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold">{copy.notifications.title}</h1>
-            {sseStatus === "open" ? (
-              <Badge tone="info">{copy.notifications.liveConnected}</Badge>
-            ) : null}
-          </div>
-          <Link href="/settings/notifications" className="text-xs underline text-[var(--ui-muted)]">
-            {copy.notifications.settingsTitle}
-          </Link>
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
+        <div className="flex items-center gap-2">
+          <h1 className="type-h1 text-[color:var(--text)]">
+            <span className="rv-hl-tomato">{copy.notifications.title}</span>
+          </h1>
+          {sseStatus === "open" ? (
+            <Badge tone="info">{copy.notifications.liveConnected}</Badge>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -155,7 +152,11 @@ export function NotificationsClient() {
         </div>
       </header>
 
-      {notifQuery.isPending ? <Skeleton className="h-36 w-full" /> : null}
+      {notifQuery.isPending ? (
+        <div className="flex min-h-[180px] items-center justify-center">
+          <GlowBowlLoader size={52} state="loading" />
+        </div>
+      ) : null}
       {notifQuery.isError ? (
         <ErrorState message={copy.errors.unknown} onRetry={() => void notifQuery.refetch()} />
       ) : null}

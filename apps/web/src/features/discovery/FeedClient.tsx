@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronDown, Flame, Play, RefreshCw, UtensilsCrossed } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { copy, ROUTES } from "@cookalong/config";
-import { Badge, Button, EmptyState, ErrorState, InfiniteList, Skeleton } from "@cookalong/ui";
+import { Button, EmptyState, ErrorState } from "@cookalong/ui";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
 import { RecipeCard, type RecipeCardItem } from "@/components/RecipeCard";
 import { ReorderList, usePersistedOrder } from "@/components/reorder";
 import { OnboardingMoment } from "@/features/auth/components/OnboardingMoment";
 import { feedKeys } from "@/lib/query-keys";
+import { getRecipeCoverUrl } from "@/lib/recipeMedia";
 import { useSession } from "@/lib/session";
 
 interface FeedContinueSession {
@@ -31,11 +34,49 @@ interface FeedPageResponse {
 
 const SCROLL_STORAGE_KEY = "cookalong.scroll./feed";
 
+const FEED_CATEGORY_CHIPS = [
+  { id: "all", label: "All" },
+  { id: "italian", label: "Italian" },
+  { id: "japanese", label: "Japanese" },
+  { id: "french", label: "French" },
+  { id: "quick", label: "Quick" },
+  { id: "vegetarian", label: "Vegetarian" },
+  { id: "desserts", label: "Desserts" },
+] as const;
+
+type FeedCategoryId = (typeof FEED_CATEGORY_CHIPS)[number]["id"];
+
+function matchesFeedCategory(recipe: RecipeCardItem, category: FeedCategoryId): boolean {
+  if (category === "all") return true;
+  const cuisineSlug = recipe.cuisine?.slug?.toLowerCase() ?? "";
+  const cuisineName = recipe.cuisine?.name?.toLowerCase() ?? "";
+  const diets = (recipe.diets ?? []).map((d) => d.toLowerCase());
+  const haystack = `${recipe.title} ${recipe.summary ?? ""} ${cuisineName}`.toLowerCase();
+
+  switch (category) {
+    case "quick":
+      return recipe.total_min <= 25;
+    case "vegetarian":
+      return diets.includes("vegetarian") || diets.includes("vegan");
+    case "italian":
+      return cuisineSlug === "italian" || haystack.includes("tagliatelle") || haystack.includes("risotto");
+    case "japanese":
+      return cuisineSlug === "japanese" || haystack.includes("salmon") || haystack.includes("miso");
+    case "french":
+      return cuisineSlug === "french" || haystack.includes("lemon herb") || haystack.includes("chicken");
+    case "desserts":
+      return cuisineSlug === "desserts" || haystack.includes("tiramisu") || haystack.includes("matcha");
+    default:
+      return true;
+  }
+}
+
 export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
   const { user } = useSession();
   const touchStartYRef = useRef<number | null>(null);
   const [pullHint, setPullHint] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<FeedCategoryId>("all");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -79,8 +120,18 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
 
   const firstPage = feedQuery.data?.pages[0];
   const continueSessions = firstPage?.continue_cooking ?? [];
-  const allEntries = feedQuery.data?.pages.flatMap((p) => p.data) ?? [];
-  const followingEntries = allEntries.filter((e) => e.reason === "followed_creator");
+  const allEntries = useMemo(
+    () => feedQuery.data?.pages.flatMap((p) => p.data) ?? [],
+    [feedQuery.data?.pages],
+  );
+  const filteredEntries = useMemo(
+    () => allEntries.filter((e) => matchesFeedCategory(e.recipe, activeCategory)),
+    [allEntries, activeCategory],
+  );
+  const followingEntries = useMemo(
+    () => filteredEntries.filter((e) => e.reason === "followed_creator"),
+    [filteredEntries],
+  );
   const firstCookedTitle = allEntries[0]?.recipe.title;
 
   type FeedSectionId = "continue_cooking" | "for_you" | "from_following" | "because_you_cooked";
@@ -95,14 +146,20 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
     if (followingEntries.length > 0) {
       sections.push({ id: "from_following", label: copy.discovery.fromFollowing });
     }
-    if (firstCookedTitle && allEntries.length > 1) {
+    if (firstCookedTitle && filteredEntries.length > 1) {
       sections.push({
         id: "because_you_cooked",
         label: `${copy.discovery.becauseYouCooked} ${firstCookedTitle}`,
       });
     }
     return sections;
-  }, [allEntries.length, continueSessions.length, firstCookedTitle, followingEntries.length]);
+  }, [
+    allEntries.length,
+    continueSessions.length,
+    filteredEntries.length,
+    firstCookedTitle,
+    followingEntries.length,
+  ]);
 
   const availableSectionIds = useMemo(
     () => availableSections.map((s) => s.id),
@@ -121,7 +178,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
 
   return (
     <main
-      className="mx-auto max-w-6xl p-6 space-y-8"
+      className="mx-auto w-full max-w-[1600px] space-y-6 px-4 pb-12 pt-3 sm:px-6 lg:px-8"
       onTouchStart={(e) => {
         touchStartYRef.current = e.touches[0]?.clientY ?? null;
       }}
@@ -138,15 +195,57 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
         touchStartYRef.current = null;
       }}
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
-        <h1 className="type-h1 text-[color:var(--text)]">{copy.discovery.feedTitle}</h1>
+      {/* Sticky Horizontal Scrollable YouTube Category Chip Bar */}
+      <div
+        role="region"
+        aria-label="Recipe categories"
+        className="sticky top-[56px] z-20 -mx-4 border-b border-[var(--border)] bg-[var(--canvas)]/92 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-[64px] lg:-mx-8 lg:px-8"
+      >
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {FEED_CATEGORY_CHIPS.map((chip) => {
+            const isActive = activeCategory === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActiveCategory(chip.id)}
+                className={`shrink-0 inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold tracking-[-0.01em] transition-all duration-150 active:scale-[0.97] ${
+                  isActive
+                    ? "bg-[var(--ink)] text-[color:var(--text-inverse)] shadow-sm"
+                    : "rv-liquid-pill text-[color:var(--text)]"
+                }`}
+              >
+                {isActive && chip.id !== "all" ? (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-[var(--accent,#F2705C)]"
+                  />
+                ) : null}
+                <span>{chip.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Editorial Header */}
+      <header className="flex flex-wrap items-end justify-between gap-4 pt-2">
+        <h1 className="type-h1 text-[color:var(--text)]">
+          Fresh <span className="rv-hl-tomato">voices</span> in the kitchen
+        </h1>
         <Button
           type="button"
           variant="secondary"
           disabled={feedQuery.isFetching}
           onClick={() => void feedQuery.refetch()}
         >
-          {copy.discovery.refreshFeed}
+          <RefreshCw
+            className={`h-4 w-4 ${feedQuery.isFetching ? "animate-spin" : ""}`}
+            strokeWidth={2.2}
+            aria-hidden="true"
+          />
+          <span>{copy.discovery.refreshFeed}</span>
         </Button>
       </header>
 
@@ -186,10 +285,8 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
       ) : null}
 
       {feedQuery.isPending ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-          <Skeleton className="h-56 w-full" />
-          <Skeleton className="h-56 w-full" />
-          <Skeleton className="h-56 w-full" />
+        <div className="flex min-h-[240px] items-center justify-center">
+          <GlowBowlLoader size={56} state="loading" />
         </div>
       ) : null}
 
@@ -204,9 +301,10 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
           action={
             <Link
               href={ROUTES.explore}
-              className="ui-touch-target inline-flex items-center border border-[var(--ui-border)] px-4 text-sm font-medium"
+              className="ui-touch-target inline-flex items-center gap-2 rounded-full bg-[var(--accent,#F2705C)] px-5 py-2.5 text-sm font-bold text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)]"
             >
-              {copy.nav.explore}
+              <UtensilsCrossed className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+              <span>{copy.nav.explore}</span>
             </Link>
           }
         />
@@ -216,7 +314,7 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
         <ReorderList
           dataTestId="feed-sections-reorder"
           listLabel={copy.reorder.customizeOrderLabel}
-          className="space-y-8"
+          className="space-y-10"
           items={orderedSections}
           getId={(s) => s.id}
           getLabel={(s) => s.label}
@@ -225,14 +323,20 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
             <section
               aria-label={sec.label}
               data-feed-section={sec.id}
-              className="space-y-4 py-2"
+              className="space-y-4 py-1"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold text-[color:var(--text)]">{sec.label}</h2>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="text-xl font-extrabold tracking-[-0.025em] text-[color:var(--text)]">
+                    {sec.label}
+                  </h2>
                   {sec.id === "for_you" ? (
-                    <Link href={ROUTES.trending} className="text-sm underline text-[color:var(--text)]">
-                      {copy.discovery.trendingTitle}
+                    <Link
+                      href={ROUTES.trending}
+                      className="inline-flex items-center gap-1 rounded-full bg-[var(--butter,#F6E3A1)] px-3 py-1 text-xs font-bold text-[var(--butter-text,#6B4E08)] transition-transform duration-150 hover:scale-[1.03]"
+                    >
+                      <Flame className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                      <span>{copy.discovery.trendingTitle}</span>
                     </Link>
                   ) : null}
                 </div>
@@ -244,63 +348,116 @@ export function FeedClient({ emptyMode = false }: { emptyMode?: boolean }) {
               </div>
 
               {sec.id === "continue_cooking" ? (
-                <div className="flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3">
-                  {continueSessions.map((sess) => (
-                    <article
-                      key={sess.session_id}
-                      className="min-w-[260px] border border-[var(--ui-border)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-3 rounded-[var(--radius-control)]"
-                    >
-                      <div className="space-y-1">
-                        <Badge tone="info">{`Step ${sess.current_step} / ${sess.total_steps}`}</Badge>
-                        <h3 className="font-semibold">{sess.recipe.title}</h3>
-                        <div className="text-xs text-[var(--ui-muted)]">
-                          {sess.recipe.creator.display_name}
-                        </div>
-                      </div>
-                      <Link
-                        href={`/cook/${sess.recipe.id}?step=${sess.current_step}`}
-                        className="ui-touch-target inline-flex items-center justify-center border border-[var(--ui-border)] px-3 text-sm font-medium"
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {continueSessions.map((sess) => {
+                    const pct = Math.min(
+                      100,
+                      Math.max(8, Math.round((sess.current_step / Math.max(1, sess.total_steps)) * 100)),
+                    );
+                    return (
+                      <article
+                        key={sess.session_id}
+                        className="flex items-center gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-sm transition-colors hover:border-[var(--border-strong)]"
                       >
-                        {copy.discovery.resumeCook}
-                      </Link>
-                    </article>
-                  ))}
+                        <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-[var(--cream)]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={getRecipeCoverUrl(sess.recipe)}
+                            alt={sess.recipe.title}
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                            {`${sess.current_step}/${sess.total_steps}`}
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="space-y-0.5">
+                            <span className="inline-flex rounded-full bg-[var(--butter)] px-2 py-0.5 text-[11px] font-bold text-[var(--butter-text,#6B4E08)]">
+                              {`Step ${sess.current_step} / ${sess.total_steps}`}
+                            </span>
+                            <h3 className="truncate text-sm font-bold text-[color:var(--text)]">
+                              {sess.recipe.title}
+                            </h3>
+                            <div className="truncate text-xs font-medium text-[var(--ink-muted,#524E48)]">
+                              {sess.recipe.creator.display_name}
+                            </div>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--cream)]">
+                            <div
+                              className="h-full rounded-full bg-[var(--accent,#F2705C)]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <Link
+                            href={`/cook/${sess.recipe.id}?step=${sess.current_step}`}
+                            className="ui-touch-target inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[var(--ink)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--ink-inverse)] shadow-sm transition-transform duration-150 hover:scale-[1.02]"
+                          >
+                            <Play className="h-3 w-3 fill-current" strokeWidth={2.4} aria-hidden="true" />
+                            <span>{copy.discovery.resumeCook}</span>
+                          </Link>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               ) : null}
 
               {sec.id === "for_you" ? (
-                <InfiniteList
-                  items={allEntries}
-                  hasNextPage={feedQuery.hasNextPage}
-                  isFetchingNextPage={feedQuery.isFetchingNextPage}
-                  fetchNextPage={() => void feedQuery.fetchNextPage()}
-                  renderItem={(entry) => (
-                    <RecipeCard
-                      key={entry.recipe.id}
-                      recipe={entry.recipe}
-                      reasonLabel={
-                        entry.reason === "followed_creator"
-                          ? copy.discovery.fromFollowing
-                          : entry.reason === "trending_discovery"
-                            ? copy.discovery.trendingDiet
-                            : undefined
-                      }
-                    />
-                  )}
-                />
+                filteredEntries.length === 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-6">
+                    <p className="text-sm font-semibold text-[var(--ink-muted,#524E48)]">
+                      No recipes matched this category yet in your loaded feed.
+                    </p>
+                    <Button type="button" variant="secondary" onClick={() => setActiveCategory("all")}>
+                      Show all recipes
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-7">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                      {filteredEntries.map((entry) => (
+                        <RecipeCard
+                          key={entry.recipe.id}
+                          recipe={entry.recipe}
+                          reasonLabel={
+                            entry.reason === "followed_creator"
+                              ? copy.discovery.fromFollowing
+                              : entry.reason === "trending_discovery"
+                                ? copy.discovery.trendingDiet
+                                : undefined
+                          }
+                        />
+                      ))}
+                    </div>
+
+                    {feedQuery.hasNextPage ? (
+                      <div className="flex justify-center pt-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={feedQuery.isFetchingNextPage}
+                          onClick={() => void feedQuery.fetchNextPage()}
+                        >
+                          <ChevronDown className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                          <span>{feedQuery.isFetchingNextPage ? copy.common.loading : "Load more"}</span>
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                )
               ) : null}
 
               {sec.id === "from_following" ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-                  {followingEntries.slice(0, 3).map((entry) => (
+                <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  {followingEntries.slice(0, 4).map((entry) => (
                     <RecipeCard key={`follow-${entry.recipe.id}`} recipe={entry.recipe} />
                   ))}
                 </div>
               ) : null}
 
               {sec.id === "because_you_cooked" ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-                  {allEntries.slice(1, 4).map((entry) => (
+                <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  {filteredEntries.slice(1, 5).map((entry) => (
                     <RecipeCard key={`because-${entry.recipe.id}`} recipe={entry.recipe} />
                   ))}
                 </div>

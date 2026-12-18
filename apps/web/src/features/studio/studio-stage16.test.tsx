@@ -95,28 +95,15 @@ describe("Stage 16: Studio Shell, Onboarding, Overview, Recipes & Settings", () 
     });
   });
 
-  it("creates recipe drafts in scratch and magic modes via StudioNewRecipeClient", async () => {
-    const { unmount } = renderWithProviders(<StudioNewRecipeClient />);
+  it("creates recipe drafts in the single-scroll YouTube upload StudioNewRecipeClient", async () => {
+    renderWithProviders(<StudioNewRecipeClient />);
     fireEvent.change(screen.getByLabelText("Recipe title"), {
       target: { value: "Midnight Garlic Naan" },
     });
-    fireEvent.click(screen.getByRole("button", { name: copy.studio.createRecipeSubmit }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue to publish" }));
 
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith(expect.stringMatching(/\/edit\?tab=details$/));
-    });
-    unmount();
-
-    pushMock.mockReset();
-    renderWithProviders(<StudioNewRecipeClient />);
-    fireEvent.change(screen.getByLabelText("Recipe title"), {
-      target: { value: "Voice Note Biryani" },
-    });
-    fireEvent.click(screen.getByText(copy.studio.newRecipeModeMagic));
-    fireEvent.click(screen.getByRole("button", { name: copy.studio.createRecipeSubmit }));
-
-    await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith(expect.stringMatching(/\/edit\?tab=ai$/));
+      expect(pushMock).toHaveBeenCalledWith(expect.stringMatching(/\/edit$/));
     });
   });
 

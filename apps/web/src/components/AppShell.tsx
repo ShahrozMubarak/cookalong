@@ -3,16 +3,35 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import {
+  ArrowLeft,
   Bell,
   Bookmark,
+  BookOpen,
   Compass,
   Download,
+  Flame,
   Home,
-  PlusCircle,
+  Lock,
+  Menu as MenuIcon,
+  Mic,
+  Plus,
+  Refrigerator,
   Search,
+  ShoppingCart,
   User,
+  UtensilsCrossed,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import { copy, ROUTES } from "@cookalong/config";
 import { Badge, Button, Menu, Sheet, SkipLink, useToast } from "@cookalong/ui";
@@ -23,15 +42,17 @@ import {
 } from "@/components/PwaRuntime";
 import { UploadManagerSheet } from "@/components/UploadManagerSheet";
 import { LightSwitchCord } from "@/components/LightSwitchCord";
+import { RouteProgressBar } from "@/components/RouteProgressBar";
 import { getApiClient } from "@/lib/api";
 import { computeRemainingMs, formatTimerMs } from "@/lib/cooking/timers";
 import { mapApiError } from "@/lib/errors";
 import { syncMockSessionCookie } from "@/lib/mock-session-cookie";
+import { isOpenAccessTesting } from "@/lib/open-access";
+import { prefetchNavTarget } from "@/lib/prefetch";
 import {
   notificationsKeys,
   searchKeys,
   sessionKeys,
-  studioKeys,
 } from "@/lib/query-keys";
 import { useSession } from "@/lib/session";
 import { useCookingStore } from "@/stores/cookingStore";
@@ -40,14 +61,18 @@ import { usePlayerStore } from "@/stores/playerStore";
 import { useRecorderStore } from "@/stores/recorderStore";
 import { useUiStore } from "@/stores/uiStore";
 
+interface SidebarItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  prefetch?: boolean;
+  badge?: number;
+}
+
 const STUDIO_NAV = [
   { href: ROUTES.studio, label: "Overview" },
   { href: "/studio/recipes", label: "Recipes" },
-  { href: ROUTES.studioNewRecipe, label: "New recipe" },
-  { href: "/studio/inbox", label: "Inbox" },
-  { href: "/studio/insights", label: "Insights" },
-  { href: "/studio/ai", label: "AI credits" },
-  { href: "/studio/settings", label: "Settings" },
+  { href: ROUTES.studioNewRecipe, label: "Upload" },
 ];
 
 const SETTINGS_NAV = [
@@ -66,17 +91,65 @@ const ADMIN_NAV = [
   { href: ROUTES.mod, label: "Moderation" },
 ];
 
+function BrandPotIcon() {
+  return (
+    <span className="rv-brand-icon" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/brand-logo.png"
+        alt=""
+        className="h-9 w-9 rounded-xl object-cover"
+      />
+    </span>
+  );
+}
+
+function GoogleMiniMark() {
+  return (
+    <svg viewBox="0 0 24 24" width={16} height={16} aria-hidden="true" className="shrink-0">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.95H1.28v3.1A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.29V6.61H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l3.99-3.1Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l3.99 3.1c.95-2.84 3.6-4.95 6.73-4.95Z"
+      />
+    </svg>
+  );
+}
+
 function getSectionNav(pathname: string) {
+  if (pathname.startsWith("/studio/recipes/new")) {
+    return null;
+  }
   if (pathname.startsWith("/studio")) {
-    return { label: copy.shell.studioNavLabel, items: STUDIO_NAV };
+    return { label: copy.shell.studioNavLabel, title: "Creator Studio", items: STUDIO_NAV };
   }
   if (pathname.startsWith("/settings")) {
-    return { label: copy.shell.settingsNavLabel, items: SETTINGS_NAV };
+    return { label: copy.shell.settingsNavLabel, title: "Settings", items: SETTINGS_NAV };
   }
   if (pathname.startsWith("/admin") || pathname.startsWith("/mod")) {
-    return { label: copy.shell.adminNavLabel, items: ADMIN_NAV };
+    return { label: copy.shell.adminNavLabel, title: "Operations", items: ADMIN_NAV };
   }
   return null;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return parts
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toUpperCase())
+    .join("");
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -84,7 +157,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { notify } = useToast();
-  const { user, status, role, credits, clearSession } = useSession();
+  const { user, status, role, clearSession } = useSession();
   const isAuthenticated = status === "authed" && user !== null;
   const isCreator = role === "creator" || role === "admin";
   const isModerator = role === "moderator" || role === "admin";
@@ -115,6 +188,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [searchValue, setSearchValue] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [installDismissed, setInstallDismissed] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -123,6 +198,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname === ROUTES.home ||
     pathname.startsWith("/cook/") ||
     (pathname.startsWith("/dawat/") && pathname.endsWith("/run"));
+
+  const hideSidebar =
+    bypassShell ||
+    pathname === ROUTES.login ||
+    pathname === ROUTES.register ||
+    pathname.startsWith("/auth/");
 
   const hasRunningTimers = cookingTimers.some((t) => t.pausedRemainingMs === null);
   useEffect(() => {
@@ -148,11 +229,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         return;
       }
       event.preventDefault();
-      searchInputRef.current?.focus();
+      setMobileSearchOpen(true);
+      requestAnimationFrame(() => searchInputRef.current?.focus());
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [bypassShell]);
+
+  useEffect(() => {
+    if (mobileSearchOpen) {
+      requestAnimationFrame(() => searchInputRef.current?.focus());
+    }
+  }, [mobileSearchOpen]);
 
   const suggestQuery = useQuery({
     queryKey: searchKeys.suggest(debouncedQuery),
@@ -177,17 +265,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         params: { query: { limit: 1 } },
       });
       return res.data?.unread_count ?? 0;
-    },
-  });
-
-  const creditsQuery = useQuery({
-    queryKey: studioKeys.aiUsage(),
-    enabled: !bypassShell && isAuthenticated && isCreator,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const api = getApiClient();
-      const res = await api.GET("/v1/me/ai/credits");
-      return res.data?.balance ?? credits ?? 0;
     },
   });
 
@@ -259,6 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     event.preventDefault();
     const trimmed = searchValue.trim();
     setSearchOpen(false);
+    setMobileSearchOpen(false);
     router.push(trimmed ? `${ROUTES.search}?q=${encodeURIComponent(trimmed)}` : ROUTES.search);
   };
 
@@ -287,62 +365,162 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const sectionNav = getSectionNav(pathname);
   const unreadCount = notificationsQuery.data ?? 0;
-  const creditsBalance = creditsQuery.data ?? credits ?? undefined;
   const canPromptSwUpdate =
     swUpdateWaiting && cookingSessionId === null && recorderStatus !== "recording";
   const showInstallBanner = installPromptAvailable && !installDismissed;
   const suggestions = suggestQuery.data ?? [];
 
+  const primarySidebarItems: SidebarItem[] = [
+    { href: ROUTES.feed, label: "Home", icon: Home },
+    { href: ROUTES.explore, label: "Explore", icon: Compass },
+    { href: ROUTES.trending, label: "Trending", icon: Flame },
+    { href: ROUTES.fridge, label: "Fridge", icon: Refrigerator },
+  ];
+
+  const librarySidebarItems: SidebarItem[] = [
+    { href: ROUTES.saved, label: "Saved", icon: Bookmark },
+    { href: ROUTES.cookbooks, label: "Cookbooks", icon: BookOpen },
+    { href: ROUTES.downloads, label: "Downloads", icon: Download },
+    { href: ROUTES.lists, label: "Shopping Lists", icon: ShoppingCart },
+    {
+      href: ROUTES.notifications,
+      label: "Notifications",
+      icon: Bell,
+      badge: unreadCount > 0 ? unreadCount : undefined,
+    },
+  ];
+
+  const creatorSidebarItems: SidebarItem[] = [
+    { href: ROUTES.studio, label: "Studio", icon: Mic },
+    { href: ROUTES.dawat, label: "Dawat", icon: UtensilsCrossed },
+    { href: ROUTES.vaults, label: "Vaults", icon: Lock },
+  ];
+
+  const renderSidebarGroup = (items: SidebarItem[], heading?: string) => (
+    <div className="space-y-1">
+      {heading && !sidebarCollapsed ? (
+        <div className="px-3 pb-1 pt-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[color:var(--ink-muted,var(--text))] opacity-75">
+          {heading}
+        </div>
+      ) : null}
+      {items.map((item) => {
+        const Icon = item.icon;
+        const active =
+          item.href === ROUTES.feed
+            ? pathname === ROUTES.feed
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            prefetch={item.prefetch}
+            onPointerEnter={() => prefetchNavTarget(queryClient, item.href)}
+            onTouchStart={() => prefetchNavTarget(queryClient, item.href)}
+            title={sidebarCollapsed ? item.label : undefined}
+            aria-current={active ? "page" : undefined}
+            className={`group relative flex min-h-[44px] items-center rounded-[14px] transition-colors duration-150 ${
+              sidebarCollapsed ? "flex-col justify-center gap-1 px-1 py-2" : "gap-3.5 px-3 py-2.5"
+            } ${
+              active
+                ? "bg-[var(--ink)] text-[color:var(--ink-inverse,var(--text-inverse))] font-bold shadow-xs"
+                : "text-[color:var(--ink,var(--text))] font-semibold hover:bg-[var(--cream)]/70"
+            }`}
+          >
+            {active && !sidebarCollapsed ? (
+              <span
+                aria-hidden="true"
+                className="h-4 w-1 rounded-full bg-[var(--accent)] shrink-0"
+              />
+            ) : null}
+            <Icon
+              aria-hidden="true"
+              strokeWidth={active ? 2.25 : 1.85}
+              className={`h-5 w-5 shrink-0 ${
+                active ? "text-[color:var(--accent)]" : "text-[color:var(--ink,var(--text))]"
+              }`}
+            />
+            <span
+              className={
+                sidebarCollapsed
+                  ? "max-w-full truncate text-[10px] font-bold leading-tight"
+                  : "truncate text-[14px] leading-snug"
+              }
+            >
+              {item.label}
+            </span>
+            {!sidebarCollapsed && item.badge ? (
+              <span className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--butter)] px-1.5 py-0.5 text-[11px] font-extrabold text-[#0B0B0C]">
+                {item.badge > 99 ? "99+" : item.badge}
+              </span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </div>
+  );
+
+  const userDisplayName = user?.display_name || user?.handle || "Account";
+
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[color:var(--text)] pb-24 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[color:var(--ink,var(--text))] pb-[84px] lg:pb-0">
+      <RouteProgressBar />
       <SkipLink href="#main-content" label={copy.shell.skipToMain} />
 
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--canvas-translucent)] backdrop-blur-lg backdrop-saturate-150">
-        <div className="mx-auto flex max-w-[var(--content-max)] items-center justify-between gap-2 px-[var(--gutter-mobile)] py-2.5 md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
-          <div className="flex items-center gap-3 shrink-0">
+      <header className="rv-liquid-glass sticky top-0 z-30 border-x-0 border-t-0">
+        <div className="relative flex h-14 w-full items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-4 lg:h-16 lg:gap-4 lg:px-5">
+          {/* Left: Sidebar toggle (desktop) + Brand */}
+          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2 lg:gap-3">
+            {!hideSidebar ? (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((v) => !v)}
+                aria-label={sidebarCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
+                aria-expanded={!sidebarCollapsed}
+                className="hidden lg:inline-flex h-10 w-10 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:bg-[var(--cream)]/80 active:scale-[0.96]"
+              >
+                <MenuIcon aria-hidden="true" strokeWidth={2} className="h-5 w-5" />
+              </button>
+            ) : null}
             <Link
               href={`${ROUTES.home}?landing=1`}
-              className="whitespace-nowrap text-lg font-extrabold tracking-[-0.03em] text-[color:var(--text)]"
+              className="inline-flex items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-[-0.045em] text-[color:var(--ink,var(--text))] sm:gap-2.5 sm:text-lg lg:text-[19px]"
             >
-              {copy.brandName}
+              <BrandPotIcon />
+              <span>{copy.brandName}</span>
             </Link>
-            <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-3 text-sm font-semibold whitespace-nowrap">
-              {[
-                { href: ROUTES.feed, label: copy.nav.home, prefetch: false },
-                { href: ROUTES.explore, label: copy.nav.explore, prefetch: undefined },
-                { href: ROUTES.trending, label: copy.nav.trending, prefetch: undefined },
-                { href: ROUTES.fridge, label: copy.nav.fridge, prefetch: undefined },
-              ].map((navItem) => {
-                const active = pathname === navItem.href || pathname.startsWith(`${navItem.href}/`);
-                return (
-                  <Link
-                    key={navItem.href}
-                    href={navItem.href}
-                    prefetch={navItem.prefetch}
-                    aria-current={active ? "page" : undefined}
-                    className="inline-flex items-center gap-1.5 py-1 text-[color:var(--text)]"
-                  >
-                    <span>{navItem.label}</span>
-                    {active ? (
-                      <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent)]" />
-                    ) : null}
-                  </Link>
-                );
-              })}
-            </nav>
           </div>
 
-          <div className="relative flex-1 min-w-[140px] max-w-md lg:min-w-[200px]">
-            <form onSubmit={handleSearchSubmit} role="search" className="flex items-center gap-1.5">
-              <label htmlFor={searchId} className="ui-sr-only">
-                {copy.shell.searchLabel}
-              </label>
-              <div className="relative flex-1 min-w-0">
-                <Search
-                  aria-hidden="true"
-                  strokeWidth={1.75}
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text)]"
-                />
+          {/* Center: YouTube-style centered pill Search bar (always visible on lg+, full-width overlay on mobile when toggled) */}
+          <div
+            className={
+              mobileSearchOpen
+                ? "absolute inset-0 z-20 flex items-center gap-2 bg-[var(--surface)] px-3 lg:static lg:inset-auto lg:z-auto lg:flex-1 lg:max-w-[540px] lg:bg-transparent lg:px-0"
+                : "hidden lg:flex lg:flex-1 lg:max-w-[540px] lg:items-center lg:gap-2"
+            }
+          >
+            {mobileSearchOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSearchOpen(false);
+                  setSearchOpen(false);
+                }}
+                aria-label="Close search"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] hover:bg-[var(--cream)]/70 lg:hidden"
+              >
+                <ArrowLeft aria-hidden="true" strokeWidth={2} className="h-5 w-5" />
+              </button>
+            ) : null}
+
+            <div className="relative flex flex-1 min-w-0 items-center gap-2">
+              <form
+                onSubmit={handleSearchSubmit}
+                role="search"
+                className="flex flex-1 min-w-0 items-center overflow-hidden rounded-full border-[1.5px] border-[var(--border)] bg-[var(--canvas)] transition-colors duration-150 focus-within:border-[var(--accent)] focus-within:bg-[var(--surface)]"
+              >
+                <label htmlFor={searchId} className="ui-sr-only">
+                  {copy.shell.searchLabel}
+                </label>
                 <input
                   id={searchId}
                   ref={searchInputRef}
@@ -354,135 +532,172 @@ export function AppShell({ children }: { children: ReactNode }) {
                     setSearchOpen(true);
                   }}
                   onFocus={() => setSearchOpen(true)}
-                  onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
-                  placeholder={copy.nav.searchPlaceholder}
+                  onBlur={() => setTimeout(() => setSearchOpen(false), 160)}
+                  placeholder="Search recipes, dishes, voices..."
                   aria-expanded={searchOpen && suggestions.length > 0}
                   aria-controls="global-search-suggestions"
                   autoComplete="off"
-                  className="ui-touch-target w-full rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] pl-10 pr-4 py-2 text-base font-medium text-[color:var(--text)]"
+                  className="min-h-[42px] w-full min-w-0 flex-1 bg-transparent pl-4 pr-2 text-[15px] font-medium text-[color:var(--ink,var(--text))] placeholder:text-[color:var(--ink-muted,var(--text))] placeholder:opacity-60 focus:outline-none"
                 />
-              </div>
-              {searchValue ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setSearchValue("");
-                    setSearchOpen(false);
-                  }}
+                {searchValue ? (
+                  <button
+                    type="button"
+                    aria-label={copy.shell.clearSearch}
+                    onClick={() => {
+                      setSearchValue("");
+                      setSearchOpen(false);
+                      searchInputRef.current?.focus();
+                    }}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[color:var(--ink-muted,var(--text))] hover:bg-[var(--surface-2)]"
+                  >
+                    <X aria-hidden="true" strokeWidth={2} className="h-4 w-4" />
+                  </button>
+                ) : null}
+                <button
+                  type="submit"
+                  aria-label="Search"
+                  className="inline-flex h-[42px] shrink-0 items-center justify-center border-l border-[var(--border)] bg-[var(--surface-2)] px-4 text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:bg-[var(--cream)]"
                 >
-                  {copy.shell.clearSearch}
-                </Button>
-              ) : null}
-            </form>
+                  <Search aria-hidden="true" strokeWidth={2.1} className="h-[18px] w-[18px]" />
+                </button>
+              </form>
 
-            {searchOpen && debouncedQuery.length >= 2 && suggestions.length > 0 ? (
-              <ul
-                id="global-search-suggestions"
-                role="listbox"
-                aria-label="Search suggestions"
-                className="absolute left-0 right-0 top-full z-40 mt-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-1.5 text-sm shadow-[var(--shadow-float)]"
+              <Link
+                href={ROUTES.fridge}
+                title="Cook from fridge"
+                aria-label="Cook from fridge"
+                className="hidden lg:inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-[var(--border)] bg-[var(--cream)] text-[color:var(--ink,var(--text))] transition-all duration-150 hover:border-[var(--accent)] hover:bg-[var(--butter)] active:scale-[0.96]"
               >
-                {suggestions.map((item) => {
-                  const target =
-                    item.slug && item.type === "recipe"
-                      ? `/r/${item.slug}`
-                      : `${ROUTES.search}?q=${encodeURIComponent(item.text)}`;
-                  return (
-                    <li key={`${item.type}-${item.id ?? item.text}`} role="option" aria-selected={false}>
-                      <Link
-                        href={target}
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setSearchOpen(false);
-                          router.push(target);
-                        }}
-                        className="flex min-h-[44px] items-center justify-between rounded-[10px] px-3 py-1.5 hover:bg-[var(--surface-2)]"
+                <Refrigerator aria-hidden="true" strokeWidth={2} className="h-[18px] w-[18px]" />
+              </Link>
+
+              {searchOpen && debouncedQuery.length >= 2 && suggestions.length > 0 ? (
+                <ul
+                  id="global-search-suggestions"
+                  role="listbox"
+                  aria-label="Search suggestions"
+                  className="absolute left-0 right-0 top-full z-40 mt-2 rounded-[22px] border-[1.5px] border-[var(--border-strong)] bg-[var(--surface)] p-2 text-sm shadow-[var(--shadow-float)]"
+                >
+                  {suggestions.map((item) => {
+                    const target =
+                      item.slug && item.type === "recipe"
+                        ? `/r/${item.slug}`
+                        : `${ROUTES.search}?q=${encodeURIComponent(item.text)}`;
+                    return (
+                      <li
+                        key={`${item.type}-${item.id ?? item.text}`}
+                        role="option"
+                        aria-selected={false}
                       >
-                        <span className="font-semibold text-[color:var(--text)]">{item.text}</span>
-                        <span className="text-xs font-medium text-[color:var(--text)]">{item.type}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="hidden xl:flex items-center gap-1.5">
-              <Link
-                href={ROUTES.studioNewRecipe}
-                prefetch={false}
-                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
-              >
-                <PlusCircle aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-                <span>{copy.nav.create}</span>
-              </Link>
-              <Link
-                href={ROUTES.downloads}
-                prefetch={false}
-                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
-              >
-                <Download aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-                <span>{copy.nav.downloads}</span>
-              </Link>
-              {isAuthenticated && isCreator && creditsBalance !== undefined ? (
-                <Link href="/studio/ai" prefetch={false} aria-label={copy.shell.creditsLabel}>
-                  <Badge>{`${copy.shell.creditsLabel}: ${creditsBalance}`}</Badge>
-                </Link>
+                        <Link
+                          href={target}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setSearchOpen(false);
+                            setMobileSearchOpen(false);
+                            router.push(target);
+                          }}
+                          className="flex min-h-[44px] items-center justify-between gap-2 rounded-[14px] px-3 py-1.5 hover:bg-[var(--cream)]/70"
+                        >
+                          <span className="truncate font-bold text-[color:var(--ink,var(--text))]">
+                            {item.text}
+                          </span>
+                          <Badge>{item.type}</Badge>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
               ) : null}
             </div>
+          </div>
 
-            {isAuthenticated ? (
-              <Link
-                href={ROUTES.notifications}
-                prefetch={false}
-                aria-label={`${copy.nav.notifications}${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
-                className="ui-touch-target inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] px-2 text-sm font-semibold text-[color:var(--text)] hover:bg-[var(--surface-2)]"
-              >
-                <Bell aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-                <span className="hidden 2xl:inline">{copy.nav.notifications}</span>
-                {unreadCount > 0 ? <Badge tone="accent">{unreadCount}</Badge> : null}
-              </Link>
+          {/* Right: Create + Notifications + LightSwitchCord + Auth */}
+          <div className="flex items-center gap-1 shrink-0 sm:gap-2">
+            {/* Mobile search trigger */}
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen(true)}
+              aria-label="Open search"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] transition-colors hover:bg-[var(--cream)]/70 sm:h-11 sm:w-11 lg:hidden"
+            >
+              <Search aria-hidden="true" strokeWidth={2} className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+            </button>
+
+            {/* Desktop warm Tomato + Create pill */}
+            <Link
+              href={ROUTES.studioNewRecipe}
+              className="hidden lg:inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-sm font-extrabold text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] transition-transform duration-150 hover:scale-[1.02] hover:bg-[var(--accent-press)] active:scale-[0.97]"
+            >
+              <Plus aria-hidden="true" strokeWidth={2.5} className="h-4 w-4" />
+              <span>{copy.nav.create}</span>
+            </Link>
+
+            {/* Notifications bell */}
+            <Link
+              href={ROUTES.notifications}
+              aria-label={`${copy.nav.notifications}${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:bg-[var(--cream)]/70 sm:h-11 sm:w-11"
+            >
+              <Bell aria-hidden="true" strokeWidth={2} className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+              {unreadCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1 top-1 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[var(--butter)] px-1 text-[10px] font-extrabold leading-none text-[#0B0B0C] ring-2 ring-[var(--surface)] sm:right-1.5 sm:top-1.5 sm:min-w-[18px] sm:h-[18px]"
+                >
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              ) : null}
+            </Link>
+
+            {/* Compact Liquid Glass theme switch (visible on mobile and desktop) */}
+            <div data-testid="desktop-cord-slot" className="flex items-center px-0.5 sm:px-1">
+              <LightSwitchCord variant="inline" />
+            </div>
+
+            {/* Auth: Sign in with Google pill OR User Avatar dropdown */}
+            {isAuthenticated && user ? (
+              <Menu
+                trigger={
+                  <button
+                    type="button"
+                    aria-label={copy.shell.accountMenuLabel}
+                    className="inline-flex h-9 min-w-[36px] items-center gap-2 rounded-full border-[1.5px] border-[var(--border)] bg-[var(--surface-2)] pl-0.5 pr-0.5 sm:h-10 sm:min-w-[40px] sm:pl-1 sm:pr-1 lg:pr-3 text-sm font-bold text-[color:var(--ink,var(--text))] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--cream)]/70"
+                  >
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--cream)] text-xs font-extrabold text-[color:var(--ink,var(--text))] border border-[var(--border)]">
+                      {getInitials(userDisplayName)}
+                    </span>
+                    <span className="hidden xl:inline max-w-[120px] truncate">
+                      {userDisplayName}
+                    </span>
+                  </button>
+                }
+                items={accountMenuItems}
+              />
             ) : (
               <Link
                 href={ROUTES.login}
-                className="ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] border-2 border-[var(--border-strong)] px-4 text-sm font-semibold text-[color:var(--text)]"
+                aria-label="Sign in"
+                className="rv-liquid-pill inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-bold text-[color:var(--ink,var(--text))] sm:h-10 sm:gap-2 sm:px-4 sm:text-sm"
               >
-                {copy.nav.login}
+                <GoogleMiniMark />
+                <span className="hidden min-[420px]:inline">Sign in</span>
               </Link>
             )}
-
-            {isAuthenticated && user ? (
-              <div className="hidden md:block">
-                <Menu
-                  trigger={
-                    <Button type="button" variant="secondary" aria-label={copy.shell.accountMenuLabel}>
-                      {user.display_name || user.handle}
-                    </Button>
-                  }
-                  items={accountMenuItems}
-                />
-              </div>
-            ) : null}
-
-            <div data-testid="desktop-cord-slot" className="hidden md:flex items-center">
-              <LightSwitchCord />
-            </div>
           </div>
         </div>
       </header>
 
+      {/* Status & PWA banners */}
       <div aria-live="polite" className="space-y-1">
         {!online ? (
           <div
             role="status"
-            className="border-b border-[var(--border)] bg-[var(--butter)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
+            className="border-b border-[var(--border)] bg-[var(--butter)] px-4 py-2.5 text-sm font-bold text-[color:var(--butter-text,var(--text))] lg:px-6"
           >
             <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
               <span>{copy.common.offlineNotice}</span>
-              <Link href={ROUTES.downloads} className="underline">
+              <Link href={ROUTES.downloads} prefetch={false} className="underline">
                 {copy.shell.offlineBannerLink}
               </Link>
             </div>
@@ -492,7 +707,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {canPromptSwUpdate ? (
           <div
             role="status"
-            className="border-b border-[var(--border)] bg-[var(--sage)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
+            className="border-b border-[var(--border)] bg-[var(--basil,var(--sage))] px-4 py-2.5 text-sm font-bold text-[color:var(--basil-text,var(--text))] lg:px-6"
           >
             <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
               <span>{copy.shell.updateAvailable}</span>
@@ -506,7 +721,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {user && !user.email_verified ? (
           <div
             role="status"
-            className="border-b border-[var(--border)] bg-[var(--cream)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
+            className="border-b border-[var(--border)] bg-[var(--cream)] px-4 py-2.5 text-sm font-bold text-[color:var(--ink,var(--text))] lg:px-6"
           >
             <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
               <span>{copy.auth.unverifiedNotice}</span>
@@ -525,7 +740,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {showInstallBanner ? (
           <div
             role="status"
-            className="border-b border-[var(--border)] bg-[var(--surface-2)] px-[var(--gutter-mobile)] py-2.5 text-sm font-semibold text-[color:var(--text)] md:px-[var(--gutter-tablet)]"
+            className="border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-bold text-[color:var(--ink,var(--text))] lg:px-6"
           >
             <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-2">
               <span>{copy.brandName}</span>
@@ -542,59 +757,166 @@ export function AppShell({ children }: { children: ReactNode }) {
         ) : null}
       </div>
 
-      <div className="mx-auto flex w-full max-w-[var(--content-max)] flex-1 gap-6 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
-        {sectionNav ? (
-          <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--border)] py-6 pr-4">
-            <nav aria-label={sectionNav.label} className="flex flex-col gap-1.5 text-sm">
-              {sectionNav.items.map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={`ui-touch-target inline-flex items-center rounded-[var(--radius-pill)] px-4 py-2 font-semibold transition-colors duration-150 ${
-                      active
-                        ? "bg-[var(--ink)] text-[color:var(--text-inverse)]"
-                        : "text-[color:var(--text)] hover:bg-[var(--surface-2)]"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
+      {/* Body: Persistent YouTube Left Sidebar Rail + Main Content */}
+      <div className="flex w-full flex-1 min-w-0">
+        {!hideSidebar ? (
+          <aside
+            aria-label="Sidebar navigation"
+            className={`hidden lg:flex lg:flex-col shrink-0 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto border-r border-[var(--border)] bg-[var(--surface)]/75 py-3 transition-[width] duration-200 ease-out ${
+              sidebarCollapsed ? "w-[76px] px-1.5" : "w-[232px] px-3"
+            }`}
+          >
+            <nav aria-label="Primary navigation" className="flex flex-1 flex-col">
+              {renderSidebarGroup(primarySidebarItems)}
+              <hr className="my-3 border-[var(--border)]" />
+              {renderSidebarGroup(librarySidebarItems, "Library")}
+              <hr className="my-3 border-[var(--border)]" />
+              {renderSidebarGroup(creatorSidebarItems, "Creator & Family")}
             </nav>
           </aside>
         ) : null}
 
-        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 py-6">
-          {children}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[1440px] flex-1 min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-6"
+          >
+            {/* Contextual sub-navigation for Studio / Settings / Admin without duplicating sidebars */}
+            {sectionNav ? (
+              <div className="mb-6 flex flex-col gap-2.5 rounded-[22px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full bg-[var(--accent)]"
+                  />
+                  <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-[color:var(--ink-muted,var(--text))]">
+                    {sectionNav.title}
+                  </span>
+                </div>
+                <nav
+                  aria-label={sectionNav.label}
+                  className="rv-scrollbar-hide flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0"
+                >
+                  {sectionNav.items.map((item) => {
+                    const active = pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        prefetch={false}
+                        aria-current={active ? "page" : undefined}
+                        className={`inline-flex min-h-[38px] shrink-0 items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-bold transition-colors duration-150 ${
+                          active
+                            ? "bg-[var(--ink)] text-[color:var(--ink-inverse,var(--text-inverse))]"
+                            : "bg-[var(--canvas)] text-[color:var(--ink,var(--text))] hover:bg-[var(--cream)]"
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+            ) : null}
+
+            {children}
+          </div>
+
+          <footer className="mt-10 border-t border-[var(--border)] bg-[var(--surface)] pt-10 pb-28 text-sm text-[color:var(--ink,var(--text))] lg:pb-10">
+            <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+                <div className="space-y-3">
+                  <Link
+                    href={`${ROUTES.home}?landing=1`}
+                    className="inline-flex items-center gap-2.5 text-xl font-extrabold tracking-[-0.045em] text-[color:var(--ink,var(--text))]"
+                  >
+                    <BrandPotIcon />
+                    <span>{copy.brandName}</span>
+                  </Link>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="text-base font-extrabold tracking-[-0.03em]">Listen</h2>
+                  <div className="flex flex-col gap-2 text-sm font-semibold">
+                    <Link href={ROUTES.explore} className="hover:underline">
+                      Explore
+                    </Link>
+                    <Link href={ROUTES.trending} className="hover:underline">
+                      Trending
+                    </Link>
+                    <Link href={ROUTES.fridge} className="hover:underline">
+                      What&apos;s in my fridge
+                    </Link>
+                    <Link href={ROUTES.howItWorks} className="hover:underline">
+                      How it works
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="text-base font-extrabold tracking-[-0.03em]">Create</h2>
+                  <div className="flex flex-col gap-2 text-sm font-semibold">
+                    <Link href={ROUTES.studioNewRecipe} className="hover:underline">
+                      Share a recipe
+                    </Link>
+                    <Link href={ROUTES.studio} className="hover:underline">
+                      Creator Studio
+                    </Link>
+                    <Link href={ROUTES.dawat} className="hover:underline">
+                      Dawat planner
+                    </Link>
+                    <Link href={ROUTES.vaults} className="hover:underline">
+                      Family vaults
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="text-base font-extrabold tracking-[-0.03em]">Company</h2>
+                  <div className="flex flex-col gap-2 text-sm font-semibold">
+                    <Link href={ROUTES.about} className="hover:underline">
+                      About
+                    </Link>
+                    <Link href={ROUTES.guidelines} className="hover:underline">
+                      Guidelines
+                    </Link>
+                    <Link href={ROUTES.terms} className="hover:underline">
+                      Terms
+                    </Link>
+                    <Link href={ROUTES.privacy} className="hover:underline">
+                      Privacy
+                    </Link>
+                    <Link href={ROUTES.contact} className="hover:underline">
+                      Contact
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs font-bold">
+                <span>{`© ${copy.brandName}`}</span>
+                <Link href={`${ROUTES.home}?landing=1`} className="hover:underline">
+                  Back to landing
+                </Link>
+              </div>
+            </div>
+          </footer>
         </div>
       </div>
 
-      <footer className="border-t border-[var(--border)] bg-[var(--canvas)] pt-8 pb-24 text-sm text-[color:var(--text)] md:py-8">
-        <div className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center justify-between gap-4 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)] lg:px-[var(--gutter-desktop)]">
-          <span className="font-bold tracking-tight">{copy.brandName}</span>
-          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-            <Link href={ROUTES.howItWorks} className="hover:underline">How it works</Link>
-            <Link href={ROUTES.about} className="hover:underline">About</Link>
-            <Link href={ROUTES.guidelines} className="hover:underline">Guidelines</Link>
-            <Link href={ROUTES.terms} className="hover:underline">Terms</Link>
-            <Link href={ROUTES.privacy} className="hover:underline">Privacy</Link>
-            <Link href={ROUTES.contact} className="hover:underline">Contact</Link>
-          </div>
-        </div>
-      </footer>
-
+      {/* Mini player */}
       {playerRecipeId || (cookingRecipeId && cookingTimers.length > 0) ? (
         <aside
           aria-label={copy.shell.miniPlayerLabel}
-          className="fixed bottom-20 left-3 right-3 z-30 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[color:var(--text)] shadow-[var(--shadow-float)] md:bottom-5 md:left-5 md:right-auto md:w-[400px]"
+          className="fixed bottom-[76px] left-3 right-3 z-30 rounded-[var(--radius-sheet)] border-2 border-[var(--border-strong)] bg-[var(--surface)] p-4 text-sm text-[color:var(--ink,var(--text))] shadow-[var(--shadow-float)] lg:bottom-5 lg:left-5 lg:right-auto lg:w-[420px]"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="truncate font-bold">{playerTitle ?? copy.brandName}</div>
-              <div className="text-xs font-medium tabular-nums">
+              <div className="truncate font-extrabold tracking-[-0.02em]">
+                {playerTitle ?? copy.brandName}
+              </div>
+              <div className="text-xs font-bold tabular-nums">
                 {`Step ${playerStepIndex + 1} / ${Math.max(1, playerTotalSteps)}`}
               </div>
               {cookingTimers.length > 0 ? (
@@ -610,7 +932,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-1.5">
               {playerRecipeId ? (
                 <>
-                  <Button type="button" variant="secondary" onClick={() => setPlayerPlaying(!playerPlaying)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setPlayerPlaying(!playerPlaying)}
+                  >
                     {playerPlaying ? copy.shell.pauseAudio : copy.shell.playAudio}
                   </Button>
                   <Button
@@ -628,7 +954,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : null}
               <Link
                 href={`/cook/${playerRecipeId ?? cookingRecipeId}`}
-                className="ui-touch-target inline-flex items-center px-2 font-semibold underline"
+                className="ui-touch-target inline-flex items-center px-2 font-bold underline"
               >
                 {copy.shell.openCookingMode}
               </Link>
@@ -640,64 +966,103 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
       ) : null}
 
+      {/* Mobile YouTube-style 5-tab bottom navigation (< 1024px) with frosted Liquid Crystal */}
       <nav
         aria-label={copy.shell.mobileNavLabel}
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--canvas-translucent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-lg backdrop-saturate-150 md:hidden"
+        className="rv-liquid-glass fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 items-center border-x-0 border-b-0 px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {[
           {
+            key: "home",
             href: ROUTES.feed,
-            label: copy.nav.home,
+            label: "Home",
             icon: Home,
             active: pathname === ROUTES.feed,
-            prefetch: false as const,
-          },
-          {
-            href: ROUTES.explore,
-            label: copy.nav.explore,
-            icon: Compass,
-            active: pathname === ROUTES.explore,
             prefetch: undefined,
+            isCenterCreate: false,
           },
           {
-            href: isAuthenticated
-              ? ROUTES.studioNewRecipe
-              : `${ROUTES.login}?returnTo=${encodeURIComponent(ROUTES.studioNewRecipe)}`,
-            label: `+${copy.nav.create}`,
-            icon: PlusCircle,
-            active: pathname.startsWith("/studio/recipes/new"),
-            prefetch: false as const,
+            key: "explore",
+            href: ROUTES.explore,
+            label: "Explore",
+            icon: Compass,
+            active: pathname === ROUTES.explore || pathname === ROUTES.trending,
+            prefetch: undefined,
+            isCenterCreate: false,
           },
           {
+            key: "create",
+            href: ROUTES.studioNewRecipe,
+            label: "Create",
+            icon: Plus,
+            active: pathname.startsWith("/studio"),
+            prefetch: undefined,
+            isCenterCreate: true,
+          },
+          {
+            key: "saved",
             href: ROUTES.saved,
-            label: copy.nav.saved,
+            label: "Saved",
             icon: Bookmark,
-            active: pathname === ROUTES.saved,
-            prefetch: false as const,
+            active: pathname === ROUTES.saved || pathname.startsWith("/cookbooks"),
+            prefetch: undefined,
+            isCenterCreate: false,
           },
           {
-            href: isAuthenticated ? "/settings/profile" : ROUTES.login,
-            label: copy.nav.me,
+            key: "you",
+            href: isAuthenticated || isOpenAccessTesting() ? "/settings/profile" : ROUTES.login,
+            label: "You",
             icon: User,
-            active: pathname.startsWith("/settings"),
-            prefetch: false as const,
+            active: pathname.startsWith("/settings") || pathname.startsWith("/u/"),
+            prefetch: undefined,
+            isCenterCreate: false,
           },
         ].map((tab) => {
           const TabIcon = tab.icon;
+          if (tab.isCenterCreate) {
+            return (
+              <Link
+                key={tab.key}
+                href={tab.href}
+                prefetch={tab.prefetch}
+                aria-label="Create"
+                aria-current={tab.active ? "page" : undefined}
+                className="flex min-h-[56px] items-center justify-center py-1.5"
+              >
+                <span className="inline-flex h-11 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.34)] transition-transform duration-150 active:scale-[0.94]">
+                  <TabIcon aria-hidden="true" strokeWidth={2.6} className="h-5 w-5" />
+                </span>
+              </Link>
+            );
+          }
+
           return (
             <Link
-              key={tab.label}
+              key={tab.key}
               href={tab.href}
               prefetch={tab.prefetch}
+              onPointerEnter={() => prefetchNavTarget(queryClient, tab.href)}
+              onTouchStart={() => prefetchNavTarget(queryClient, tab.href)}
               data-saved-tab={tab.href === ROUTES.saved ? "true" : undefined}
               aria-current={tab.active ? "page" : undefined}
-              className="ui-touch-target flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-semibold text-[color:var(--text)]"
+              className={`flex min-h-[56px] min-w-[44px] flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] transition-colors duration-150 ${
+                tab.active
+                  ? "font-extrabold text-[color:var(--ink,var(--text))]"
+                  : "font-semibold text-[color:var(--ink-muted,var(--text))] opacity-80"
+              }`}
             >
-              <TabIcon aria-hidden="true" strokeWidth={tab.active ? 2.25 : 1.75} className="h-4 w-4" />
-              <span>{tab.label}</span>
-              {tab.active ? (
-                <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent)]" />
-              ) : null}
+              <TabIcon
+                aria-hidden="true"
+                strokeWidth={tab.active ? 2.4 : 1.8}
+                className="h-5 w-5"
+              />
+              <span className="leading-tight">{tab.label}</span>
+              <span
+                aria-hidden="true"
+                className={`h-1 w-1 rounded-full transition-opacity ${
+                  tab.active ? "bg-[var(--accent)] opacity-100" : "opacity-0"
+                }`}
+              />
             </Link>
           );
         })}

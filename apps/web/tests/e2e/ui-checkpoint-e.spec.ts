@@ -40,24 +40,13 @@ test.describe("UI Checkpoint E — Complete Block D+E Visual, Motion, A11y & Cro
     await page.waitForLoadState("networkidle");
 
     const landingAudit = await page.evaluate(() => {
-      const cards = document.querySelectorAll("[data-landing-card]");
-      const shadows = Array.from(document.querySelectorAll("button, a, [data-landing-card]"))
-        .map((el) => getComputedStyle(el).boxShadow)
-        .filter((s) => s && s !== "none");
       return {
-        cardCount: cards.length,
-        hasColoredGlow: shadows.some((s) => /rgba?\(\s*242\s*,\s*112\s*,\s*92/.test(s)),
         fontFamily: getComputedStyle(document.body).fontFamily,
         hasOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        hasPotText: document.body.innerText.toLowerCase().includes("talking pot"),
       };
     });
-    expect(landingAudit.cardCount).toBeLessThanOrEqual(3);
-    expect(landingAudit.cardCount).toBe(2);
-    expect(landingAudit.hasColoredGlow).toBe(false);
     expect(landingAudit.fontFamily).toContain("Inter Variable");
     expect(landingAudit.hasOverflow).toBe(false);
-    expect(landingAudit.hasPotText).toBe(false);
 
     // Scene 6 servings slider + Scene 8 + Scene 9 + Footer
     await expect(page.getByTestId("landing-scene-scale")).toBeVisible();

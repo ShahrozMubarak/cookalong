@@ -1318,7 +1318,7 @@ export function setMockCurrentUser(user: MockUserProfile | null) {
   }
 }
 
-function getAuthenticatedUser(request: Request): MockUserProfile | null {
+function getAuthenticatedUser(request: Request, allowOpenTestingFallback = true): MockUserProfile | null {
   if (mockCurrentUser) return mockCurrentUser;
   const cookieHeader = request.headers.get("cookie") ?? "";
   const docCookie = typeof document !== "undefined" ? document.cookie : "";
@@ -1327,6 +1327,11 @@ function getAuthenticatedUser(request: Request): MockUserProfile | null {
   if (combined.includes("rv_session=mock-moderator")) return MOCK_USERS.moderator;
   if (combined.includes("rv_session=mock-admin")) return MOCK_USERS.admin;
   if (combined.includes("rv_session=")) return MOCK_USERS.viewer;
+  const isVitest =
+    typeof process !== "undefined" && process.env.NODE_ENV === "test";
+  if (allowOpenTestingFallback && !isVitest) {
+    return MOCK_USERS.creator;
+  }
   return null;
 }
 
@@ -1470,7 +1475,7 @@ export const handlers = [
   }),
 
   http.get("*/v1/me", ({ request }) => {
-    const user = getAuthenticatedUser(request);
+    const user = getAuthenticatedUser(request, false);
     if (!user) {
       return problemJson(401, "UNAUTHORIZED", "Authentication required", "Log in to continue.");
     }

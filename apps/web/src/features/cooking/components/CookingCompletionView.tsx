@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import Link from "next/link";
+import { Camera } from "lucide-react";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { copy } from "@cookalong/config";
 import { Badge, Button, Input, Textarea, useToast } from "@cookalong/ui";
@@ -149,38 +150,49 @@ export function CookingCompletionView({
   };
 
   return (
-    <main className="mx-auto max-w-2xl p-6 space-y-8 bg-[var(--canvas)] text-[color:var(--text)]">
+    <main className="mx-auto max-w-2xl px-6 pb-10 pt-24 space-y-8 bg-[var(--canvas)] text-[color:var(--text)]">
       <section
         aria-label={copy.cooking.completedTitle}
-        className="rounded-[var(--radius-card)] bg-[var(--surface)] p-6 space-y-6"
+        className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 space-y-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="type-h1 text-[color:var(--text)]">{copy.cooking.completedTitle}</h1>
-            <p className="text-sm font-semibold text-[color:var(--text)]">{`${recipe.title} · ${copy.cooking.completedSubtitle}`}</p>
+          <div className="space-y-2.5">
+            <h1 className="type-h1 text-[color:var(--text)]">
+              Nice <span className="rv-hl-tomato">cook!</span>
+            </h1>
+            <span className="inline-flex items-center rounded-full bg-[var(--cream)] px-3.5 py-1 text-xs font-extrabold text-[var(--ink)]">
+              {recipe.title}
+            </span>
           </div>
           <SpiceJar totalCooks={11} playPinch={pinchAllowed} size={88} />
         </div>
 
         <form
-          className="space-y-4 pt-4 border-t border-[var(--border)]"
+          className="space-y-5 pt-5 border-t border-[var(--border)]"
           onSubmit={(e) => {
             e.preventDefault();
             postCookMutation.mutate();
           }}
         >
-          <div className="space-y-2">
-            <span className="block text-sm font-bold">{copy.cooking.ratingLabel}</span>
+          <div className="space-y-2.5">
+            <span className="block text-sm font-extrabold">{copy.cooking.ratingLabel}</span>
             <div role="group" aria-label={copy.cooking.ratingLabel} className="flex flex-wrap gap-2">
               {[1, 2, 3, 4, 5].map((stars) => {
                 const filled = stars <= rating;
+                const selected = rating === stars;
                 return (
-                  <Button
+                  <button
                     key={stars}
                     type="button"
-                    variant={rating === stars ? "primary" : "secondary"}
-                    aria-pressed={rating === stars}
+                    aria-pressed={selected}
                     onClick={() => setRating(stars)}
+                    className={`inline-flex min-h-[40px] items-center rounded-full px-4 text-sm font-extrabold transition-all duration-150 ${
+                      selected
+                        ? "bg-[var(--ink)] text-[var(--ink-inverse)] shadow-sm"
+                        : filled
+                          ? "bg-[var(--butter)] text-[var(--butter-text,#6B4E08)]"
+                          : "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--butter)]"
+                    }`}
                   >
                     <motion.span
                       animate={
@@ -195,7 +207,7 @@ export function CookingCompletionView({
                     >
                       {`${stars} ★`}
                     </motion.span>
-                  </Button>
+                  </button>
                 );
               })}
             </div>
@@ -215,18 +227,21 @@ export function CookingCompletionView({
             onChange={(e) => setTweaksText(e.target.value)}
           />
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="cook-dish-photo" className="text-sm font-medium">
-              {copy.cooking.addDishPhoto}
+          <div className="flex flex-col items-start gap-2">
+            <label
+              htmlFor="cook-dish-photo"
+              className="rv-liquid-pill inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-bold text-[var(--ink)]"
+            >
+              <Camera className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+              <span>{photoName ? `Photo: ${photoName}` : copy.cooking.addDishPhoto}</span>
             </label>
             <input
               id="cook-dish-photo"
               type="file"
               accept="image/*"
               onChange={handlePhotoChange}
-              className="text-sm"
+              className="sr-only"
             />
-            {photoName ? <Badge>{photoName}</Badge> : null}
             {photoPreviewUrl ? (
               <div className="pt-2">
                 <PolaroidDevelop
@@ -240,26 +255,43 @@ export function CookingCompletionView({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={postCookMutation.isPending}>
+            <button
+              type="submit"
+              disabled={postCookMutation.isPending}
+              className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-[var(--accent)] px-6 text-sm font-extrabold text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] transition-transform hover:scale-[1.02] active:scale-[0.97] disabled:opacity-50"
+            >
               {copy.cooking.submitCookPost}
-            </Button>
+            </button>
             {submitted ? <Badge tone="info">Shared</Badge> : null}
           </div>
         </form>
 
-        <div className="flex flex-wrap gap-2 pt-3 border-t border-[var(--ui-border)]">
-          <Button type="button" variant="secondary" aria-pressed={saved} onClick={() => void handleSaveRecipe()}>
+        <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-[var(--border)]">
+          <button
+            type="button"
+            aria-pressed={saved}
+            onClick={() => void handleSaveRecipe()}
+            className={`inline-flex min-h-[42px] items-center rounded-full px-4 text-sm font-bold transition-colors ${
+              saved
+                ? "bg-[var(--basil)] text-[var(--basil-text,#225430)]"
+                : "bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--basil)]"
+            }`}
+          >
             {saved ? copy.recipe.saved : copy.cooking.saveRecipe}
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => void handleShare()}>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="rv-liquid-pill inline-flex min-h-[42px] items-center rounded-full px-4 text-sm font-bold text-[var(--ink)]"
+          >
             {copy.cooking.shareRecipe}
-          </Button>
+          </button>
           <Button type="button" onClick={onCookAgain}>
             {copy.cooking.cookAgain}
           </Button>
           <Link
             href={`/r/${recipe.slug}`}
-            className="ui-touch-target inline-flex items-center border border-[var(--ui-border)] px-4 text-sm font-medium"
+            className="inline-flex min-h-[42px] items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-bold text-[var(--ink)] transition-colors hover:bg-[var(--cream)]"
           >
             {copy.cooking.backToRecipe}
           </Link>

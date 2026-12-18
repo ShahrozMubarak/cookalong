@@ -211,15 +211,16 @@ export function DawatPlannerClient() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-[var(--color-text)]">{copy.dawat.title}</h1>
-        <p className="text-sm text-[var(--color-muted)]">{copy.dawat.subtitle}</p>
+    <div className="mx-auto max-w-3xl space-y-10 px-4 py-8 sm:px-6">
+      <header>
+        <h1 className="text-3xl font-extrabold tracking-[-0.035em] text-[var(--color-text)]">
+          Dawat <span className="rv-hl-tomato">Planner</span>
+        </h1>
       </header>
 
       <section
         aria-label={copy.dawat.plannerTabLabel}
-        className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-5"
+        className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-8 space-y-6"
       >
         <form ref={formRef} onSubmit={handleCreatePlan} className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -286,8 +287,8 @@ export function DawatPlannerClient() {
               onChange={(e) => setDishQuery(e.target.value)}
             />
             {filteredCatalog.length > 0 && (
-              <div className="flex flex-wrap gap-2" data-testid="dawat-dish-picker">
-                {filteredCatalog.map((option) => (
+              <div className="flex flex-wrap gap-2.5" data-testid="dawat-dish-picker">
+                {filteredCatalog.slice(0, dishQuery.trim() ? 8 : 4).map((option) => (
                   <Button
                     key={option.id}
                     type="button"
@@ -390,7 +391,11 @@ export function DawatPlannerClient() {
           )}
 
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={previewMutation.isPending}>
+            <Button
+              type="submit"
+              disabled={previewMutation.isPending}
+              className="!rounded-full !border-transparent !bg-[var(--accent)] !px-7 !font-extrabold !text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] hover:!bg-[var(--accent-press)]"
+            >
               {previewMutation.isPending ? copy.dawat.creatingPlanCta : copy.dawat.createPlanCta}
             </Button>
           </div>
@@ -483,7 +488,12 @@ export function DawatPlannerClient() {
                     </Button>
                   </Link>
                   <Link href={`/dawat/${plan.id}/run`}>
-                    <Button type="button">{copy.dawat.startRunModeCta}</Button>
+                    <Button
+                      type="button"
+                      className="!rounded-full !border-transparent !bg-[var(--accent)] !px-6 !font-extrabold !text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] hover:!bg-[var(--accent-press)]"
+                    >
+                      {copy.dawat.startRunModeCta}
+                    </Button>
                   </Link>
                 </div>
               </li>

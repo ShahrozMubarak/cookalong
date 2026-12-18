@@ -35,7 +35,7 @@ function renderWithProviders(ui: React.ReactNode) {
   );
 }
 
-describe("Stage 4: Authentication flows & [SEC] checks", () => {
+describe("Stage 4: Google-only Authentication flows & [SEC] checks", () => {
   beforeEach(() => {
     resetMockState();
     mockReplace.mockReset();
@@ -47,83 +47,88 @@ describe("Stage 4: Authentication flows & [SEC] checks", () => {
     document.cookie = "rv_session=; path=/; max-age=0";
   });
 
-  it("completes register -> verify email and keeps auth tokens out of web storage", async () => {
+  it("renders Google-only Sign-In on LoginForm and RegisterForm with no email or password fields", () => {
+    const { unmount } = renderWithProviders(<LoginForm />);
+    expect(screen.getByRole("button", { name: copy.auth.googleCta })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/handle|name/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.auth.forgotLink)).not.toBeInTheDocument();
+    unmount();
+
     renderWithProviders(<RegisterForm />);
-    fireEvent.change(screen.getByLabelText("Email"), {
-      target: { value: "fresh@cookalong.test" },
-    });
-    fireEvent.change(screen.getByLabelText("Handle"), {
-      target: { value: "fresh_cook" },
-    });
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "StrongPass123!" },
-    });
-    expect(screen.getByText(/Password strength: strong/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: copy.auth.googleCta })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/handle|name/i)).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: copy.auth.registerTitle }));
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/verify-email?sent=1"));
+  it("triggers Google OAuth start, completes callback with safe returnTo, and keeps tokens out of web storage", async () => {
+    mockSearchParams = new URLSearchParams("returnTo=/saved");
+    const { unmount } = renderWithProviders(<LoginForm />);
 
-    mockSearchParams = new URLSearchParams("token=valid-mock-token");
-    renderWithProviders(<VerifyEmailView />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/feed"));
+    fireEvent.click(screen.getByRole("button", { name: copy.auth.googleCta }));
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith("/auth/google/callback?code=ok&state=mock-pkce"),
+    );
+    unmount();
+
+    mockSearchParams = new URLSearchParams("code=ok&state=mock-pkce");
+    renderWithProviders(<GoogleCallbackView />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/saved"));
 
     // [SEC] Zero tokens stored in localStorage or sessionStorage
     expect(JSON.stringify(window.localStorage)).not.toMatch(/token|rv_session|bearer/i);
     expect(JSON.stringify(window.sessionStorage)).not.toMatch(/token|rv_session|bearer/i);
   });
 
-  it("shows identical generic errors on bad login / lockout and blocks open-redirect returnTo", async () => {
-    mockSearchParams = new URLSearchParams("returnTo=//evil.com/steal");
-    renderWithProviders(<LoginForm />);
-
-    // Trigger 5 failed attempts with wrong password -> generic error then 429 lockout
-    fireEvent.change(screen.getByLabelText("Email"), {
-      target: { value: "viewer@cookalong.test" },
-    });
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "wrong-password" },
-    });
-
-    for (let i = 0; i < 5; i++) {
-      const btn = await screen.findByRole("button", { name: copy.auth.loginTitle });
-      fireEvent.click(btn);
-      await waitFor(() =>
-        expect(screen.getByRole("alert")).toHaveTextContent(copy.auth.genericAuthFailure),
-      );
-    }
-
-    fireEvent.click(screen.getByRole("button", { name: copy.auth.loginTitle }));
-    await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(copy.auth.genericLockout),
-    );
-
-    // Log in with another valid account + saved intent + open-redirect returnTo
+  it("blocks open-redirect returnTo during Google OAuth and replays pending intent safely", async () => {
     saveIntent({
       action: "save",
       payload: { recipeId: "20000000-0000-4000-8000-000000000001" },
       returnTo: "https://evil.com/phish",
     });
     mockSearchParams = new URLSearchParams("returnTo=//evil.com/steal");
-    renderWithProviders(<LoginForm />);
-    const emailInputs = screen.getAllByLabelText("Email");
-    const pwInputs = screen.getAllByLabelText("Password");
-    fireEvent.change(emailInputs.at(-1)!, { target: { value: "creator@cookalong.test" } });
-    fireEvent.change(pwInputs.at(-1)!, { target: { value: "Password123!" } });
-    fireEvent.click(screen.getAllByRole("button", { name: copy.auth.loginTitle }).at(-1)!);
+    const { unmount } = renderWithProviders(<LoginForm />);
 
+    fireEvent.click(screen.getByRole("button", { name: copy.auth.googleCta }));
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith("/auth/google/callback?code=ok&state=mock-pkce"),
+    );
+    unmount();
+
+    mockSearchParams = new URLSearchParams("code=ok&state=mock-pkce");
+    renderWithProviders(<GoogleCallbackView />);
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/feed"));
     expect(mockReplace).not.toHaveBeenCalledWith(expect.stringContaining("evil.com"));
   });
 
-  it("handles Google callback errors, expired reset links, and role guard rejection", async () => {
+  it("handles Google callback errors, verify/reset views, and role guard rejection", async () => {
     mockSearchParams = new URLSearchParams("code=conflict&state=mock");
-    renderWithProviders(<GoogleCallbackView />);
+    const { unmount } = renderWithProviders(<GoogleCallbackView />);
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(/already exists/i),
     );
+    unmount();
+
+    mockSearchParams = new URLSearchParams("error=access_denied");
+    const { unmount: unmountCancelled } = renderWithProviders(<GoogleCallbackView />);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(/cancelled/i),
+    );
+    unmountCancelled();
+
+    mockSearchParams = new URLSearchParams("token=valid-mock-token");
+    const { unmount: unmountVerify } = renderWithProviders(<VerifyEmailView />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/feed"));
+    unmountVerify();
+
+    // Reset mock session so AuthGuard tests an unauthenticated visitor
+    resetMockState();
+    mockReplace.mockReset();
 
     mockSearchParams = new URLSearchParams("token=expired");
-    renderWithProviders(<ResetPasswordForm />);
+    const { unmount: unmountReset } = renderWithProviders(<ResetPasswordForm />);
     fireEvent.change(screen.getByLabelText("New password"), {
       target: { value: "NewStrongPass123!" },
     });
@@ -131,6 +136,7 @@ describe("Stage 4: Authentication flows & [SEC] checks", () => {
     await waitFor(() =>
       expect(screen.getByText(/invalid or expired/i)).toBeInTheDocument(),
     );
+    unmountReset();
 
     // Role guard rejects unauthenticated user with redirect to /login?returnTo=...
     mockPathname = "/studio";

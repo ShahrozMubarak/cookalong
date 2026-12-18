@@ -11,9 +11,9 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  Skeleton,
   useToast,
 } from "@cookalong/ui";
+import { GlowBowlLoader } from "@/components/GlowBowlLoader";
 import { ReorderList, usePersistedOrder } from "@/components/reorder";
 import { cookbookKeys } from "@/lib/query-keys";
 
@@ -128,14 +128,24 @@ export function CookbooksListClient() {
 
   return (
     <main className="mx-auto max-w-5xl p-6 space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ui-border)] pb-4">
-        <h1 className="text-2xl font-semibold">{copy.cookbooks.title}</h1>
-        <Button type="button" onClick={() => setCreateOpen(true)}>
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
+        <h1 className="type-h1 text-[color:var(--text)]">
+          My <span className="rv-hl-tomato">{copy.cookbooks.title}</span>
+        </h1>
+        <Button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="!rounded-full !border-transparent !bg-[var(--accent)] !px-6 !font-extrabold !text-[#0B0B0C] shadow-[0_6px_18px_rgba(242,112,92,0.28)] hover:!bg-[var(--accent-press)]"
+        >
           {copy.cookbooks.newCookbook}
         </Button>
       </header>
 
-      {listQuery.isPending ? <Skeleton className="h-32 w-full" /> : null}
+      {listQuery.isPending ? (
+        <div className="flex min-h-[200px] items-center justify-center">
+          <GlowBowlLoader size={52} state="loading" />
+        </div>
+      ) : null}
       {listQuery.isError ? (
         <ErrorState message={copy.errors.unknown} onRetry={() => void listQuery.refetch()} />
       ) : null}
